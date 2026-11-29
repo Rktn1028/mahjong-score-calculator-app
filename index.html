@@ -92,16 +92,6 @@
         color: var(--ink);
         font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
         line-height: 1.6;
-        /* アプリ内表示（スマホ）では、ページ全体が外側のスクロールに流されると
-           sticky / fixed のヘッダーも一緒に流れてしまう。そのため、画面の高さで
-           body を固定し、スクロールは内側の .wrap だけに閉じ込める。
-           ヘッダーは .wrap の中で sticky 固定するので、スマホでもPCでも
-           常に画面上部に残り、幅も本文と必ず一致する（見切れが起きない） */
-        height: 100vh;
-        height: 100dvh;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
       }
       button { font-family: inherit; cursor: pointer; }
 
@@ -109,73 +99,42 @@
         max-width: 1040px;
         width: 100%;
         margin: 0 auto;
-        padding: 0 16px 48px;
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        overflow-x: hidden;
-        overscroll-behavior: contain;
-        -webkit-overflow-scrolling: touch;
+        padding: 16px 16px 24px;
+      }
+      @media (min-width: 1024px) {
+        .wrap { max-width: 1400px; }
       }
       @media print {
-        body { height: auto; overflow: visible; }
-        .wrap { overflow: visible; }
-        .page-head { position: static; }
-        .page-foot { box-shadow: none; }
+        .tables-area { max-height: none; overflow: visible; position: static; }
       }
 
-      /* ===== レイアウト：上段（1左 / 2右上 / 3右下）＋ 下段（4全幅） ===== */
-      .layout-top {
-        display: grid;
-        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-        /* 右列は上が伸び、下（内訳）は中身の高さだけにする：
-           内訳がスリムになった分、結果カードが大きくなる */
-        grid-template-rows: 1fr auto;
-        grid-template-areas:
-          "input result"
-          "input breakdown";
-        gap: 16px;
-        margin-bottom: 16px;
-        align-items: stretch;
-      }
-      .panel-input { grid-area: input; margin-bottom: 0; min-width: 0; }
-      .panel-result {
-        grid-area: result;
-        margin-bottom: 0;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-      }
-      .panel-breakdown { grid-area: breakdown; margin-bottom: 0; min-width: 0; }
+      /* ===== レイアウト：電卓カード（左）＋早見表パネル（右） ===== */
+      .layout-main { display: block; }
+      .calculator-card { margin-bottom: 16px; min-width: 0; }
+      .panel-input { min-width: 0; }
+      .tables-area { min-width: 0; }
       .panel-table { margin-top: 16px; margin-bottom: 0; }
-      @media (max-width: 760px) {
-        .layout-top {
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-rows: auto auto auto;
-          grid-template-areas:
-            "input"
-            "result"
-            "breakdown";
+      @media (min-width: 1024px) {
+        /* PC：左に電卓カード（約1/3）、右に早見表パネル（約2/3） */
+        .layout-main {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+          gap: 16px;
+          align-items: start;
+        }
+        .calculator-card { margin-bottom: 0; }
+        /* 右パネルは電卓カードの高さに連れ伸びせず、内容が長い場合は
+           パネル内部のスクロールで完結させる */
+        .tables-area {
+          position: sticky;
+          top: 16px;
+          max-height: calc(100dvh - 32px);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding-right: 2px;
         }
       }
 
-      /* ===== 見出し（固定ヘッダー） ===== */
-      .page-head {
-        position: sticky;
-        top: 0;
-        z-index: 100;
-        margin: 0 -16px 20px;
-        padding: 14px 16px 12px;
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        flex-wrap: wrap;
-        background: var(--bg);
-        border-bottom: 1px solid var(--line);
-        box-shadow: 0 8px 14px -12px rgba(0, 0, 0, 0.35);
-      }
       .clear-btn {
         min-height: 40px;
         padding: 7px 16px;
@@ -191,48 +150,8 @@
       }
       .clear-btn:hover { border-color: var(--gold); }
       .clear-btn:active { background: var(--surface-2); }
-      .page-head h1 {
-        font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
-        font-size: 1.75rem;
-        font-weight: 800;
-        margin: 0 0 4px;
-        letter-spacing: 0.02em;
-      }
-      .page-head h1 .tile-char {
-        display: inline-block;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-bottom: 3px solid var(--gold);
-        border-radius: 6px;
-        padding: 0 8px;
-        margin-right: 10px;
-        color: var(--accent);
-        font-size: 1.45rem;
-        vertical-align: 2px;
-      }
-      .page-head h1 { margin-bottom: 0; }
       @media (max-width: 760px) {
-        /* スマホでも PC と同じ sticky 固定にする（スクロールは .wrap の内側だけなので、
-           外側に流されず画面上部に残る）。fixed は使わない：fixed にするとヘッダーの幅が
-           本文の幅より広く計算されることがあり、右端のボタンが見切れてしまうため。
-           ヘッダーは .wrap の内側にあるので、幅は本文と必ず同じになる。
-           max-width: 100% は付けない：付けると負マージンで広げた幅が本文の
-           コンテンツ幅に制限され、右端が左右余白分（32px）短くなって、
-           背景と下の区切り線が尻切れになり、隙間から下のカードが覗いてしまう。
-           狭い画面でもタイトルと「入力Clear」ボタンが両方収まるよう、
-           タイトル側は縮小可能にし、文字と余白も少し詰める */
-        .page-head {
-          flex-wrap: nowrap;
-          gap: 8px;
-          padding: 10px 12px;
-        }
-        .page-head h1 {
-          font-size: 1.35rem;
-          white-space: nowrap;
-          min-width: 0;
-          flex: 1 1 auto;
-        }
-        .page-head h1 .tile-char { font-size: 1.1rem; padding: 0 6px; margin-right: 6px; }
+        /* 狭い画面では「入力Clear」ボタンを少し詰めて、仮置きコントロール行に収める */
         .clear-btn {
           flex: 0 0 auto;
           min-height: 36px;
@@ -242,9 +161,7 @@
         }
       }
       @media (max-width: 380px) {
-        /* さらに狭い画面ではタイトルをもう一段小さくして、ボタンと両方収める */
-        .page-head h1 { font-size: 1.18rem; }
-        .page-head h1 .tile-char { font-size: 1rem; padding: 0 5px; margin-right: 5px; }
+        /* さらに狭い画面ではボタンをもう一段小さくする */
         .clear-btn { padding: 6px 8px; font-size: 0.8rem; }
       }
 
@@ -407,33 +324,68 @@
         outline: 3px solid var(--gold);
         outline-offset: 2px;
       }
-      /* ===== 結果パネル（雀卓グリーン） ===== */
+      /* ===== ディスプレイ（雀卓グリーン・電卓式レイアウト） =====
+         高さは 12rem 固定。内訳の ON/OFF や未入力→入力済みの変化で、
+         ディスプレイの高さも下の要素の位置も動かさない。
+         中身は「上部＝条件／真ん中＝ヒントまたは内訳／下部＝点数と役名」で、
+         全体を少し下寄せに詰める（下部の行を margin-top: auto で底に付ける） */
       .result {
-        position: relative;
         background: linear-gradient(160deg, var(--felt) 0%, var(--felt-deep) 100%);
         color: var(--felt-ink);
-        border-radius: 14px;
-        /* 上：左上の「子・ロン」分、下：右下の役名（満貫など）分を常に確保し、
-           役名の有無でカードの大きさが変わらないようにする */
-        padding: 40px 18px 76px;
-        margin-bottom: 16px;
-        text-align: center;
+        border-radius: 10px;
+        height: 12rem;
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
       }
-      /* 左上：親子・ロン/ツモ（従来の条件ピルと同じフォント・サイズ） */
+      .display-top {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .display-middle {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+        padding: 2px 0;
+      }
+      .display-hint {
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: var(--felt-ink);
+        opacity: 0.92;
+      }
+      .display-breakdown { width: 100%; }
+      .display-breakdown .formula { min-height: 0; }
+      .display-score-block {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        min-width: 0;
+      }
+      /* ===== 仮置きコントロール行（ディスプレイ直下） ===== */
+      .control-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 12px 0 16px;
+      }
+      .control-row .clear-btn { margin-left: auto; }
+      /* 上部：親子・ロン/ツモ（条件の一部） */
       .result .who-how {
-        position: absolute;
-        top: 14px;
-        left: 16px;
-        font-size: 0.82rem;
+        font-size: 0.9rem;
+        font-weight: 700;
         line-height: 1.6;
         letter-spacing: 0.02em;
         white-space: nowrap;
       }
-      /* 右上：満貫切り上げスイッチ（常時表示。対象外のときはグレーアウトして押せなくする） */
-      .mangan-btn {
-        position: absolute;
-        top: 10px;
-        right: 16px;
+      /* スイッチ（満貫切り上げ／内訳）：仮置きコントロール行に置く。
+         満貫切り上げは常時表示し、対象外のときはグレーアウトして押せなくする */
+      .mangan-btn, .switch-btn {
         display: inline-flex;
         align-items: center;
         gap: 8px;
@@ -442,13 +394,13 @@
         font-size: 0.82rem;
         font-weight: 700;
         line-height: 1.3;
-        color: var(--felt-ink);
-        background: rgba(0, 0, 0, 0.28);
-        border: 2px solid rgba(245, 241, 227, 0.55);
+        color: var(--ink);
+        background: var(--surface-2);
+        border: 2px solid var(--line);
         border-radius: 999px;
         white-space: nowrap;
       }
-      .mangan-btn:not(:disabled):hover { border-color: #f2c94c; }
+      .mangan-btn:not(:disabled):hover, .switch-btn:hover { border-color: var(--gold); }
       /* 対象外のときはグレーアウトして押せなくする。
          保持しているON/OFFの見た目はそのまま残し、「今は効かない」ことだけを伝える */
       .mangan-btn:disabled {
@@ -456,15 +408,15 @@
         filter: saturate(0.35);
         cursor: not-allowed;
       }
-      .mangan-btn .mangan-track {
+      .mangan-btn .mangan-track, .switch-btn .switch-track {
         position: relative;
         flex: 0 0 auto;
         width: 30px;
         height: 17px;
         border-radius: 999px;
-        background: rgba(245, 241, 227, 0.35);
+        background: var(--line);
       }
-      .mangan-btn .mangan-track::after {
+      .mangan-btn .mangan-track::after, .switch-btn .switch-track::after {
         content: "";
         position: absolute;
         top: 2px;
@@ -472,23 +424,21 @@
         width: 13px;
         height: 13px;
         border-radius: 50%;
-        background: var(--felt-ink);
+        background: var(--muted);
         transition: left 0.15s ease, background 0.15s ease;
       }
-      .mangan-btn.is-on {
+      .mangan-btn.is-on, .switch-btn.is-on {
         background: #f2c94c;
         border-color: #f2c94c;
         color: #1d2b23;
       }
-      .mangan-btn.is-on .mangan-track { background: rgba(29, 43, 35, 0.35); }
-      .mangan-btn.is-on .mangan-track::after { left: 15px; background: #1d2b23; }
+      .mangan-btn.is-on .mangan-track, .switch-btn.is-on .switch-track { background: rgba(29, 43, 35, 0.35); }
+      .mangan-btn.is-on .mangan-track::after, .switch-btn.is-on .switch-track::after { left: 15px; background: #1d2b23; }
       @media (prefers-reduced-motion: reduce) {
-        .mangan-btn .mangan-track::after { transition: none; }
+        .mangan-btn .mangan-track::after, .switch-btn .switch-track::after { transition: none; }
       }
       @media (max-width: 760px) {
-        .mangan-btn {
-          top: 9px;
-          right: 12px;
+        .mangan-btn, .switch-btn {
           min-height: 32px;
           padding: 5px 9px;
           font-size: 0.74rem;
@@ -505,10 +455,7 @@
       /* 下段の行：左にツモの内訳、右に満貫以上の役名を並べる。
          両方あるときに横幅が足りなければ、内訳の方が折り返してぶつからないようにする */
       .result .result-bottom {
-        position: absolute;
-        left: 16px;
-        right: 16px;
-        bottom: 12px;
+        margin-top: auto;
         display: flex;
         justify-content: space-between;
         align-items: flex-end;
@@ -517,7 +464,7 @@
       /* 右下：満貫以上の役名（金色・明朝体） */
       .result .hand-name {
         font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
-        font-size: 3rem;
+        font-size: 2.4rem;
         font-weight: 800;
         line-height: 1.15;
         letter-spacing: 0.06em;
@@ -529,20 +476,20 @@
          一行に収まるようにする（右下の役名のサイズは変えない）。
          満貫・跳満・倍満・三倍満・数え役満で同じサイズにそろえる */
       .result.limit-hand .tsumo-detail {
-        font-size: 1.45rem;
+        font-size: 0.9rem;
       }
       .result .score-main {
-        font-size: 3rem;
+        font-size: 2.3rem;
         font-weight: 900;
         line-height: 1.15;
-        margin: 2px 0 0;
+        margin: 0;
         font-variant-numeric: tabular-nums;
       }
       .result .score-main .unit { font-size: 1.3rem; font-weight: 700; margin-left: 4px; }
       /* 左下：ツモのときの内訳（子と親がそれぞれいくら払うか）。
          中央の合計点数より少し小さめのフォントで表示する */
       .result .tsumo-detail {
-        font-size: 1.9rem;
+        font-size: 0.9rem;
         font-weight: 800;
         line-height: 1.15;
         font-variant-numeric: tabular-nums;
@@ -551,39 +498,45 @@
       /* 「子 ○点」「親 ○点」のかたまりの中では改行させない（折り返すなら境目で） */
       .result .tsumo-detail .pay { white-space: nowrap; }
       @media (max-width: 760px) {
-        /* 狭い画面では右下の役名と並ぶよう、内訳をさらに小さくする */
-        .result .tsumo-detail { font-size: 1.25rem; }
-        .result.limit-hand .tsumo-detail { font-size: 1.05rem; }
+        /* 狭い画面では右下の役名と並ぶよう、点数まわりを少し小さくする */
+        .result .score-main { font-size: 2.1rem; }
+        .result .hand-name { font-size: 1.9rem; }
+        .result .tsumo-detail { font-size: 0.88rem; }
+        .result.limit-hand .tsumo-detail { font-size: 0.8rem; }
       }
 
       /* ===== 内訳 ===== */
+      /* 内訳はディスプレイの真ん中に表示する（雀卓グリーンに合う濃色面） */
       .breakdown {
-        background: var(--surface-2);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 12px 14px;
-        font-size: 0.9rem;
+        background: rgba(0, 0, 0, 0.22);
+        border: 1px solid rgba(245, 241, 227, 0.3);
+        border-radius: 8px;
+        padding: 3px 8px;
+        font-size: 0.68rem;
+        line-height: 1.3;
+        color: var(--felt-ink);
       }
       .breakdown dl { margin: 0; }
       .breakdown .row {
         display: flex;
         justify-content: space-between;
         gap: 12px;
-        padding: 5px 0;
-        border-bottom: 1px dashed var(--line);
+        padding: 1px 0;
+        border-bottom: 1px dashed rgba(245, 241, 227, 0.25);
       }
       .breakdown .row:last-child { border-bottom: none; }
-      .breakdown dt { color: var(--muted); flex-shrink: 0; }
+      .breakdown dt { color: rgba(245, 241, 227, 0.78); flex-shrink: 0; }
       .breakdown dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 
       .formula {
         font-family: ui-monospace, "SF Mono", Menlo, monospace;
-        font-size: 0.84rem;
-        background: var(--surface);
-        border: 1px solid var(--line);
+        font-size: 0.64rem;
+        line-height: 1.35;
+        background: rgba(245, 241, 227, 0.1);
+        border: 1px solid rgba(245, 241, 227, 0.3);
         border-radius: 8px;
-        padding: 8px 10px;
-        margin-top: 10px;
+        padding: 3px 6px;
+        margin-top: 3px;
         overflow-wrap: anywhere;
         /* 式が1行でも2行（子ツモ）でも高さが変わらないよう、常に2行分の高さを確保する */
         min-height: calc(1.6em * 2 + 18px);
@@ -768,7 +721,7 @@
          そろったPCのバランスはそのままに、縦並びになるスマホだけを対象にする。
          計算・入力制御・ツールチップ・ハイライトの仕組みは変えない（見た目だけ）。 */
       @media (max-width: 760px) {
-        .layout-top { gap: 12px; margin-bottom: 12px; }
+        .calculator-card { padding: 12px 10px; margin-bottom: 12px; }
         /* カード1：上の2グループ（あがった人／あがり方）を横に並べ、
            親・子・ロン・ツモの4ボタンを1行にまとめる。下の符・翻は全幅 */
         .panel-input {
@@ -776,7 +729,7 @@
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
           column-gap: 8px;
           row-gap: 10px;
-          padding: 12px 10px;
+          padding: 0;
         }
         .panel-input .group { margin-bottom: 0; min-width: 0; }
         .panel-input .group:nth-child(1),
@@ -817,47 +770,66 @@
         .panel-input .chip-tip button { flex: 1 1 auto; }
       }
 
-      /* ===== フッター（画面下部の固定バー） =====
-         ヘッダーと対になる常時表示バー。body が 100dvh の flex column で、
-         .wrap（スクロール領域）の外に置くため、スクロールしても常に
-         画面下部に残る。幅は .wrap と同じ max-width にそろえ、ヘッダーと
-         同じ背景・区切り線・影のトーンで統一する。
-         バーは細く保ち、スマホの縦領域を圧迫しない（余白は最小限、
-         ホームインジケータ分は safe-area で確保する） */
+      /* ===== フッター（ページ末尾の通常フッター） =====
+         固定バーではなく、コンテンツの最後に置く通常のフッター */
       .page-foot {
-        flex: 0 0 auto;
-        width: 100%;
-        max-width: 1040px;
-        margin: 0 auto;
-        padding: 7px 16px calc(7px + env(safe-area-inset-bottom, 0px));
-        background: var(--bg);
+        margin-top: 20px;
+        padding: 16px 8px 4px;
         border-top: 1px solid var(--line);
-        box-shadow: 0 -8px 14px -12px rgba(0, 0, 0, 0.35);
         color: var(--muted);
         font-size: 0.8rem;
         line-height: 1.4;
         text-align: center;
       }
       @media (max-width: 760px) {
-        .page-foot {
-          padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
-          font-size: 0.76rem;
-        }
+        .page-foot { font-size: 0.76rem; }
       }
     </style>
   </head>
   <body>
     <div class="wrap">
 
-      <header class="page-head">
-        <h1><span class="tile-char" aria-hidden="true">中</span>麻雀 点数計算</h1>
-        <button type="button" class="clear-btn" id="btn-clear">入力Clear</button>
-      </header>
+      <!-- ============ 電卓式レイアウト：左＝電卓カード / 右＝早見表パネル ============ -->
+      <div class="layout-main">
+      <!-- ============ 電卓カード：ディスプレイ＋仮置きコントロール行＋入力 ============ -->
+      <section class="card calculator-card" aria-label="点数計算">
+        <!-- ディスプレイ（高さ固定12rem） -->
+        <div class="result display" aria-live="polite" aria-label="計算結果">
+          <div class="display-top">
+            <div class="who-how" id="who-how"></div>
+            <div class="fu-han" id="fu-han"></div>
+          </div>
+          <div class="display-middle">
+            <div class="display-hint" id="display-hint"></div>
+            <div class="display-breakdown" id="display-breakdown" hidden>
+              <div class="breakdown">
+                <dl>
+                  <div class="row"><dt>基本点 ＝ 符 × 2^(翻数＋2)</dt><dd id="bd-base"></dd></div>
+                  <div class="row"><dt>支払いの元になる倍率</dt><dd id="bd-mult"></dd></div>
+                  <div class="row"><dt>100点未満の切り上げ</dt><dd id="bd-round"></dd></div>
+                </dl>
+                <div class="formula" id="bd-formula"></div>
+              </div>
+            </div>
+          </div>
+          <div class="result-bottom">
+            <div class="display-score-block">
+              <div class="tsumo-detail" id="tsumo-detail"></div>
+              <div class="score-main" id="score-main">―</div>
+            </div>
+            <div class="hand-name" id="hand-name"></div>
+          </div>
+        </div>
 
-      <!-- ============ 上段：1左 / 2右上 / 3右下 ============ -->
-      <div class="layout-top">
-      <!-- ============ 1：入力（左） ============ -->
-      <section class="card panel-input" aria-label="条件の入力">
+        <!-- 仮置きコントロール行：内訳スイッチ＋満貫切り上げ＋入力Clear -->
+        <div class="control-row">
+          <button type="button" class="switch-btn" id="btn-breakdown" aria-pressed="false"><span class="switch-track" aria-hidden="true"></span><span id="breakdown-btn-text">内訳：OFF</span></button>
+          <button type="button" class="mangan-btn" id="btn-mangan" aria-pressed="false" disabled><span class="mangan-track" aria-hidden="true"></span><span id="mangan-btn-text">満貫切り上げ：OFF</span></button>
+          <button type="button" class="clear-btn" id="btn-clear">入力Clear</button>
+        </div>
+
+        <!-- 入力エリア -->
+        <div class="panel-input">
         <div class="group" id="group-who">
           <span class="group-label" id="label-who">あがった人</span>
           <div class="segmented" role="group" aria-labelledby="label-who">
@@ -883,36 +855,12 @@
           <span class="group-label" id="label-han">翻数<span class="chosen" id="han-chosen"></span></span>
           <div class="chips" id="han-chips" role="group" aria-labelledby="label-han"></div>
         </div>
-      </section>
-
-      <!-- ============ 2：結果（右上） ============ -->
-      <section class="result panel-result" aria-live="polite" aria-label="計算結果">
-        <div class="who-how" id="who-how"></div>
-        <button type="button" class="mangan-btn" id="btn-mangan" aria-pressed="false" disabled><span class="mangan-track" aria-hidden="true"></span><span id="mangan-btn-text">満貫切り上げ：OFF</span></button>
-        <div class="result-center">
-          <div class="fu-han" id="fu-han"></div>
-          <div class="score-main" id="score-main"></div>
-        </div>
-        <div class="result-bottom">
-          <div class="tsumo-detail" id="tsumo-detail"></div>
-          <div class="hand-name" id="hand-name"></div>
         </div>
       </section>
 
-      <!-- ============ 3：内訳（右下） ============ -->
-      <section class="card panel-breakdown" aria-label="計算の内訳">
-        <div class="breakdown">
-          <dl>
-            <div class="row"><dt>基本点 ＝ 符 × 2^(翻数＋2)</dt><dd id="bd-base"></dd></div>
-            <div class="row"><dt>支払いの元になる倍率</dt><dd id="bd-mult"></dd></div>
-            <div class="row"><dt>100点未満の切り上げ</dt><dd id="bd-round"></dd></div>
-          </dl>
-          <div class="formula" id="bd-formula"></div>
-        </div>
-      </section>
-      </div>
-
-      <!-- ============ 4：点数早見表（下段・全幅） ============ -->
+      <!-- ============ 早見表パネル（右）：4・5 ============ -->
+      <div class="tables-area">
+      <!-- ============ 4：点数早見表 ============ -->
       <section class="card panel-fulltable" id="panel-table4" aria-label="点数早見表">
         <h2>点数早見表（1〜4翻）</h2>
         <p class="table-note">大きい数字はロンの点数、（ ）内はツモの支払いです。親のツモはオール、子のツモは（子／親）の順です。</p>
@@ -1200,9 +1148,11 @@
         </div>
       </section>
 
-    </div>
+      </div>
+      </div>
 
-    <footer class="page-foot">© 2026 R.KTN — Built with Muse</footer>
+      <footer class="page-foot">© 2026 R.KTN — Built with Muse</footer>
+    </div>
 
     <script>
       // ============================================================
@@ -1225,7 +1175,8 @@
         tsumo: null,  // ツモかどうか（false = ロン、null = 未選択）
         han: null,    // 翻数（13 = 13翻以上として扱う、null = 未選択）
         fu: null,     // 符（null = 未選択）
-        manganKiriage: false // 満貫切り上げスイッチ（初期状態はOFF）
+        manganKiriage: false, // 満貫切り上げスイッチ（初期状態はOFF）
+        breakdownOn: false // 内訳スイッチ（初期状態はOFF）
       };
 
       // ---- 満貫切り上げの対象判定 ----
@@ -1322,7 +1273,11 @@
         panel5: document.getElementById("panel-table5"),
         clear: document.getElementById("btn-clear"),
         manganBtn: document.getElementById("btn-mangan"),
-        manganBtnText: document.getElementById("mangan-btn-text")
+        manganBtnText: document.getElementById("mangan-btn-text"),
+        breakdownBtn: document.getElementById("btn-breakdown"),
+        breakdownBtnText: document.getElementById("breakdown-btn-text"),
+        displayHint: document.getElementById("display-hint"),
+        displayBreakdown: document.getElementById("display-breakdown")
       };
 
       // ===== 選択不可TIPS（Issue #11）=====
@@ -1420,6 +1375,14 @@
       if (el.manganBtn) {
         el.manganBtn.addEventListener("click", function () {
           state.manganKiriage = !state.manganKiriage;
+          render();
+        });
+      }
+
+      // 内訳スイッチ: ONのときだけ、ディスプレイの真ん中に内訳を表示する
+      if (el.breakdownBtn) {
+        el.breakdownBtn.addEventListener("click", function () {
+          state.breakdownOn = !state.breakdownOn;
           render();
         });
       }
@@ -1734,6 +1697,16 @@
         }
       }
 
+      // ---- 内訳スイッチの描画 ----
+      function renderBreakdownSwitch() {
+        if (!el.breakdownBtn) return;
+        el.breakdownBtn.setAttribute("aria-pressed", String(state.breakdownOn));
+        el.breakdownBtn.classList.toggle("is-on", state.breakdownOn);
+        if (el.breakdownBtnText) {
+          el.breakdownBtnText.textContent = "内訳：" + (state.breakdownOn ? "ON" : "OFF");
+        }
+      }
+
       // ---- 状態をもとに画面全体を描き直す ----
       function render() {
         // ロジック制御: 20符・25符は最低2翻のため、1翻との組み合わせを作らせない
@@ -1822,11 +1795,28 @@
           state.dealer !== null && state.tsumo !== null &&
           state.han !== null && state.fu !== null;
         if (!isComplete) {
-          el.whoHow.textContent = "";
-          el.fuHan.textContent = "";
-          el.scoreMain.textContent = "";
+          // ディスプレイ上部には、選ばれている条件だけを途中経過として出す
+          var whoParts = [];
+          if (state.dealer !== null) whoParts.push(state.dealer ? "親" : "子");
+          if (state.tsumo !== null) whoParts.push(state.tsumo ? "ツモ" : "ロン");
+          el.whoHow.textContent = whoParts.join("・");
+          var fuHanParts = [];
+          if (state.fu !== null) fuHanParts.push(state.fu + "符");
+          if (state.han !== null) fuHanParts.push(state.han >= 13 ? "13翻以上" : state.han + "翻");
+          el.fuHan.textContent = fuHanParts.join("　");
+          // 点数欄には「―」を表示し、次の一手のヒントを出す
+          // （ヒントは 親/子 → ロン/ツモ → 符 → 翻 の順に進捗で変わる）
+          el.scoreMain.textContent = "―";
           el.tsumoDetail.textContent = "";
           el.handName.textContent = "";
+          if (el.displayHint) {
+            el.displayHint.textContent =
+              state.dealer === null ? "まずは 親 / 子 を選んでください" :
+              state.tsumo === null ? "ロン / ツモ を選んでください" :
+              state.fu === null ? "符 を選んでください" :
+              "翻 を選んでください";
+          }
+          if (el.displayBreakdown) el.displayBreakdown.hidden = true;
           var resultPanelEmpty = el.handName.closest(".result");
           if (resultPanelEmpty) resultPanelEmpty.classList.remove("limit-hand");
           el.bdBase.textContent = "";
@@ -1835,6 +1825,7 @@
           el.bdFormula.textContent = "";
           // 結果が表示されていない間は、スイッチは見えるが押せない状態にする
           renderManganSwitch(false);
+          renderBreakdownSwitch();
           clearTableHighlights();
           updateKiriageTableNumbers();
           // 対象がないときは、早見表をすべて表示に戻す
@@ -1844,6 +1835,11 @@
 
         // 満貫切り上げスイッチ: 常時表示し、対象の8パターンのときだけ押せるようにする
         renderManganSwitch(isKiriageTarget());
+        renderBreakdownSwitch();
+        // 入力がそろったらヒントを消し、内訳はスイッチがONのときだけ
+        // ディスプレイの真ん中に出す（点数と役名は下部の定位置に残る）
+        if (el.displayHint) el.displayHint.textContent = "";
+        if (el.displayBreakdown) el.displayBreakdown.hidden = !state.breakdownOn;
 
         // 計算（切り上げONのときは 30符4翻→40符、60符3翻→70符 として計算する）
         var effFu = effectiveFu();
