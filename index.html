@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -51,37 +51,37 @@
         --table-num-sub: #879a8c;
         color-scheme: light;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0c130f;
-          --surface: #16211a;
-          --surface-2: #1b291f;
-          --ink: #e9f1ea;
-          --muted: #9db3a4;
-          --line: #2c3f33;
-          --felt: #0e6b41;
-          --felt-deep: #093d26;
-          --felt-ink: #f5f1e3;
-          --accent: #e0685a;
-          --gold: #d9ab3c;
-          --chip-bg: #1b291f;
-          --chip-ink: #e9f1ea;
-          --chip-border: #57755f;
-          --chip-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
-          --chip-locked-bg: #0d130e;
-          --chip-locked-ink: #5d6f61;
-          --chip-locked-border: #1e2a21;
-          --selected-bg: #1d8a54;
-          --selected-ink: #ffffff;
-          --highlight-bg: #ffd94d;
-          --highlight-ink: #1d2b23;
-          --highlight-ring: #e6b800;
-          --highlight-soft: #4a3d12;
-          --guide-line: #e6b800;
-          --table-num: #8aa191;
-          --table-num-sub: #8aa191;
-          color-scheme: dark;
-        }
+      /* ダーク配色は html の data-theme="dark" で切り替える
+         （Issue #15のテーマ切替。端末設定には連動しない） */
+      :root[data-theme="dark"] {
+        --bg: #0c130f;
+        --surface: #16211a;
+        --surface-2: #1b291f;
+        --ink: #e9f1ea;
+        --muted: #9db3a4;
+        --line: #2c3f33;
+        --felt: #0e6b41;
+        --felt-deep: #093d26;
+        --felt-ink: #f5f1e3;
+        --accent: #e0685a;
+        --gold: #d9ab3c;
+        --chip-bg: #1b291f;
+        --chip-ink: #e9f1ea;
+        --chip-border: #57755f;
+        --chip-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
+        --chip-locked-bg: #0d130e;
+        --chip-locked-ink: #5d6f61;
+        --chip-locked-border: #1e2a21;
+        --selected-bg: #1d8a54;
+        --selected-ink: #ffffff;
+        --highlight-bg: #ffd94d;
+        --highlight-ink: #1d2b23;
+        --highlight-ring: #e6b800;
+        --highlight-soft: #4a3d12;
+        --guide-line: #e6b800;
+        --table-num: #8aa191;
+        --table-num-sub: #8aa191;
+        color-scheme: dark;
       }
 
       * { box-sizing: border-box; }
@@ -151,7 +151,7 @@
       .clear-btn:hover { border-color: var(--gold); }
       .clear-btn:active { background: var(--surface-2); }
       @media (max-width: 760px) {
-        /* 狭い画面では「入力Clear」ボタンを少し詰めて、仮置きコントロール行に収める */
+        /* 狭い画面では Clear ボタンを少し詰めて、便利パネルAに収める */
         .clear-btn {
           flex: 0 0 auto;
           min-height: 36px;
@@ -494,15 +494,77 @@
         justify-content: flex-end;
         min-width: 0;
       }
-      /* ===== 仮置きコントロール行（ディスプレイ直下） ===== */
-      .control-row {
+      /* ===== 便利パネルA（Issue #15） =====
+         ディスプレイの直下に置く。並びは「モード計器ストリップ／
+         内訳スイッチ／テーマ切替／Clear」。モードだけが隙間なく
+         つながった計器ストリップで、それ以外は小さな隙間を空けた
+         独立ボタンにする（B＋Cハイブリッド）。幅は均等割りではなく
+         文言に合わせ、最長文言「スコアシート」でも欠けないようにする */
+      .panel-a {
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
+        align-items: stretch;
         gap: 8px;
         margin: 12px 0 16px;
       }
-      .control-row .clear-btn { margin-left: auto; }
+      /* モード計器ストリップ：セグメント同士は隙間なくつながり、
+         選択中は選択中チップと同じ緑で示す（ラボ準拠） */
+      .mode-strip {
+        display: inline-flex;
+        flex: 0 1 auto;
+        background: var(--chip-bg);
+        border: 2px solid var(--chip-border);
+        border-radius: 10px;
+        box-shadow: var(--chip-shadow);
+        overflow: hidden;
+      }
+      .mode-seg {
+        flex: 0 0 auto;
+        min-height: 40px;
+        padding: 7px 14px;
+        font-size: 0.9rem;
+        font-weight: 700;
+        line-height: 1.4;
+        background: transparent;
+        color: var(--chip-ink);
+        border: none;
+        white-space: nowrap;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+      .mode-seg + .mode-seg { border-left: 2px solid var(--chip-border); }
+      .mode-seg[aria-pressed="true"] {
+        background: var(--selected-bg);
+        color: var(--selected-ink);
+      }
+      @media (max-width: 760px) {
+        .panel-a { gap: 6px; }
+        .mode-seg { min-height: 36px; padding: 6px 10px; font-size: 0.82rem; }
+      }
+      /* スコアシート用エリア（中身は Issue #17 で実装する。
+         ここではモード切替で出し分ける空の専用エリアだけを用意する） */
+      .score-area { min-height: 16rem; }
+      /* ===== モード切替による表示の出し分け（Issue #15） =====
+         1024px未満：パッド部分（計算パネルB＋符・翻パッド／早見表／
+         スコアシート）がモードで入れ替わる。
+         1024px以上：電卓は常時表示で、右パネル（早見表／スコアシート）
+         が入れ替わり、「入力」セグメント自体を出さない */
+      @media (max-width: 1023px) {
+        .layout-main[data-mode="input"] .tables-area,
+        .layout-main[data-mode="input"] .score-area { display: none; }
+        .layout-main[data-mode="table"] .panel-input,
+        .layout-main[data-mode="table"] .score-area { display: none; }
+        .layout-main[data-mode="score"] .panel-input,
+        .layout-main[data-mode="score"] .tables-area { display: none; }
+      }
+      @media (min-width: 1024px) {
+        .mode-seg[data-mode="input"] { display: none; }
+        .mode-seg[data-mode="table"] { border-left: none; }
+        .tables-area { grid-column: 2; grid-row: 1; }
+        .score-area { grid-column: 2; grid-row: 1; margin-bottom: 0; align-self: start; }
+        .layout-main[data-mode="input"] .score-area,
+        .layout-main[data-mode="table"] .score-area { display: none; }
+        .layout-main[data-mode="score"] .tables-area { display: none; }
+      }
       /* 上部：親子・ロン/ツモ（条件の一部） */
       .result .who-how {
         font-size: 0.9rem;
@@ -511,7 +573,7 @@
         letter-spacing: 0.02em;
         white-space: nowrap;
       }
-      /* スイッチ（内訳）：仮置きコントロール行に置く。
+      /* スイッチ（内訳）：便利パネルAに置く。
          （満貫切上げスイッチは計算パネルBへ移動し、.kiriage-switch で描く） */
       .switch-btn {
         display: inline-flex;
@@ -557,7 +619,17 @@
       .switch-btn.is-on .switch-track::after { left: 15px; background: #1d2b23; }
       @media (prefers-reduced-motion: reduce) {
         .switch-btn .switch-track::after { transition: none; }
+        .mode-seg { transition: none; }
       }
+      /* テーマ切替スイッチ（便利パネルA）：ON＝ダークのときは
+         選択中チップと同じ緑で示す（内訳スイッチの黄色とは区別する） */
+      .theme-btn.is-on {
+        background: var(--selected-bg);
+        border-color: var(--selected-bg);
+        color: var(--selected-ink);
+      }
+      .theme-btn.is-on .switch-track { background: rgba(255, 255, 255, 0.35); }
+      .switch-btn.theme-btn.is-on .switch-track::after { background: #ffffff; }
       @media (max-width: 760px) {
         .switch-btn {
           min-height: 32px;
@@ -911,8 +983,8 @@
     <div class="wrap">
 
       <!-- ============ 電卓式レイアウト：左＝電卓カード / 右＝早見表パネル ============ -->
-      <div class="layout-main">
-      <!-- ============ 電卓カード：ディスプレイ＋仮置きコントロール行＋入力 ============ -->
+      <div class="layout-main" data-mode="input">
+      <!-- ============ 電卓カード：ディスプレイ＋便利パネルA＋入力 ============ -->
       <section class="card calculator-card" aria-label="点数計算">
         <!-- ディスプレイ（高さ固定12rem） -->
         <div class="result display" aria-live="polite" aria-label="計算結果">
@@ -942,11 +1014,16 @@
           </div>
         </div>
 
-        <!-- 仮置きコントロール行：内訳スイッチ＋入力Clear
-             （満貫切上げスイッチは計算パネルBへ移動した） -->
-        <div class="control-row">
+        <!-- 便利パネルA（Issue #15）：モード計器ストリップ／内訳スイッチ／テーマ切替／Clear -->
+        <div class="panel-a">
+          <div class="mode-strip" role="group" aria-label="表示モード">
+            <button type="button" class="mode-seg" data-mode="input" aria-pressed="true">入力</button>
+            <button type="button" class="mode-seg" data-mode="table" aria-pressed="false">早見表</button>
+            <button type="button" class="mode-seg" data-mode="score" aria-pressed="false">スコアシート</button>
+          </div>
           <button type="button" class="switch-btn" id="btn-breakdown" aria-pressed="false"><span class="switch-track" aria-hidden="true"></span><span id="breakdown-btn-text">内訳：OFF</span></button>
-          <button type="button" class="clear-btn" id="btn-clear">入力Clear</button>
+          <button type="button" class="switch-btn theme-btn" id="btn-theme" aria-pressed="false"><span class="switch-track" aria-hidden="true"></span><span id="theme-btn-text">テーマ：ライト</span></button>
+          <button type="button" class="clear-btn" id="btn-clear">Clear</button>
         </div>
 
         <!-- 入力エリア -->
@@ -1269,6 +1346,9 @@
       </section>
 
       </div>
+
+      <!-- ============ スコアシート用エリア（中身は Issue #17 で実装） ============ -->
+      <section class="card score-area" id="panel-score" aria-label="スコアシート"></section>
       </div>
 
       <footer class="page-foot">© 2026 R.KTN — Built with Muse</footer>
@@ -1287,8 +1367,8 @@
       var FU_LIST = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
 
       // ---- 現在の入力状態（画面を開いている間だけ保持） ----
-      // 初期状態は「入力Clear」を押した状態と同じく、4項目すべてが
-      // null（未選択）。「入力Clear」を押したときも同じ状態に戻る。
+      // 初期状態は「Clear」を押した状態と同じく、4項目すべてが
+      // null（未選択）。「Clear」を押したときも同じ状態に戻る。
       // すべてそろうまでは計算・内訳・ハイライトを表示しない。
       var state = {
         dealer: null, // 親かどうか（null = 未選択）
@@ -1296,7 +1376,8 @@
         han: null,    // 翻数（13 = 13翻以上として扱う、null = 未選択）
         fu: null,     // 符（null = 未選択）
         manganKiriage: false, // 満貫切上げスイッチ（初期状態はOFF）
-        breakdownOn: false // 内訳スイッチ（初期状態はOFF）
+        breakdownOn: false, // 内訳スイッチ（初期状態はOFF）
+        mode: "input" // 表示モード（初期値は画面幅で決める：スマホ=input、PC=table）
       };
 
       // ---- 満貫切上げの対象判定 ----
@@ -1398,7 +1479,10 @@
         breakdownBtn: document.getElementById("btn-breakdown"),
         breakdownBtnText: document.getElementById("breakdown-btn-text"),
         displayHint: document.getElementById("display-hint"),
-        displayBreakdown: document.getElementById("display-breakdown")
+        displayBreakdown: document.getElementById("display-breakdown"),
+        layoutMain: document.querySelector(".layout-main"),
+        themeBtn: document.getElementById("btn-theme"),
+        themeBtnText: document.getElementById("theme-btn-text")
       };
 
       // ===== 選択不可TIPS（Issue #11）=====
@@ -1481,7 +1565,7 @@
       // 親子・ロン/ツモの三状態トグル（Issue #14）
       // 未選択のときはタップした側が選ばれる。選択後は、スイッチの
       // どこをタップしても左右が入れ替わる（反転する）。
-      // 未選択に戻るのは「入力Clear」のときだけ。
+      // 未選択に戻るのは「Clear」のときだけ。
       el.dealer.addEventListener("click", function () {
         state.dealer = state.dealer === null ? true : !state.dealer;
         render();
@@ -1522,8 +1606,64 @@
         });
       }
 
-      // 「入力Clear」: 親・子、ロン・ツモ、符、翻の選択をすべて解除し、
+      // ============================================================
+      // 便利パネルA（Issue #15）：モード切替とテーマ切替
+      // ============================================================
+      // モード計器ストリップ: セグメントをタップすると表示モードが
+      // 切り替わる。入力状態・計算結果・内訳ON/OFFは state と DOM に
+      // 残るので、切り替えても保持される（renderMode は .layout-main の
+      // data-mode を付け替えるだけで、出し分け自体は CSS が担う）
+      var modeSegs = document.querySelectorAll(".mode-seg");
+      function renderMode() {
+        modeSegs.forEach(function (seg) {
+          seg.setAttribute("aria-pressed", String(seg.getAttribute("data-mode") === state.mode));
+        });
+        if (el.layoutMain) el.layoutMain.setAttribute("data-mode", state.mode);
+      }
+      modeSegs.forEach(function (seg) {
+        seg.addEventListener("click", function () {
+          state.mode = seg.getAttribute("data-mode");
+          renderMode();
+        });
+      });
+      // 初期モードは画面幅で決める（スマホ＝入力、PC＝早見表）。
+      // PC幅では「入力」モードが存在しないため、表示幅がPC側へ
+      // 変わったときに入力モードのままなら早見表へ寄せる
+      var pcWidthQuery = window.matchMedia("(min-width: 1024px)");
+      if (pcWidthQuery.matches) state.mode = "table";
+      if (pcWidthQuery.addEventListener) {
+        pcWidthQuery.addEventListener("change", function (e) {
+          if (e.matches && state.mode === "input") {
+            state.mode = "table";
+            renderMode();
+          }
+        });
+      }
+
+      // テーマ切替: html の data-theme を切り替えて、アプリ全体の
+      // 配色（ライト／ダーク）をその場で変える。初期値は端末設定に
+      // 連動させず「ライト」固定で、選択は保存しない
+      // （リロードしたらライトに戻る）
+      function renderThemeSwitch() {
+        if (!el.themeBtn) return;
+        var dark = document.documentElement.getAttribute("data-theme") === "dark";
+        el.themeBtn.setAttribute("aria-pressed", String(dark));
+        el.themeBtn.classList.toggle("is-on", dark);
+        if (el.themeBtnText) {
+          el.themeBtnText.textContent = "テーマ：" + (dark ? "ダーク" : "ライト");
+        }
+      }
+      if (el.themeBtn) {
+        el.themeBtn.addEventListener("click", function () {
+          var dark = document.documentElement.getAttribute("data-theme") === "dark";
+          document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+          renderThemeSwitch();
+        });
+      }
+
+      // 「Clear」: 親・子、ロン・ツモ、符、翻の選択をすべて解除し、
       // ページのトップまでスクロールして戻る
+      // （テーマとモードは変えない）
       if (el.clear) {
         el.clear.addEventListener("click", function () {
           state.dealer = null;
@@ -1780,7 +1920,7 @@
       // 対象の判定はハイライトの居場所と同じ条件で行う:
       //   1〜4翻（3・4翻の満貫や切り上げON時の満貫を含む）→ 表4
       //   5翻以上 → 表5
-      // 対象がないとき（未入力・入力途中・入力Clear後）はすべて表示する。
+      // 対象がないとき（未入力・入力途中・Clear後）はすべて表示する。
       // 端末による単位の違い（PC=カード全体／スマホ=親・子の表ごと）は
       // 既存のCSS表示切替に任せ、ここでは画面幅で分岐しない:
       // 「対象でないカードを隠す」「対象カード内で選択と一致しない側の
@@ -1854,7 +1994,7 @@
         if (state.tsumo === false && state.fu === 20) state.fu = 30;
 
         // 満貫切上げ: 対象外の組み合わせに移ってもON/OFFの状態は保持する
-        // （OFFに戻るのは「入力Clear」を押したときだけ）。切り上げが効くかどうかは
+        // （OFFに戻るのは「Clear」を押したときだけ）。切り上げが効くかどうかは
         // isKiriageTarget() と effectiveFu() が都度判定する
 
         // ===== 順番制御（Issue #6・案A）=====
@@ -1864,7 +2004,7 @@
         //   ロン/ツモを選ぶまで  → 符・翻は押せない
         //   符を選ぶまで        → 翻は押せない
         // 案A: 上の段の選択を変更しても、下の段の選択はリセットせず保持する。
-        // 選択が null に戻るのは「入力Clear」のときだけなので、上の段を
+        // 選択が null に戻るのは「Clear」のときだけなので、上の段を
         // 選び直しても下の段が再びロックされることはない。
         var howEnabled = state.dealer !== null;
         var fuEnabled = howEnabled && state.tsumo !== null;
@@ -2090,7 +2230,9 @@
         updateKiriageTableNumbers();
       }
 
-      // 初期表示
+      // 初期表示（モードとテーマは render() の対象外なので個別に合わせる）
+      renderMode();
+      renderThemeSwitch();
       render();
     </script>
   </body>

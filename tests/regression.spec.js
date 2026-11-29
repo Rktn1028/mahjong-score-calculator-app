@@ -254,7 +254,7 @@ test.describe('表の表示/非表示（#5）', () => {
   test('入力Clearで両方の表が表示に戻る', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 5 });
     await expect(page.locator('#panel-table4')).toBeHidden();
-    await page.getByRole('button', { name: '入力Clear' }).click();
+    await page.click('#btn-clear');
     await expect(page.locator('#panel-table4')).toBeVisible();
     await expect(page.locator('#panel-table5')).toBeVisible();
   });
@@ -276,6 +276,7 @@ test.describe('表の表示/非表示（#5・スマホ）', () => {
 
   test('子の結果ではカード4の子表だけが残り、親表とカード5が消える', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
+    await page.locator('[data-mode="table"]').click();
     const koBlock = page.locator('#panel-table4 .split-block', { has: page.locator('.split-head', { hasText: '子' }) });
     const oyaBlock = page.locator('#panel-table4 .split-block', { has: page.locator('.split-head', { hasText: '親' }) });
     await expect(koBlock).toBeVisible();
@@ -285,6 +286,7 @@ test.describe('表の表示/非表示（#5・スマホ）', () => {
 
   test('親の5翻ではカード5の親表だけが残り、子表とカード4が消える', async ({ page }) => {
     await select(page, { dealer: true, tsumo: false, fu: 30, han: 5 });
+    await page.locator('[data-mode="table"]').click();
     const oyaBlock = page.locator('#panel-table5 .split-block', { has: page.locator('.split-head', { hasText: '親' }) });
     const koBlock = page.locator('#panel-table5 .split-block', { has: page.locator('.split-head', { hasText: '子' }) });
     await expect(oyaBlock).toBeVisible();
