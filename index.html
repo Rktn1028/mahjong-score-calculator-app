@@ -36,7 +36,7 @@
         --chip-bg: #ffffff;
         --chip-ink: #1d2b23;
         --chip-border: #93a894;
-        --chip-shadow: 0 2px 5px rgba(23, 42, 30, 0.2), 0 1px 1px rgba(23, 42, 30, 0.12);
+        --chip-shadow: none;
         --chip-locked-bg: #dedede;
         --chip-locked-ink: #8a918c;
         --chip-locked-border: #c8c8c8;
@@ -68,7 +68,7 @@
         --chip-bg: #1b291f;
         --chip-ink: #e9f1ea;
         --chip-border: #57755f;
-        --chip-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
+        --chip-shadow: none;
         --chip-locked-bg: #0d130e;
         --chip-locked-ink: #5d6f61;
         --chip-locked-border: #1e2a21;
@@ -105,12 +105,12 @@
         .wrap { max-width: 1400px; }
       }
       @media print {
-        .tables-area { max-height: none; overflow: visible; position: static; }
+        .tables-area, .score-area { max-height: none; overflow: visible; position: static; width: auto; }
       }
 
       /* ===== レイアウト：電卓カード（左）＋早見表パネル（右） ===== */
       .layout-main { display: block; }
-      .calculator-card { margin-bottom: 16px; min-width: 0; }
+      .calculator-card { margin-bottom: 16px; min-width: 0; padding: .55rem .55rem .65rem; }
       .panel-input { min-width: 0; }
       .tables-area { min-width: 0; }
       /* Issue #16：表A（#panel-table4）と表B（#panel-table5）は
@@ -123,54 +123,59 @@
         margin: 18px 0;
       }
       @media (min-width: 1024px) {
-        /* PC：左に電卓カード（約1/3）、右に早見表パネル（約2/3） */
+        /* PC：左に電卓カード（固定幅27rem）、右に早見表パネル。
+           右パネルは電卓列と高さを揃え（ラボ方式：外枠の高さは
+           電卓列だけで決まる）、内容が長い場合はパネル内部の
+           スクロールで完結させる。右パネルが電卓より背が高く
+           なることはない */
         .layout-main {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+          grid-template-columns: 27rem minmax(0, 1fr);
           gap: 16px;
           align-items: start;
+          position: relative;
         }
         .calculator-card { margin-bottom: 0; }
-        /* 右パネルは電卓カードの高さに連れ伸びせず、内容が長い場合は
-           パネル内部のスクロールで完結させる */
-        .tables-area {
-          position: sticky;
-          top: 16px;
-          max-height: calc(100dvh - 32px);
+        .tables-area, .score-area {
+          position: absolute;
+          top: 0;
+          right: 0;
+          bottom: 0;
+          width: calc(100% - 27rem - 16px);
           overflow-y: auto;
           overscroll-behavior: contain;
           padding-right: 2px;
+          margin-bottom: 0;
         }
       }
 
       .clear-btn {
+        flex: 0 0 auto;
         min-height: 40px;
-        padding: 7px 16px;
+        padding: 7px 14px;
         font-size: 0.9rem;
         font-weight: 700;
         line-height: 1.4;
         background: var(--surface);
         color: var(--ink);
-        border: 2px solid var(--line);
+        border: 1.5px solid var(--line);
         border-radius: 10px;
         white-space: nowrap;
-        margin-left: auto;
       }
       .clear-btn:hover { border-color: var(--gold); }
       .clear-btn:active { background: var(--surface-2); }
       @media (max-width: 760px) {
-        /* 狭い画面では Clear ボタンを少し詰めて、便利パネルAに収める */
+        /* 狭い画面では Clear ボタンを少し詰めて、便利パネルAの
+           1行の中に収める（右寄せせず、並びの一員として置く） */
         .clear-btn {
-          flex: 0 0 auto;
-          min-height: 36px;
-          padding: 6px 10px;
-          font-size: 0.82rem;
-          margin-left: auto;
+          min-height: 2.1rem;
+          padding: 4px 8px;
+          font-size: 0.72rem;
         }
       }
       @media (max-width: 380px) {
         /* さらに狭い画面ではボタンをもう一段小さくする */
-        .clear-btn { padding: 6px 8px; font-size: 0.8rem; }
+        .clear-btn { padding: 4px 6px; font-size: 0.7rem; }
       }
 
       /* ===== カード ===== */
@@ -187,20 +192,56 @@
         margin: 0 0 12px;
       }
 
-      /* ===== 入力グループ ===== */
-      .group { margin-bottom: 18px; }
-      .group:last-child { margin-bottom: 0; }
+      /* ===== 入力グループ（符・翻パッド：ラボ形） =====
+         入力エリアは縦のフレックスで、計算パネルBとパッド行を
+         狭い間隔で積む。符と翻は左右2カラムに並べ、それぞれ
+         枠付きのグループ箱に入れる（PC・スマホ共通の構成で、
+         スマホではサイズと密度だけを変える）。
+         「符」「翻」のラベルは各箱のグリッドの最初のマスに入れ、
+         大きな緑のラベルとして見せる。箱の中は2列グリッドで、
+         行の高さを均等にし、両箱の高さがそろうようにする */
+      .panel-input {
+        display: flex;
+        flex-direction: column;
+        gap: .55rem;
+      }
+      .pad-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: .55rem;
+        align-items: stretch;
+      }
+      .group {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: .45rem .42rem .5rem;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .group.is-locked { background: var(--surface-2); }
       .group-label {
-        display: block;
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: var(--muted);
-        margin-bottom: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        font-size: 1.3rem;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        line-height: 1.1;
+        color: var(--selected-bg);
+        text-align: center;
+        user-select: none;
       }
       .group-label .chosen {
-        color: var(--ink);
-        font-size: 0.95rem;
-        margin-left: 6px;
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0;
+        line-height: 1.2;
+        min-height: 1em;
+        color: var(--muted);
       }
 
       /* ===== 計算パネルB（Issue #14） =====
@@ -210,9 +251,12 @@
          切上げスイッチはコンパクトな幅にする */
       .panel-b {
         display: flex;
-        gap: 8px;
+        gap: .45rem;
         align-items: stretch;
-        margin-bottom: 18px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: .45rem .42rem .5rem;
       }
       /* 三状態トグル：左右がタップ領域（ボタン）で、中央にトラックを
          重ねる（トラック自体はタップを受けない）。未選択のときは
@@ -224,9 +268,9 @@
         min-width: 0;
         display: flex;
         background: var(--chip-bg);
-        border: 2px solid var(--chip-border);
+        border: 1.5px solid var(--chip-border);
         border-radius: 10px;
-        box-shadow: var(--chip-shadow);
+        box-shadow: none;
       }
       .tri-switch .ts-side {
         flex: 1 1 0;
@@ -310,9 +354,9 @@
         padding: 6px 10px;
         background: var(--chip-bg);
         color: var(--chip-ink);
-        border: 2px solid var(--chip-border);
+        border: 1.5px solid var(--chip-border);
         border-radius: 10px;
-        box-shadow: var(--chip-shadow);
+        box-shadow: none;
         white-space: nowrap;
       }
       .kiriage-switch:not(:disabled):hover { border-color: var(--gold); }
@@ -355,23 +399,29 @@
       .kiriage-switch.is-on .ks-state { color: var(--selected-bg); }
 
       .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .32rem;
+        flex: 1;
+        grid-auto-rows: 1fr;
       }
       .chips button {
-        min-width: 52px;
-        min-height: 44px;
-        font-size: 1rem;
+        min-width: 0;
+        min-height: 2.5rem;
+        font-size: 1.18rem;
         font-weight: 700;
         background: var(--chip-bg);
         color: var(--chip-ink);
-        border: 2px solid var(--chip-border);
+        border: 1.5px solid var(--chip-border);
         border-radius: 10px;
-        padding: 6px 10px;
-        box-shadow: var(--chip-shadow);
+        padding: .3rem .1rem;
+        box-shadow: none;
         transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
       }
+      /* ツールチップ付きチップ（20符・1翻）はグリッドのマス
+         いっぱいに広げる */
+      .chips .chip-tip { display: flex; }
+      .chips .chip-tip button { flex: 1 1 auto; width: 100%; }
       .chips button small { font-size: 0.72rem; font-weight: 500; }
       .chips button[aria-pressed="true"] {
         background: var(--selected-bg);
@@ -510,43 +560,50 @@
          文言に合わせ、最長文言「スコアシート」でも欠けないようにする */
       .panel-a {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: stretch;
-        gap: 8px;
-        margin: 12px 0 16px;
+        gap: .5rem;
+        margin: .55rem 0 .6rem;
       }
       /* モード計器ストリップ：セグメント同士は隙間なくつながり、
-         選択中は選択中チップと同じ緑で示す（ラボ準拠） */
+         選択中は選択中チップと同じ緑で示す（ラボ準拠）。
+         ストリップがパネルAの余り幅をすべて吸収する（flex:1）ので、
+         スイッチ類と Clear は自分の幅のまま1行に収まる */
       .mode-strip {
         display: inline-flex;
-        flex: 0 1 auto;
+        flex: 1 1 auto;
+        min-width: 0;
         background: var(--chip-bg);
-        border: 2px solid var(--chip-border);
-        border-radius: 10px;
-        box-shadow: var(--chip-shadow);
+        border: 1.5px solid var(--chip-border);
+        border-radius: 12px;
+        box-shadow: none;
         overflow: hidden;
       }
       .mode-seg {
-        flex: 0 0 auto;
+        flex: 1 1 auto;
+        min-width: 0;
         min-height: 40px;
-        padding: 7px 14px;
+        padding: 7px 6px;
         font-size: 0.9rem;
         font-weight: 700;
         line-height: 1.4;
+        text-align: center;
         background: transparent;
         color: var(--chip-ink);
         border: none;
         white-space: nowrap;
         transition: background-color 0.15s ease, color 0.15s ease;
       }
-      .mode-seg + .mode-seg { border-left: 2px solid var(--chip-border); }
+      .mode-seg + .mode-seg { border-left: 1px solid var(--line); }
       .mode-seg[aria-pressed="true"] {
         background: var(--selected-bg);
         color: var(--selected-ink);
       }
       @media (max-width: 760px) {
-        .panel-a { gap: 6px; }
-        .mode-seg { min-height: 36px; padding: 6px 10px; font-size: 0.82rem; }
+        /* スマホでも折り返さず1行に収める：ストリップの文字と
+           余白を詰め、セグメントの文言が欠けないようにする */
+        .panel-a { gap: .25rem; }
+        .mode-seg { min-height: 2.1rem; padding: 4px 2px; font-size: 0.66rem; letter-spacing: -0.02em; }
       }
       /* スコアシート用エリア（中身は Issue #17 で実装する。
          ここではモード切替で出し分ける空の専用エリアだけを用意する） */
@@ -567,8 +624,6 @@
       @media (min-width: 1024px) {
         .mode-seg[data-mode="input"] { display: none; }
         .mode-seg[data-mode="table"] { border-left: none; }
-        .tables-area { grid-column: 2; grid-row: 1; }
-        .score-area { grid-column: 2; grid-row: 1; margin-bottom: 0; align-self: start; }
         .layout-main[data-mode="input"] .score-area,
         .layout-main[data-mode="table"] .score-area { display: none; }
         .layout-main[data-mode="score"] .tables-area { display: none; }
@@ -581,70 +636,42 @@
         letter-spacing: 0.02em;
         white-space: nowrap;
       }
-      /* スイッチ（内訳）：便利パネルAに置く。
-         （満貫切上げスイッチは計算パネルBへ移動し、.kiriage-switch で描く） */
-      .switch-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 36px;
-        padding: 6px 12px;
-        font-size: 0.82rem;
-        font-weight: 700;
-        line-height: 1.3;
-        color: var(--ink);
-        background: var(--surface-2);
-        border: 2px solid var(--line);
-        border-radius: 999px;
-        white-space: nowrap;
+      /* 便利パネルAの二段スイッチ（内訳・テーマ）：満貫切上げと
+         同じ .kiriage-switch の形（上＝ラベル、下＝トラック＋状態）
+         に統一する。ON/OFFは部品全体の変色ではなく、ラボ式に
+         トラックと状態文字の緑で表す。パネルAでは幅を詰め、
+         テーマの状態欄（ライト／ダーク）だけ広めに取る */
+      .panel-a .kiriage-switch {
+        min-height: 2.6rem;
+        padding: .3rem .55rem;
+        gap: .2rem;
+        border-radius: 12px;
       }
-      .switch-btn:hover { border-color: var(--gold); }
-      .switch-btn .switch-track {
-        position: relative;
-        flex: 0 0 auto;
-        width: 30px;
-        height: 17px;
-        border-radius: 999px;
-        background: var(--line);
-      }
-      .switch-btn .switch-track::after {
-        content: "";
-        position: absolute;
-        top: 2px;
-        left: 2px;
-        width: 13px;
-        height: 13px;
-        border-radius: 50%;
-        background: var(--muted);
-        transition: left 0.15s ease, background 0.15s ease;
-      }
-      .switch-btn.is-on {
-        background: #f2c94c;
-        border-color: #f2c94c;
-        color: #1d2b23;
-      }
-      .switch-btn.is-on .switch-track { background: rgba(29, 43, 35, 0.35); }
-      .switch-btn.is-on .switch-track::after { left: 15px; background: #1d2b23; }
+      .panel-a .kiriage-switch .ks-label { font-size: 0.78rem; }
+      .panel-a .kiriage-switch .ks-track { width: 1.55rem; height: 1rem; }
+      .panel-a .kiriage-switch .ks-knob { width: .75rem; height: .75rem; }
+      .panel-a .kiriage-switch.is-on .ks-knob { transform: translateX(.56rem); }
+      .panel-a .kiriage-switch .ks-state { font-size: 0.76rem; }
+      .panel-a .theme-btn .ks-state { min-width: 3.2em; }
       @media (prefers-reduced-motion: reduce) {
-        .switch-btn .switch-track::after { transition: none; }
         .mode-seg { transition: none; }
       }
-      /* テーマ切替スイッチ（便利パネルA）：ON＝ダークのときは
-         選択中チップと同じ緑で示す（内訳スイッチの黄色とは区別する） */
-      .theme-btn.is-on {
-        background: var(--selected-bg);
-        border-color: var(--selected-bg);
-        color: var(--selected-ink);
-      }
-      .theme-btn.is-on .switch-track { background: rgba(255, 255, 255, 0.35); }
-      .switch-btn.theme-btn.is-on .switch-track::after { background: #ffffff; }
       @media (max-width: 760px) {
-        .switch-btn {
-          min-height: 32px;
-          padding: 5px 9px;
-          font-size: 0.74rem;
-          gap: 6px;
+        /* スマホでは二段スイッチをさらに詰めて、パネルAの
+           1行に全員が収まるようにする */
+        .panel-a .kiriage-switch {
+          min-height: 2.1rem;
+          padding: .15rem .3rem;
+          gap: .1rem;
+          border-radius: 10px;
         }
+        .panel-a .kiriage-switch .ks-label { font-size: 0.6rem; }
+        .panel-a .kiriage-switch .ks-bottom { gap: .18rem; }
+        .panel-a .kiriage-switch .ks-track { width: 1.05rem; height: .8rem; }
+        .panel-a .kiriage-switch .ks-knob { width: .55rem; height: .55rem; }
+        .panel-a .kiriage-switch.is-on .ks-knob { transform: translateX(.25rem); }
+        .panel-a .kiriage-switch .ks-state { font-size: 0.58rem; min-width: 1.8em; }
+        .panel-a .theme-btn .ks-state { min-width: 3.1em; }
       }
       /* 中央：符・翻 */
       .result .fu-han {
@@ -680,13 +707,13 @@
         font-size: 0.9rem;
       }
       .result .score-main {
-        font-size: 2.3rem;
+        font-size: 2.55rem;
         font-weight: 900;
         line-height: 1.15;
         margin: 0;
         font-variant-numeric: tabular-nums;
       }
-      .result .score-main .unit { font-size: 1.3rem; font-weight: 700; margin-left: 4px; }
+      .result .score-main .unit { font-size: 1.15rem; font-weight: 700; margin-left: 4px; }
       /* 左下：ツモのときの内訳（子と親がそれぞれいくら払うか）。
          中央の合計点数より少し小さめのフォントで表示する */
       .result .tsumo-detail {
@@ -700,7 +727,7 @@
       .result .tsumo-detail .pay { white-space: nowrap; }
       @media (max-width: 760px) {
         /* 狭い画面では右下の役名と並ぶよう、点数まわりを少し小さくする */
-        .result .score-main { font-size: 2.1rem; }
+        .result .score-main { font-size: 2.3rem; }
         .result .hand-name { font-size: 1.9rem; }
         .result .tsumo-detail { font-size: 0.88rem; }
         .result.limit-hand .tsumo-detail { font-size: 0.8rem; }
@@ -921,19 +948,19 @@
          そろったPCのバランスはそのままに、縦並びになるスマホだけを対象にする。
          計算・入力制御・ツールチップ・ハイライトの仕組みは変えない（見た目だけ）。 */
       @media (max-width: 760px) {
-        .calculator-card { padding: 12px 10px; margin-bottom: 12px; }
-        /* カード1：計算パネルB（横並びのまま）＋符・翻を縦に詰める */
-        .panel-input {
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-          padding: 0;
-        }
-        .panel-input .group { margin-bottom: 0; min-width: 0; }
-        .panel-input .group-label { margin-bottom: 5px; font-size: 0.78rem; }
-        .panel-input .group-label .chosen { font-size: 0.88rem; margin-left: 4px; }
+        .wrap { padding: 12px 10px 20px; }
+        .calculator-card { padding: .5rem .45rem .55rem; margin-bottom: 12px; }
+        /* カード1：計算パネルB（横並びのまま）＋符・翻パッド。
+           パッドはPCと同じ左右2カラムの箱構成を維持し、
+           サイズと密度だけを詰めて、入力モードが
+           ファーストビューに収まるようにする */
+        .panel-input { gap: .4rem; padding: 0; }
+        .pad-row { gap: .4rem; }
+        .panel-input .group { padding: .35rem .3rem .4rem; border-radius: 12px; }
+        .panel-input .group-label { font-size: 1.05rem; }
+        .panel-input .group-label .chosen { font-size: 0.58rem; }
         /* 計算パネルB：トグルと切上げスイッチを少し小さくして1行に収める */
-        .panel-b { gap: 6px; margin-bottom: 0; }
+        .panel-b { gap: .35rem; padding: .35rem .3rem .4rem; border-radius: 12px; }
         .tri-switch .ts-side { min-height: 46px; padding: 4px; }
         .tri-switch .ts-label { font-size: 0.95rem; padding: 2px 5px; }
         .tri-switch .ts-track { width: 27px; height: 18px; }
@@ -947,27 +974,15 @@
         .kiriage-switch .ks-knob { width: 11px; height: 11px; }
         .kiriage-switch.is-on .ks-knob { transform: translateX(10px); }
         .kiriage-switch .ks-state { font-size: 0.68rem; }
-        /* 符・翻チップ：高さと余白を絞り、列数を固定する（符6列・翻7列） */
-        .panel-input .chips { gap: 6px; }
-        .panel-input #fu-chips {
-          display: grid;
-          grid-template-columns: repeat(6, minmax(0, 1fr));
-        }
-        .panel-input #han-chips {
-          display: grid;
-          grid-template-columns: repeat(7, minmax(0, 1fr));
-        }
+        /* 符・翻チップ：箱の中の2列グリッドはPCと共通。
+           スマホでは高さと余白だけを絞る */
+        .panel-input .chips { gap: .28rem; }
         .panel-input .chips button {
-          min-width: 0;
-          width: 100%;
-          min-height: 34px;
-          font-size: 0.9rem;
-          padding: 4px 0;
+          min-height: 2.2rem;
+          font-size: 1.02rem;
+          padding: .2rem .05rem;
           border-radius: 8px;
         }
-        /* ツールチップ付きチップ（20符・1翻）はグリッドのマスいっぱいに広げる */
-        .panel-input .chip-tip { display: flex; }
-        .panel-input .chip-tip button { flex: 1 1 auto; }
       }
 
       /* ===== フッター（ページ末尾の通常フッター） =====
@@ -1028,8 +1043,8 @@
             <button type="button" class="mode-seg" data-mode="table" aria-pressed="false">早見表</button>
             <button type="button" class="mode-seg" data-mode="score" aria-pressed="false">スコアシート</button>
           </div>
-          <button type="button" class="switch-btn" id="btn-breakdown" aria-pressed="false"><span class="switch-track" aria-hidden="true"></span><span id="breakdown-btn-text">内訳：OFF</span></button>
-          <button type="button" class="switch-btn theme-btn" id="btn-theme" aria-pressed="false"><span class="switch-track" aria-hidden="true"></span><span id="theme-btn-text">テーマ：ライト</span></button>
+          <button type="button" class="kiriage-switch" id="btn-breakdown" aria-pressed="false"><span class="ks-label">内訳</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="breakdown-btn-text">OFF</span></span></button>
+          <button type="button" class="kiriage-switch theme-btn" id="btn-theme" aria-pressed="false"><span class="ks-label">テーマ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="theme-btn-text">ライト</span></span></button>
           <button type="button" class="clear-btn" id="btn-clear">Clear</button>
         </div>
 
@@ -1050,14 +1065,14 @@
           <button type="button" class="kiriage-switch" id="btn-mangan" aria-pressed="false" disabled><span class="ks-label">満貫切上げ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="mangan-btn-text">OFF</span></span></button>
         </div>
 
+        <div class="pad-row">
         <div class="group" id="group-fu">
-          <span class="group-label" id="label-fu">符<span class="chosen" id="fu-chosen"></span></span>
-          <div class="chips" id="fu-chips" role="group" aria-labelledby="label-fu"></div>
+          <div class="chips" id="fu-chips" role="group" aria-labelledby="label-fu"><span class="group-label" id="label-fu">符<span class="chosen" id="fu-chosen"></span></span></div>
         </div>
 
         <div class="group" id="group-han">
-          <span class="group-label" id="label-han">翻数<span class="chosen" id="han-chosen"></span></span>
-          <div class="chips" id="han-chips" role="group" aria-labelledby="label-han"></div>
+          <div class="chips" id="han-chips" role="group" aria-labelledby="label-han"><span class="group-label" id="label-han">翻<span class="chosen" id="han-chosen"></span></span></div>
+        </div>
         </div>
         </div>
       </section>
@@ -1661,7 +1676,7 @@
         el.themeBtn.setAttribute("aria-pressed", String(dark));
         el.themeBtn.classList.toggle("is-on", dark);
         if (el.themeBtnText) {
-          el.themeBtnText.textContent = "テーマ：" + (dark ? "ダーク" : "ライト");
+          el.themeBtnText.textContent = dark ? "ダーク" : "ライト";
         }
       }
       if (el.themeBtn) {
@@ -2014,7 +2029,7 @@
         el.breakdownBtn.setAttribute("aria-pressed", String(state.breakdownOn));
         el.breakdownBtn.classList.toggle("is-on", state.breakdownOn);
         if (el.breakdownBtnText) {
-          el.breakdownBtnText.textContent = "内訳：" + (state.breakdownOn ? "ON" : "OFF");
+          el.breakdownBtnText.textContent = state.breakdownOn ? "ON" : "OFF";
         }
       }
 
