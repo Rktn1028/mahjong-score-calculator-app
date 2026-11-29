@@ -195,28 +195,156 @@
         margin-left: 6px;
       }
 
-      .segmented {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
+      /* ===== 計算パネルB（Issue #14） =====
+         入力パッド（符・翻チップ）の直上に置く行。左から
+         親/子トグル・ロン/ツモトグル・満貫切上げスイッチの順に並べる。
+         幅は均等割りではなく、トグルはラベル＋トラックが収まる幅、
+         切上げスイッチはコンパクトな幅にする */
+      .panel-b {
+        display: flex;
         gap: 8px;
+        align-items: stretch;
+        margin-bottom: 18px;
       }
-      .segmented button {
-        min-height: 48px;
-        font-size: 1.05rem;
-        font-weight: 700;
+      /* 三状態トグル：左右がタップ領域（ボタン）で、中央にトラックを
+         重ねる（トラック自体はタップを受けない）。未選択のときは
+         ノブが中央にあり両側のラベルとも無色。選択された側のラベルは
+         選択中チップと同じ緑で強調し、トラックも緑になる */
+      .tri-switch {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
         background: var(--chip-bg);
-        color: var(--chip-ink);
         border: 2px solid var(--chip-border);
         border-radius: 10px;
-        padding: 8px;
         box-shadow: var(--chip-shadow);
-        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
       }
-      .segmented button[aria-pressed="true"] {
+      .tri-switch .ts-side {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 52px;
+        display: flex;
+        align-items: center;
+        background: transparent;
+        border: none;
+        border-radius: 8px;
+        padding: 6px;
+      }
+      .tri-switch .ts-side.ts-left { justify-content: flex-start; }
+      .tri-switch .ts-side.ts-right { justify-content: flex-end; }
+      .tri-switch .ts-label {
+        border: 1.5px solid transparent;
+        border-radius: 7px;
+        padding: 3px 8px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        line-height: 1.25;
+        color: var(--chip-ink);
+        white-space: nowrap;
+        transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+      }
+      .tri-switch .ts-side[aria-pressed="true"] .ts-label {
         background: var(--selected-bg);
         border-color: var(--selected-bg);
         color: var(--selected-ink);
       }
+      .tri-switch .ts-track {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 34px;
+        height: 21px;
+        border-radius: 999px;
+        background: var(--chip-locked-border);
+        pointer-events: none;
+        transition: background-color 0.15s ease;
+      }
+      .tri-switch.sel-left .ts-track,
+      .tri-switch.sel-right .ts-track { background: var(--selected-bg); }
+      .tri-switch .ts-knob {
+        position: absolute;
+        top: 3px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        transition: left 0.15s ease, transform 0.15s ease;
+      }
+      .tri-switch.sel-left .ts-knob { left: 3px; transform: none; }
+      .tri-switch.sel-right .ts-knob { left: calc(100% - 18px); transform: none; }
+      /* ロック中（順番制御で親/子が未選択の間）：他の無効ボタンと
+         同じくグレーで沈んだ見た目にする */
+      .tri-switch.is-locked {
+        background: var(--chip-locked-bg);
+        border-color: var(--chip-locked-border);
+        box-shadow: none;
+      }
+      .tri-switch.is-locked .ts-label { color: var(--chip-locked-ink); }
+      .tri-switch.is-locked .ts-track { background: var(--chip-locked-border); }
+      .tri-switch .ts-side:disabled { cursor: not-allowed; }
+      /* 満貫切上げスイッチ：2段組み（上＝ラベル、下＝トラック＋ON/OFF）
+         でコンパクトな幅に収める。ONでトラックと状態文字が緑になる。
+         常時表示し、対象外・入力未完了のときはグレーアウトして
+         押せなくするが、保持しているON/OFFの見た目はそのまま残す */
+      .kiriage-switch {
+        flex: 0 0 auto;
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-height: 52px;
+        padding: 6px 10px;
+        background: var(--chip-bg);
+        color: var(--chip-ink);
+        border: 2px solid var(--chip-border);
+        border-radius: 10px;
+        box-shadow: var(--chip-shadow);
+        white-space: nowrap;
+      }
+      .kiriage-switch:not(:disabled):hover { border-color: var(--gold); }
+      .kiriage-switch:disabled {
+        opacity: 0.45;
+        filter: saturate(0.35);
+        cursor: not-allowed;
+      }
+      .kiriage-switch .ks-label { font-size: 0.82rem; font-weight: 700; line-height: 1.3; }
+      .kiriage-switch .ks-bottom { display: inline-flex; align-items: center; gap: 7px; }
+      .kiriage-switch .ks-track {
+        position: relative;
+        flex: 0 0 auto;
+        width: 30px;
+        height: 18px;
+        border-radius: 999px;
+        background: var(--line);
+        transition: background-color 0.15s ease;
+      }
+      .kiriage-switch .ks-knob {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        transition: transform 0.15s ease;
+      }
+      .kiriage-switch.is-on .ks-track { background: var(--selected-bg); }
+      .kiriage-switch.is-on .ks-knob { transform: translateX(12px); }
+      .kiriage-switch .ks-state {
+        font-size: 0.8rem;
+        font-weight: 700;
+        min-width: 2.1em;
+        text-align: center;
+        color: var(--muted);
+      }
+      .kiriage-switch.is-on .ks-state { color: var(--selected-bg); }
 
       .chips {
         display: flex;
@@ -248,7 +376,6 @@
          一目で区別できるよう、グレー背景・薄い文字・弱い境界線・
          影なしで、平たく「沈んで」見えるようにする。
          ダークモードではロック側をカードより暗く落として同じ差を作る */
-      .segmented button:disabled,
       .chips button:disabled {
         background: var(--chip-locked-bg);
         color: var(--chip-locked-ink);
@@ -258,7 +385,6 @@
       }
       /* 選択済み（緑背景・白文字）の見た目は :disabled より後に置いて優先させ、
          現行のまま維持する */
-      .segmented button[aria-pressed="true"],
       .chips button[aria-pressed="true"] {
         background: var(--selected-bg);
         border-color: var(--selected-bg);
@@ -270,7 +396,9 @@
       .group.is-locked .group-label { color: var(--chip-locked-ink); }
       .group.is-locked .group-label .chosen { color: var(--chip-locked-ink); }
       @media (prefers-reduced-motion: reduce) {
-        .segmented button, .chips button { transition: none; }
+        .chips button, .tri-switch .ts-label, .tri-switch .ts-track,
+        .tri-switch .ts-knob, .kiriage-switch .ks-track,
+        .kiriage-switch .ks-knob { transition: none; }
       }
       /* ===== 選択不可TIPS（Issue #11） =====
          バブルは「押せない理由があるボタン」にだけ付ける（20符チップと
@@ -383,9 +511,9 @@
         letter-spacing: 0.02em;
         white-space: nowrap;
       }
-      /* スイッチ（満貫切り上げ／内訳）：仮置きコントロール行に置く。
-         満貫切り上げは常時表示し、対象外のときはグレーアウトして押せなくする */
-      .mangan-btn, .switch-btn {
+      /* スイッチ（内訳）：仮置きコントロール行に置く。
+         （満貫切上げスイッチは計算パネルBへ移動し、.kiriage-switch で描く） */
+      .switch-btn {
         display: inline-flex;
         align-items: center;
         gap: 8px;
@@ -400,15 +528,8 @@
         border-radius: 999px;
         white-space: nowrap;
       }
-      .mangan-btn:not(:disabled):hover, .switch-btn:hover { border-color: var(--gold); }
-      /* 対象外のときはグレーアウトして押せなくする。
-         保持しているON/OFFの見た目はそのまま残し、「今は効かない」ことだけを伝える */
-      .mangan-btn:disabled {
-        opacity: 0.45;
-        filter: saturate(0.35);
-        cursor: not-allowed;
-      }
-      .mangan-btn .mangan-track, .switch-btn .switch-track {
+      .switch-btn:hover { border-color: var(--gold); }
+      .switch-btn .switch-track {
         position: relative;
         flex: 0 0 auto;
         width: 30px;
@@ -416,7 +537,7 @@
         border-radius: 999px;
         background: var(--line);
       }
-      .mangan-btn .mangan-track::after, .switch-btn .switch-track::after {
+      .switch-btn .switch-track::after {
         content: "";
         position: absolute;
         top: 2px;
@@ -427,18 +548,18 @@
         background: var(--muted);
         transition: left 0.15s ease, background 0.15s ease;
       }
-      .mangan-btn.is-on, .switch-btn.is-on {
+      .switch-btn.is-on {
         background: #f2c94c;
         border-color: #f2c94c;
         color: #1d2b23;
       }
-      .mangan-btn.is-on .mangan-track, .switch-btn.is-on .switch-track { background: rgba(29, 43, 35, 0.35); }
-      .mangan-btn.is-on .mangan-track::after, .switch-btn.is-on .switch-track::after { left: 15px; background: #1d2b23; }
+      .switch-btn.is-on .switch-track { background: rgba(29, 43, 35, 0.35); }
+      .switch-btn.is-on .switch-track::after { left: 15px; background: #1d2b23; }
       @media (prefers-reduced-motion: reduce) {
-        .mangan-btn .mangan-track::after, .switch-btn .switch-track::after { transition: none; }
+        .switch-btn .switch-track::after { transition: none; }
       }
       @media (max-width: 760px) {
-        .mangan-btn, .switch-btn {
+        .switch-btn {
           min-height: 32px;
           padding: 5px 9px;
           font-size: 0.74rem;
@@ -722,31 +843,31 @@
          計算・入力制御・ツールチップ・ハイライトの仕組みは変えない（見た目だけ）。 */
       @media (max-width: 760px) {
         .calculator-card { padding: 12px 10px; margin-bottom: 12px; }
-        /* カード1：上の2グループ（あがった人／あがり方）を横に並べ、
-           親・子・ロン・ツモの4ボタンを1行にまとめる。下の符・翻は全幅 */
+        /* カード1：計算パネルB（横並びのまま）＋符・翻を縦に詰める */
         .panel-input {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-          column-gap: 8px;
-          row-gap: 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
           padding: 0;
         }
         .panel-input .group { margin-bottom: 0; min-width: 0; }
-        .panel-input .group:nth-child(1),
-        .panel-input .group:nth-child(2) { grid-column: span 1; }
-        .panel-input .group:nth-child(3),
-        .panel-input .group:nth-child(4) { grid-column: 1 / -1; }
         .panel-input .group-label { margin-bottom: 5px; font-size: 0.78rem; }
         .panel-input .group-label .chosen { font-size: 0.88rem; margin-left: 4px; }
-        /* 親・子／ロン・ツモ：高さと余白を絞る */
-        .panel-input .segmented { gap: 6px; }
-        .panel-input .segmented button {
-          min-height: 36px;
-          font-size: 0.92rem;
-          padding: 4px 2px;
-          border-radius: 8px;
-          white-space: nowrap;
-        }
+        /* 計算パネルB：トグルと切上げスイッチを少し小さくして1行に収める */
+        .panel-b { gap: 6px; margin-bottom: 0; }
+        .tri-switch .ts-side { min-height: 46px; padding: 4px; }
+        .tri-switch .ts-label { font-size: 0.95rem; padding: 2px 5px; }
+        .tri-switch .ts-track { width: 27px; height: 18px; }
+        .tri-switch .ts-knob { width: 12px; height: 12px; top: 3px; }
+        .tri-switch.sel-left .ts-knob { left: 3px; }
+        .tri-switch.sel-right .ts-knob { left: calc(100% - 15px); }
+        .kiriage-switch { min-height: 46px; padding: 5px 7px; gap: 2px; }
+        .kiriage-switch .ks-label { font-size: 0.68rem; }
+        .kiriage-switch .ks-bottom { gap: 5px; }
+        .kiriage-switch .ks-track { width: 25px; height: 15px; }
+        .kiriage-switch .ks-knob { width: 11px; height: 11px; }
+        .kiriage-switch.is-on .ks-knob { transform: translateX(10px); }
+        .kiriage-switch .ks-state { font-size: 0.68rem; }
         /* 符・翻チップ：高さと余白を絞り、列数を固定する（符6列・翻7列） */
         .panel-input .chips { gap: 6px; }
         .panel-input #fu-chips {
@@ -821,29 +942,28 @@
           </div>
         </div>
 
-        <!-- 仮置きコントロール行：内訳スイッチ＋満貫切り上げ＋入力Clear -->
+        <!-- 仮置きコントロール行：内訳スイッチ＋入力Clear
+             （満貫切上げスイッチは計算パネルBへ移動した） -->
         <div class="control-row">
           <button type="button" class="switch-btn" id="btn-breakdown" aria-pressed="false"><span class="switch-track" aria-hidden="true"></span><span id="breakdown-btn-text">内訳：OFF</span></button>
-          <button type="button" class="mangan-btn" id="btn-mangan" aria-pressed="false" disabled><span class="mangan-track" aria-hidden="true"></span><span id="mangan-btn-text">満貫切り上げ：OFF</span></button>
           <button type="button" class="clear-btn" id="btn-clear">入力Clear</button>
         </div>
 
         <!-- 入力エリア -->
         <div class="panel-input">
-        <div class="group" id="group-who">
-          <span class="group-label" id="label-who">あがった人</span>
-          <div class="segmented" role="group" aria-labelledby="label-who">
-            <button type="button" id="btn-dealer" aria-pressed="false">親（東）</button>
-            <button type="button" id="btn-child" aria-pressed="false">子</button>
+        <!-- 計算パネルB：親/子トグル・ロン/ツモトグル・満貫切上げスイッチ -->
+        <div class="panel-b">
+          <div class="tri-switch" id="group-who" role="group" aria-label="あがった人（親か子か）">
+            <button type="button" class="ts-side ts-left" id="btn-dealer" aria-pressed="false"><span class="ts-label">親</span></button>
+            <button type="button" class="ts-side ts-right" id="btn-child" aria-pressed="false"><span class="ts-label">子</span></button>
+            <span class="ts-track" aria-hidden="true"><span class="ts-knob"></span></span>
           </div>
-        </div>
-
-        <div class="group" id="group-how">
-          <span class="group-label" id="label-how">あがり方</span>
-          <div class="segmented" role="group" aria-labelledby="label-how">
-            <button type="button" id="btn-ron" aria-pressed="false">ロン</button>
-            <button type="button" id="btn-tsumo" aria-pressed="false">ツモ</button>
+          <div class="tri-switch" id="group-how" role="group" aria-label="あがり方（ロンかツモか）">
+            <button type="button" class="ts-side ts-left" id="btn-ron" aria-pressed="false"><span class="ts-label">ロン</span></button>
+            <button type="button" class="ts-side ts-right" id="btn-tsumo" aria-pressed="false"><span class="ts-label">ツモ</span></button>
+            <span class="ts-track" aria-hidden="true"><span class="ts-knob"></span></span>
           </div>
+          <button type="button" class="kiriage-switch" id="btn-mangan" aria-pressed="false" disabled><span class="ks-label">満貫切上げ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="mangan-btn-text">OFF</span></span></button>
         </div>
 
         <div class="group" id="group-fu">
@@ -1175,11 +1295,11 @@
         tsumo: null,  // ツモかどうか（false = ロン、null = 未選択）
         han: null,    // 翻数（13 = 13翻以上として扱う、null = 未選択）
         fu: null,     // 符（null = 未選択）
-        manganKiriage: false, // 満貫切り上げスイッチ（初期状態はOFF）
+        manganKiriage: false, // 満貫切上げスイッチ（初期状態はOFF）
         breakdownOn: false // 内訳スイッチ（初期状態はOFF）
       };
 
-      // ---- 満貫切り上げの対象判定 ----
+      // ---- 満貫切上げの対象判定 ----
       // 対象は 30符4翻 と 60符3翻 のみ（親/子・ロン/ツモは問わない＝8パターン）
       function isKiriageTarget() {
         return (state.fu === 30 && state.han === 4) ||
@@ -1255,6 +1375,7 @@
         tsumo: document.getElementById("btn-tsumo"),
         hanChips: document.getElementById("han-chips"),
         fuChips: document.getElementById("fu-chips"),
+        whoToggle: document.getElementById("group-who"),
         howGroup: document.getElementById("group-how"),
         fuGroup: document.getElementById("group-fu"),
         hanGroup: document.getElementById("group-han"),
@@ -1357,19 +1478,33 @@
         }
       });
 
-      // 親子・ロン/ツモのボタン
-      el.dealer.addEventListener("click", function () { state.dealer = true; render(); });
-      el.child.addEventListener("click", function () { state.dealer = false; render(); });
-      el.ron.addEventListener("click", function () {
-        state.tsumo = false;
-        // 20符は平和ツモのみのため、20符を選んだままロンに切り替えたら自動で30符に寄せる
-        // （30符以外が正しい場合は、利用者に自分で選び直してもらう）
-        if (state.fu === 20) state.fu = 30;
+      // 親子・ロン/ツモの三状態トグル（Issue #14）
+      // 未選択のときはタップした側が選ばれる。選択後は、スイッチの
+      // どこをタップしても左右が入れ替わる（反転する）。
+      // 未選択に戻るのは「入力Clear」のときだけ。
+      el.dealer.addEventListener("click", function () {
+        state.dealer = state.dealer === null ? true : !state.dealer;
         render();
       });
-      el.tsumo.addEventListener("click", function () { state.tsumo = true; render(); });
+      el.child.addEventListener("click", function () {
+        state.dealer = state.dealer === null ? false : !state.dealer;
+        render();
+      });
+      el.ron.addEventListener("click", function () {
+        state.tsumo = state.tsumo === null ? false : !state.tsumo;
+        // 20符は平和ツモのみのため、ロンになったら自動で30符に寄せる
+        // （30符以外が正しい場合は、利用者に自分で選び直してもらう）
+        if (state.tsumo === false && state.fu === 20) state.fu = 30;
+        render();
+      });
+      el.tsumo.addEventListener("click", function () {
+        state.tsumo = state.tsumo === null ? true : !state.tsumo;
+        // ツモからロンへ反転した場合も、同じく30符へ寄せる
+        if (state.tsumo === false && state.fu === 20) state.fu = 30;
+        render();
+      });
 
-      // 満貫切り上げスイッチ: ON/OFFを切り替えて再描画する
+      // 満貫切上げスイッチ: ON/OFFを切り替えて再描画する
       // （対象外の組み合わせでは render() 側でグレーアウトされ、ボタン自体が押せない。
       //   ON/OFFの状態は対象外に移っても保持され、対象に戻ると再び効く）
       if (el.manganBtn) {
@@ -1433,7 +1568,7 @@
       }
 
       // ============================================================
-      // 早見表（4）の満貫切り上げ表記
+      // 早見表（4）の満貫切上げ表記
       // 対象セルの元の表記を覚えておき、切り上げが効いているときだけ
       // ロンの数字（7,700／11,600など）を、他の満貫セルと同じ
       // 「満貫」表記に切り替える。ツモの支払いも満貫の支払い
@@ -1680,8 +1815,8 @@
         });
       }
 
-      // ---- 満貫切り上げスイッチの描画 ----
-      // スイッチはカード2右上に常時表示する。enabled が false のとき
+      // ---- 満貫切上げスイッチの描画 ----
+      // スイッチは計算パネルBに常時表示する。enabled が false のとき
       // （対象外のパターン、または結果が表示されていない状態）は
       // グレーアウトして押せなくするが、保持しているON/OFFの状態は
       // そのまま見た目に反映する（対象パターンに戻れば再び効くため）。
@@ -1693,7 +1828,7 @@
         el.manganBtn.setAttribute("aria-pressed", String(state.manganKiriage));
         el.manganBtn.classList.toggle("is-on", state.manganKiriage);
         if (el.manganBtnText) {
-          el.manganBtnText.textContent = "満貫切り上げ：" + (state.manganKiriage ? "ON" : "OFF");
+          el.manganBtnText.textContent = state.manganKiriage ? "ON" : "OFF";
         }
       }
 
@@ -1718,7 +1853,7 @@
         // ロンと確定しているとき（tsumo === false）だけ働く。未選択（null）の間は働かせない
         if (state.tsumo === false && state.fu === 20) state.fu = 30;
 
-        // 満貫切り上げ: 対象外の組み合わせに移ってもON/OFFの状態は保持する
+        // 満貫切上げ: 対象外の組み合わせに移ってもON/OFFの状態は保持する
         // （OFFに戻るのは「入力Clear」を押したときだけ）。切り上げが効くかどうかは
         // isKiriageTarget() と effectiveFu() が都度判定する
 
@@ -1746,6 +1881,18 @@
         el.child.setAttribute("aria-pressed", String(state.dealer === false));
         el.ron.setAttribute("aria-pressed", String(state.tsumo === false));
         el.tsumo.setAttribute("aria-pressed", String(state.tsumo === true));
+
+        // 三状態トグルのノブ位置とトラック色を選択状態に合わせる
+        // （未選択 = ノブは中央・トラックは無色。選択中はノブがその側へ
+        //   寄り、トラックが緑になる。CSS の sel-left / sel-right が担う）
+        if (el.whoToggle) {
+          el.whoToggle.classList.toggle("sel-left", state.dealer === true);
+          el.whoToggle.classList.toggle("sel-right", state.dealer === false);
+        }
+        if (el.howGroup) {
+          el.howGroup.classList.toggle("sel-left", state.tsumo === false);
+          el.howGroup.classList.toggle("sel-right", state.tsumo === true);
+        }
 
         el.hanChips.querySelectorAll("button").forEach(function (btn) {
           var h = Number(btn.getAttribute("data-han"));
@@ -1833,7 +1980,7 @@
           return;
         }
 
-        // 満貫切り上げスイッチ: 常時表示し、対象の8パターンのときだけ押せるようにする
+        // 満貫切上げスイッチ: 常時表示し、対象の8パターンのときだけ押せるようにする
         renderManganSwitch(isKiriageTarget());
         renderBreakdownSwitch();
         // 入力がそろったらヒントを消し、内訳はスイッチがONのときだけ
