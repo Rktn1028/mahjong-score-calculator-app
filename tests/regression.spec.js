@@ -207,8 +207,8 @@ test.describe('満貫切り上げスイッチ（#2の仕様）', () => {
   });
 });
 
-// ==== 表の表示/非表示（Issue #5の仕様） ====
-test.describe('表の表示/非表示（#5）', () => {
+// ==== 表の表示（Issue #16の仕様：PCは両表常時表示。#5のPC非表示ルールを改訂） ====
+test.describe('表の表示（#16・PC）', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(APP_URL);
   });
@@ -218,42 +218,42 @@ test.describe('表の表示/非表示（#5）', () => {
     await expect(page.locator('#panel-table5')).toBeVisible();
   });
 
-  test('1〜4翻の結果ではカード5が消え、カード4だけが残る', async ({ page }) => {
+  test('1〜4翻の結果でも両方の表が表示されたまま', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
     await expect(page.locator('#panel-table4')).toBeVisible();
-    await expect(page.locator('#panel-table5')).toBeHidden();
-  });
-
-  test('3・4翻の満貫（40符4翻）でもカード4だけが残る', async ({ page }) => {
-    await select(page, { dealer: true, tsumo: true, fu: 40, han: 4 });
-    await expect(page.locator('#panel-table4')).toBeVisible();
-    await expect(page.locator('#panel-table5')).toBeHidden();
-  });
-
-  test('切り上げONの30符4翻でもカード4だけが残る', async ({ page }) => {
-    await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
-    await page.click('#btn-mangan');
-    await expect(page.locator('#panel-table4')).toBeVisible();
-    await expect(page.locator('#panel-table5')).toBeHidden();
-  });
-
-  test('5翻以上ではカード4が消え、カード5だけが残る', async ({ page }) => {
-    await select(page, { dealer: false, tsumo: false, fu: 30, han: 5 });
-    await expect(page.locator('#panel-table4')).toBeHidden();
     await expect(page.locator('#panel-table5')).toBeVisible();
   });
 
-  test('条件を変えて対象が移ると、表示される表も追従する', async ({ page }) => {
-    await select(page, { dealer: false, tsumo: false, fu: 30, han: 5 });
-    await expect(page.locator('#panel-table4')).toBeHidden();
-    await page.locator('#han-chips button[data-han="3"]').click();
+  test('3・4翻の満貫（40符4翻）でも両方の表が表示されたまま', async ({ page }) => {
+    await select(page, { dealer: true, tsumo: true, fu: 40, han: 4 });
     await expect(page.locator('#panel-table4')).toBeVisible();
-    await expect(page.locator('#panel-table5')).toBeHidden();
+    await expect(page.locator('#panel-table5')).toBeVisible();
   });
 
-  test('入力Clearで両方の表が表示に戻る', async ({ page }) => {
+  test('切り上げONの30符4翻でも両方の表が表示されたまま', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
+    await page.click('#btn-mangan');
+    await expect(page.locator('#panel-table4')).toBeVisible();
+    await expect(page.locator('#panel-table5')).toBeVisible();
+  });
+
+  test('5翻以上でも両方の表が表示されたまま', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 5 });
-    await expect(page.locator('#panel-table4')).toBeHidden();
+    await expect(page.locator('#panel-table4')).toBeVisible();
+    await expect(page.locator('#panel-table5')).toBeVisible();
+  });
+
+  test('条件を変えて対象が移っても、両方の表が表示されたまま', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 5 });
+    await expect(page.locator('#panel-table4')).toBeVisible();
+    await page.locator('#han-chips button[data-han="3"]').click();
+    await expect(page.locator('#panel-table4')).toBeVisible();
+    await expect(page.locator('#panel-table5')).toBeVisible();
+  });
+
+  test('入力Clearの後も両方の表が表示されたまま', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 5 });
+    await expect(page.locator('#panel-table5')).toBeVisible();
     await page.click('#btn-clear');
     await expect(page.locator('#panel-table4')).toBeVisible();
     await expect(page.locator('#panel-table5')).toBeVisible();
@@ -267,7 +267,7 @@ test.describe('表の表示/非表示（#5）', () => {
   });
 });
 
-test.describe('表の表示/非表示（#5・スマホ）', () => {
+test.describe('表の表示/非表示（スマホ・#5の仕様を#16で継続）', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test.beforeEach(async ({ page }) => {
