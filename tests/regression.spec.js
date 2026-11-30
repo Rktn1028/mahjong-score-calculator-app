@@ -103,9 +103,10 @@ test.describe('表示とリセット', () => {
   test('初期状態はディスプレイが「―」（入力Clearを押した状態と同じ）', async ({ page }) => {
     await expect(page.locator('#score-main')).toHaveText('―');
     // #29・2.8で、初期状態の内訳はプレースホルダの骨格を表示する
-    // ようになった（旧 #bd-base は #27・2.6 で廃止済み）
+    // ようになった（旧 #bd-base は #27・2.6 で廃止済み）。
+    // 未選択の符・翻は「符」「翻」と表示する（#29・2.10）
     await expect(page.locator('#display-breakdown')).toBeVisible();
-    await expect(page.locator('#bd-common')).toContainText('基本点: ― × 2(―+2) = ―');
+    await expect(page.locator('#bd-common')).toContainText('基本点: 符 × 2(翻+2) = ―');
     await expect(page.locator('#panel-table4 .guide-cross')).toHaveCount(0);
   });
 
@@ -550,9 +551,9 @@ test.describe('内訳の随時反映（#29・2.8）', () => {
     await expect(rows.nth(0)).toContainText('×1');
     await expect(rows.nth(1)).toContainText('親');
     await expect(rows.nth(1)).toContainText('×2');
-    await expect(page.locator('#bd-common')).toContainText('基本点: ― × 2(―+2) = ―');
+    await expect(page.locator('#bd-common')).toContainText('基本点: 符 × 2(翻+2) = ―');
     await page.locator('#fu-chips button[data-fu="30"]').click();
-    await expect(page.locator('#bd-common')).toContainText('基本点: 30 × 2(―+2) = ―');
+    await expect(page.locator('#bd-common')).toContainText('基本点: 30 × 2(翻+2) = ―');
     await page.locator('#han-chips button[data-han="4"]').click();
     await expect(page.locator('#bd-common')).toContainText('基本点: 30 × 2(4+2) = 1,920');
     await expect(rows.nth(0)).toContainText('1,920');
@@ -606,16 +607,21 @@ test.describe('早見表の注釈削除（#29・2.3）', () => {
   });
 });
 
-test.describe('内訳の数字の中央ぞろえ（#29・2.7）', () => {
-  test('基本点×倍率と支払いの列が中央ぞろえ', async ({ page }) => {
+test.describe('内訳の数字の中央ぞろえ（#29・2.7／2.9）', () => {
+  test('払う人・基本点×倍率・支払いの列が中央ぞろえ', async ({ page }) => {
     await page.goto(APP_URL);
     await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
     const aligns = await page.evaluate(() => {
+      const payer = document.querySelector('#bd-rows td.bd-c-payer');
       const prod = document.querySelector('#bd-rows td.bd-c-prod');
       const pay = document.querySelector('#bd-rows td.bd-c-pay');
-      return [getComputedStyle(prod).textAlign, getComputedStyle(pay).textAlign];
+      return [
+        getComputedStyle(payer).textAlign,
+        getComputedStyle(prod).textAlign,
+        getComputedStyle(pay).textAlign
+      ];
     });
-    expect(aligns).toEqual(['center', 'center']);
+    expect(aligns).toEqual(['center', 'center', 'center']);
   });
 });
 
@@ -666,5 +672,54 @@ test.describe('スマホ表の固定見出しの隙間（#29・2.4／2.5）', ()
     });
     expect(m.radius).toBe('0px');
     expect(m.gap).toBeLessThan(0.5);
+  });
+});
+
+test.describe('早見表の行の高さ（#29・2.11）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('ハイライト状態の分割表は全行が同じ高さ', async ({ page }) => {
+    await page.goto(APP_URL);
+    // KTNのQAケース：親・ロン・110符・2翻
+    await select(page, { dealer: true, tsumo: false, fu: 110, han: 2 });
+    await page.locator('[data-mode="table"]').click();
+    const heights = await page.evaluate(() => {
+      const t = [...document.querySelectorAll('.score-split .full-table')].find((x) => x.offsetParent);
+      return [...t.tBodies[0].rows].map((r) => r.getBoundingClientRect().height);
+    });
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1);
+  });
+
+  test('PCの広い表も全行が同じ高さ', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    const heights = await page.evaluate(() => {
+      const t = document.querySelector('#panel-table4 .score-wide .full-table');
+      return [...t.tBodies[0].rows].map((r) => r.getBoundingClientRect().height);
+    });
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1);
+  });
+});
+
+test.describe('内訳の枠の位置（#29・2.12）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('数え役満でも翻を選んだときに内訳の枠と結果行の高さが動かない', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.evaluate(() => document.fonts.ready);
+    await page.click('#btn-child');
+    await page.click('#btn-ron');
+    await page.locator('#fu-chips button[data-fu="110"]').click();
+    const before = await page.evaluate(() => ({
+      bdY: document.querySelector('.breakdown').getBoundingClientRect().y,
+      botH: document.querySelector('.result-bottom').getBoundingClientRect().height
+    }));
+    await page.locator('#han-chips button[data-han="13"]').click();
+    const after = await page.evaluate(() => ({
+      bdY: document.querySelector('.breakdown').getBoundingClientRect().y,
+      botH: document.querySelector('.result-bottom').getBoundingClientRect().height
+    }));
+    expect(Math.abs(after.bdY - before.bdY)).toBeLessThan(1);
+    expect(Math.abs(after.botH - before.botH)).toBeLessThan(1);
   });
 });

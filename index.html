@@ -827,7 +827,9 @@
         vertical-align: middle;
         white-space: nowrap;
       }
-      .bd-table .bd-c-payer { text-align: left; width: 22%; }
+      /* 払う人も、数字と同じく見出しに対する中央ぞろえに置く
+         （Issue #29・2.9。2.7の補足） */
+      .bd-table .bd-c-payer { text-align: center; width: 22%; }
       .bd-table .bd-c-mult { text-align: center; width: 14%; }
       /* 基本点×倍率と支払いの数字は、見出し行に対する中央ぞろえの
          位置に置く（Issue #29・2.7） */
@@ -892,7 +894,11 @@
         line-height: 1.35;
         font-variant-numeric: tabular-nums;
       }
-      .full-table .none { color: var(--table-num-sub); }
+      /* 「―」のセルは行の高さを押し上げないよう、ブロック化して
+         自前の行高で収める：インラインのままだとセルの行ボックスが
+         親の行高（1.6）で決まり、「―」のある行（20符・25符の行）
+         だけが少し高くなって、行の高さがそろわない（Issue #29・2.11） */
+      .full-table .none { color: var(--table-num-sub); display: block; line-height: 1.35; }
       /* ===== 早見表のハイライト（1の入力に該当するセル） ===== */
       .full-table td.is-highlight,
       .full-table th.is-highlight {
@@ -2256,8 +2262,9 @@
       // ---- 結果行のはみ出し対策（Issue #25・2.6） ----
       // 結果行は「〇符〇翻／役名／〇点」を1行・右詰めで並べる。
       // 数え役満＋大きな点数のような幅を超える組み合わせでは、
-      // 右端（「点」の位置）を固定したまま行全体をわずかに縮小して
-      // 収める。通常の組み合わせでは何もしない
+      // 右端（「点」の位置）を固定したまま行全体を横方向にだけ
+      // わずかに縮小して収める（Issue #29・2.12で横方向のみに変更）。
+      // 通常の組み合わせでは何もしない
       // （フォントサイズは CSS の指定どおりになる）
       function fitResultRow() {
         var rb = el.resultBottom;
@@ -2277,8 +2284,11 @@
         }
         var avail = rb.clientWidth;
         if (avail > 0 && total > avail) {
-          rb.style.transformOrigin = "100% 100%";
-          rb.style.transform = "scale(" + (avail / total).toFixed(4) + ")";
+          // 縮小は横方向だけにする（Issue #29・2.12）：縦横を一緒に
+          // 縮めると結果行の見た目の高さが変わり、内訳の枠が上に
+          // ズレて見えるため。右端の位置は従来どおり固定する
+          rb.style.transformOrigin = "100% 50%";
+          rb.style.transform = "scaleX(" + (avail / total).toFixed(4) + ")";
         }
       }
 
@@ -2343,10 +2353,12 @@
           el.bdCommon.appendChild(powSlot);
           el.bdCommon.appendChild(document.createTextNode(" = 翻数で決定"));
         } else {
-          fuSlot.textContent = fuKnown ? String(state.fu) : "―";
+          // 未選択の符・翻は「―」ではなく「符」「翻」と表示し、
+          // 式の形そのもので何が足りないかを示す（Issue #29・2.10）
+          fuSlot.textContent = fuKnown ? String(state.fu) : "符";
           powSlot.appendChild(document.createTextNode("2"));
           var sup = document.createElement("sup");
-          sup.textContent = hanKnown ? "(" + state.han + "+2)" : "(―+2)";
+          sup.textContent = hanKnown ? "(" + state.han + "+2)" : "(翻+2)";
           powSlot.appendChild(sup);
           el.bdCommon.appendChild(fuSlot);
           el.bdCommon.appendChild(document.createTextNode(" × "));
