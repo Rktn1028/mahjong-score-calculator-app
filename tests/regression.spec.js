@@ -102,8 +102,10 @@ test.describe('表示とリセット', () => {
 
   test('初期状態はディスプレイが「―」（入力Clearを押した状態と同じ）', async ({ page }) => {
     await expect(page.locator('#score-main')).toHaveText('―');
-    // #27・2.6で内訳が共通部＋表の形に変わり、旧 #bd-base は廃止された
-    await expect(page.locator('#bd-common')).toBeEmpty();
+    // #29・2.8で、初期状態の内訳はプレースホルダの骨格を表示する
+    // ようになった（旧 #bd-base は #27・2.6 で廃止済み）
+    await expect(page.locator('#display-breakdown')).toBeVisible();
+    await expect(page.locator('#bd-common')).toContainText('基本点: ― × 2(―+2) = ―');
     await expect(page.locator('#panel-table4 .guide-cross')).toHaveCount(0);
   });
 
@@ -474,6 +476,9 @@ test.describe('ヒント位置の固定（#27・2.3）', () => {
   test('親/子を選んでもヒントの縦位置が動かない', async ({ page }) => {
     await page.goto(APP_URL);
     await page.evaluate(() => document.fonts.ready);
+    // ヒントは内訳OFFのときに出る（#29・2.8）ので、まず内訳を切る
+    await page.click('#btn-breakdown');
+    await expect(page.locator('#display-hint')).toContainText('親 / 子');
     const before = await page.locator('#display-hint').boundingBox();
     await page.click('#btn-child');
     const after = await page.locator('#display-hint').boundingBox();
@@ -527,5 +532,139 @@ test.describe('スマホ表の見出し固定（#27・2.1）', () => {
       .first()
       .evaluate((el) => getComputedStyle(el).position);
     expect(pos).toBe('sticky');
+  });
+});
+
+// ==== UI調整メモ3（Issue #29）の仕様 ====
+test.describe('内訳の随時反映（#29・2.8）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+  });
+
+  test('親/子・ロン/ツモを決めると払う人と倍率が入り、符・翻で式と支払いが埋まる', async ({ page }) => {
+    await page.click('#btn-child');
+    await page.click('#btn-tsumo');
+    const rows = page.locator('#bd-rows tr');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('子');
+    await expect(rows.nth(0)).toContainText('×1');
+    await expect(rows.nth(1)).toContainText('親');
+    await expect(rows.nth(1)).toContainText('×2');
+    await expect(page.locator('#bd-common')).toContainText('基本点: ― × 2(―+2) = ―');
+    await page.locator('#fu-chips button[data-fu="30"]').click();
+    await expect(page.locator('#bd-common')).toContainText('基本点: 30 × 2(―+2) = ―');
+    await page.locator('#han-chips button[data-han="4"]').click();
+    await expect(page.locator('#bd-common')).toContainText('基本点: 30 × 2(4+2) = 1,920');
+    await expect(rows.nth(0)).toContainText('1,920');
+    await expect(rows.nth(0)).toContainText('2,000');
+    await expect(rows.nth(1)).toContainText('3,840');
+    await expect(rows.nth(1)).toContainText('3,900');
+  });
+
+  test('5翻以上は翻を選んだ時点で支払いまで埋まる（符は不要）', async ({ page }) => {
+    await page.click('#btn-child');
+    await page.click('#btn-ron');
+    await page.locator('#fu-chips button[data-fu="30"]').click();
+    await page.locator('#han-chips button[data-han="5"]').click();
+    await expect(page.locator('#bd-common')).toContainText('翻数で決定');
+    await expect(page.locator('#bd-rows tr')).toHaveCount(1);
+    await expect(page.locator('#bd-rows tr').nth(0)).toContainText('8,000');
+  });
+
+  test('内訳OFFの入力途中はヒントが出て、内訳は出ない', async ({ page }) => {
+    await page.click('#btn-breakdown');
+    await page.click('#btn-child');
+    await expect(page.locator('#display-breakdown')).toBeHidden();
+    await expect(page.locator('#display-hint')).toContainText('ロン / ツモ');
+  });
+});
+
+test.describe('結果行の符表示（#29・2.6）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+  });
+
+  test('4翻までは符・翻、5翻以上は翻だけを表示する', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
+    await expect(page.locator('#fu-han')).toHaveText('30符4翻');
+    await page.locator('#han-chips button[data-han="5"]').click();
+    await expect(page.locator('#fu-han')).toHaveText('5翻');
+    await page.locator('#han-chips button[data-han="13"]').click();
+    await expect(page.locator('#fu-han')).toHaveText('13翻以上');
+  });
+});
+
+test.describe('早見表の注釈削除（#29・2.3）', () => {
+  test('表4・表5に（平和ツモ）（七対子）の注釈が無い', async ({ page }) => {
+    await page.goto(APP_URL);
+    await expect(page.locator('#panel-table4')).not.toContainText('（平和ツモ）');
+    await expect(page.locator('#panel-table4')).not.toContainText('（七対子）');
+    await expect(page.locator('#panel-table5')).not.toContainText('（平和ツモ）');
+    await expect(page.locator('#panel-table5')).not.toContainText('（七対子）');
+    // 符そのものの表示は残る
+    await expect(page.locator('#panel-table4 .fu-cell').first()).toContainText('20符');
+  });
+});
+
+test.describe('内訳の数字の中央ぞろえ（#29・2.7）', () => {
+  test('基本点×倍率と支払いの列が中央ぞろえ', async ({ page }) => {
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    const aligns = await page.evaluate(() => {
+      const prod = document.querySelector('#bd-rows td.bd-c-prod');
+      const pay = document.querySelector('#bd-rows td.bd-c-pay');
+      return [getComputedStyle(prod).textAlign, getComputedStyle(pay).textAlign];
+    });
+    expect(aligns).toEqual(['center', 'center']);
+  });
+});
+
+test.describe('ボタンの長押しUI抑止（#29・2.2）', () => {
+  test('ボタンはテキスト選択が無効になっている', async ({ page }) => {
+    await page.goto(APP_URL);
+    const us = await page.evaluate(() => {
+      const chip = document.querySelector('#fu-chips button');
+      const clear = document.querySelector('#btn-clear');
+      return [getComputedStyle(chip).userSelect, getComputedStyle(clear).userSelect];
+    });
+    expect(us).toEqual(['none', 'none']);
+  });
+});
+
+test.describe('スマホ：内訳切替でモードUIが伸縮しない（#29・2.1）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('内訳ON/OFFでモードストリップとスイッチの幅が変わらない', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.evaluate(() => document.fonts.ready);
+    const w = () => page.evaluate(() => ({
+      strip: document.querySelector('.mode-strip').getBoundingClientRect().width,
+      sw: document.querySelector('#btn-breakdown').getBoundingClientRect().width
+    }));
+    const on = await w();
+    await page.click('#btn-breakdown');
+    const off = await w();
+    expect(Math.abs(off.strip - on.strip)).toBeLessThan(0.5);
+    expect(Math.abs(off.sw - on.sw)).toBeLessThan(0.5);
+  });
+});
+
+test.describe('スマホ表の固定見出しの隙間（#29・2.4／2.5）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('バンド行の角丸が無く、見出し行がバンド行に潜って隙間が無い', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="table"]').click();
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.tables-area');
+      area.scrollTop = 500;
+      const head = document.querySelector('#panel-table4 .score-split .split-head');
+      const th = document.querySelector('#panel-table4 .score-split .full-table thead th');
+      const hb = head.getBoundingClientRect();
+      const tb = th.getBoundingClientRect();
+      return { radius: getComputedStyle(head).borderTopLeftRadius, gap: tb.top - hb.bottom };
+    });
+    expect(m.radius).toBe('0px');
+    expect(m.gap).toBeLessThan(0.5);
   });
 });
