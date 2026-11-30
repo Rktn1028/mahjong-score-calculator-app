@@ -103,8 +103,8 @@ test.describe('表示とリセット', () => {
     await page.goto(APP_URL);
   });
 
-  test('初期状態は結果が空（入力Clearを押した状態と同じ）', async ({ page }) => {
-    await expect(page.locator('#score-main')).toBeEmpty();
+  test('初期状態はディスプレイが「―」（入力Clearを押した状態と同じ）', async ({ page }) => {
+    await expect(page.locator('#score-main')).toHaveText('―');
     await expect(page.locator('#bd-base')).toBeEmpty();
     await expect(page.locator('#panel-table4 .guide-cross')).toHaveCount(0);
   });
@@ -113,7 +113,7 @@ test.describe('表示とリセット', () => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
     await expect(page.locator('#score-main')).toContainText('3,900');
     await page.click('#btn-clear');
-    await expect(page.locator('#score-main')).toBeEmpty();
+    await expect(page.locator('#score-main')).toHaveText('―');
     await expect(page.locator('#panel-table4 .guide-cross')).toHaveCount(0);
   });
 
