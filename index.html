@@ -92,6 +92,9 @@
       }
 
       * { box-sizing: border-box; }
+      /* タップ時にボタンが青く光るブラウザ標準のタップハイライトは
+         消す（Issue #27・2.2） */
+      * { -webkit-tap-highlight-color: transparent; }
       html { -webkit-text-size-adjust: 100%; height: 100%; }
       body {
         margin: 0;
@@ -171,8 +174,12 @@
         border-radius: 10px;
         white-space: nowrap;
       }
+      .clear-btn { transition: transform 0.08s ease; }
       .clear-btn:hover { border-color: var(--clear-ink); }
-      .clear-btn:active { filter: brightness(0.96); }
+      /* 押下中は凹んだまま保持し、離すと戻る（Issue #27・2.2。
+         対象は Clear と符・翻ボタンだけ。トグル式と計器パネルは
+         動き・色の変化で十分なため対象外） */
+      .clear-btn:active { filter: brightness(0.96); transform: scale(0.93); }
       @media (max-width: 760px) {
         /* 狭い画面では Clear ボタンを少し詰めて、便利パネルAの
            1行の中に収める（右寄せせず、並びの一員として置く） */
@@ -384,8 +391,10 @@
         border-radius: 10px;
         padding: .3rem .1rem;
         box-shadow: none;
-        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
       }
+      /* 押下中は凹んだまま保持し、離すと戻る（Issue #27・2.2） */
+      .chips button:active { transform: scale(0.93); }
       /* ツールチップ付きチップ（20符・1翻）はグリッドのマス
          いっぱいに広げる */
       .chips .chip-tip { display: flex; }
@@ -501,6 +510,11 @@
         align-items: baseline;
         gap: 12px;
         flex-wrap: wrap;
+        /* 条件（親・ツモ等）の有無で高さが変わらないよう、1行分の
+           高さで固定する（Issue #27・2.3）。これにより真ん中の領域が
+           常に同じ大きさになり、ヒントの表示位置が状態によらず
+           固定される */
+        min-height: calc(0.9rem * 1.6);
       }
       .display-middle {
         flex: 1 1 auto;
@@ -517,7 +531,6 @@
         opacity: 0.92;
       }
       .display-breakdown { width: 100%; }
-      .display-breakdown .formula { min-height: 0; }
       /* ===== 便利パネルA（Issue #15） =====
          ディスプレイの直下に置く。並びは「モード計器ストリップ／
          内訳スイッチ／テーマ切替／Clear」。モードだけが隙間なく
@@ -722,50 +735,96 @@
         .result .fu-han-result { font-size: 1.15rem; }
       }
 
-      /* ===== 内訳 ===== */
-      /* 内訳はディスプレイの真ん中に表示する（雀卓グリーンに合う濃色面） */
+      /* ===== 内訳（Issue #27・2.6） =====
+         内訳はディスプレイの真ん中に表示する（雀卓グリーンに合う濃色面）。
+         構成は「共通部（基本点の式）＋払う人ごとの表」で、モック
+         「Breakdown Display Mock」で確定した形をそのまま実装する。
+         骨格は固定：共通部の高さも、表のゾーン（見出し＋2行分）の
+         高さも、内容によらず変わらない */
       .breakdown {
         background: rgba(0, 0, 0, 0.22);
         border: 1px solid rgba(245, 241, 227, 0.3);
         border-radius: 8px;
-        padding: 3px 8px;
-        font-size: 0.68rem;
-        line-height: 1.3;
+        padding: 2px 8px 3px;
         color: var(--felt-ink);
       }
-      .breakdown dl { margin: 0; }
-      .breakdown .row {
+      /* 共通部：見出しなしの1行。「基本点: 」（コロンとスペースは半角）
+         で始め、符と 2^(翻数+2) は固定幅スロットに入れて、× と = の
+         位置がどのケースでも動かないようにする。式の中に「符」の字は
+         書かず、べき乗の計算値も併記しない */
+      .bd-common {
+        height: 1.55rem;
         display: flex;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 1px 0;
-        border-bottom: 1px dashed rgba(245, 241, 227, 0.25);
+        align-items: center;
+        font-size: 0.86rem;
+        line-height: 1.5;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
       }
-      .breakdown .row:last-child { border-bottom: none; }
-      .breakdown dt { color: rgba(245, 241, 227, 0.78); flex-shrink: 0; }
-      .breakdown dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-
-      .formula {
-        font-family: ui-monospace, "SF Mono", Menlo, monospace;
-        font-size: 0.64rem;
+      .bd-slot-fu {
+        display: inline-block;
+        width: 2em;
+        text-align: right;
+        font-weight: 700;
+      }
+      .bd-slot-pow {
+        display: inline-block;
+        width: 3.5em;
+        text-align: left;
+        font-weight: 700;
+      }
+      /* 指数は position:relative で浮かせ、行の高さとベースラインに
+         一切影響させない（モックでの検証で確定した方法） */
+      .bd-common sup {
+        font-size: 0.64em;
+        line-height: 0;
+        position: relative;
+        top: -0.52em;
+      }
+      .bd-value { font-weight: 700; }
+      /* 頭打ち・切上げのタグ：矢印表記とセットで使い、説明文は付けない */
+      .bd-tag {
+        font-size: 0.66rem;
+        font-weight: 700;
+        line-height: 1.3;
+        color: #f2c94c;
+        border: 1px solid rgba(242, 201, 76, 0.65);
+        border-radius: 4px;
+        padding: 0 4px;
+        margin-left: 6px;
+        white-space: nowrap;
+      }
+      /* 表：払う人／倍率／基本点×倍率／支払い の4列。
+         ゾーンの高さは「見出し＋2行分」で固定し、ロン（1行）でも
+         ツモ（2行）でも骨格が変わらないようにする */
+      .bd-table-zone { height: 3.85rem; }
+      .bd-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.82rem;
         line-height: 1.35;
-        background: rgba(245, 241, 227, 0.1);
-        border: 1px solid rgba(245, 241, 227, 0.3);
-        border-radius: 8px;
-        padding: 3px 6px;
-        margin-top: 3px;
-        overflow-wrap: anywhere;
-        /* 式が1行でも2行（子ツモ）でも高さが変わらないよう、常に2行分の高さを確保する */
-        min-height: calc(1.6em * 2 + 18px);
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
+        font-variant-numeric: tabular-nums;
       }
-
-      @media (max-width: 760px) {
-        /* 狭い画面では式が折り返して行数が増えるため、確保する行数も増やす */
-        .formula { min-height: calc(1.6em * 4 + 18px); }
+      .bd-table th {
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: rgba(245, 241, 227, 0.75);
+        padding: 1px 4px;
+        border-bottom: 1px dashed rgba(245, 241, 227, 0.25);
+        white-space: nowrap;
       }
+      .bd-table td {
+        height: 1.35rem;
+        padding: 1px 4px;
+        vertical-align: middle;
+        white-space: nowrap;
+      }
+      .bd-table .bd-c-payer { text-align: left; width: 22%; }
+      .bd-table .bd-c-mult { text-align: center; width: 14%; }
+      .bd-table .bd-c-prod { text-align: right; width: 32%; }
+      .bd-table .bd-c-pay { text-align: right; width: 32%; }
+      .bd-table td.bd-c-payer { font-weight: 700; }
+      .bd-table td.bd-c-pay { font-weight: 700; }
 
       /* ===== 点数早見表（4）：中央＝符、左＝親（4翻→1翻）、右＝子（1翻→4翻）／ 満貫以上の早見表（5）も同じ形 ===== */
       .panel-fulltable { margin-top: 0; margin-bottom: 0; }
@@ -1023,6 +1082,36 @@
           overflow-y: auto;
           overscroll-behavior: contain;
         }
+        /* ===== 早見表の上2行固定（Issue #27・2.1、スマホ） =====
+           表エリア内のスクロールで、親/子バンド行と符・翻数の
+           見出し行を上部に固定し、長い表でも見出しを見失わない
+           ようにする。分割表（760px以下で表示）はバンド
+           （.split-head、高さを 2.3rem に固定）と見出し行を、
+           広い表（761〜1023px）は見出しの2段を固定する */
+        .score-split .split-head {
+          position: sticky;
+          top: 0;
+          z-index: 6;
+          height: 2.3rem;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .score-split .full-table thead th {
+          position: sticky;
+          top: 2.3rem;
+          z-index: 5;
+        }
+        .score-wide .full-table thead tr:first-child th {
+          position: sticky;
+          top: 0;
+          z-index: 6;
+        }
+        .score-wide .full-table thead tr:nth-child(2) th {
+          position: sticky;
+          top: 2.6rem;
+          z-index: 5;
+        }
         /* ===== 早見表のロン／ツモ表示制御（Issue #16決定） =====
            スマホの早見表でのみ、ロン選択中は各セルのロン分だけ、
            ツモ選択中はツモ分だけを出す。出し分けは
@@ -1090,12 +1179,15 @@
             <div class="display-hint" id="display-hint"></div>
             <div class="display-breakdown" id="display-breakdown" hidden>
               <div class="breakdown">
-                <dl>
-                  <div class="row"><dt>基本点 ＝ 符 × 2^(翻数＋2)</dt><dd id="bd-base"></dd></div>
-                  <div class="row"><dt>支払いの元になる倍率</dt><dd id="bd-mult"></dd></div>
-                  <div class="row"><dt>100点未満の切り上げ</dt><dd id="bd-round"></dd></div>
-                </dl>
-                <div class="formula" id="bd-formula"></div>
+                <div class="bd-common" id="bd-common"></div>
+                <div class="bd-table-zone">
+                  <table class="bd-table">
+                    <thead>
+                      <tr><th class="bd-c-payer">払う人</th><th class="bd-c-mult">倍率</th><th class="bd-c-prod">基本点×倍率</th><th class="bd-c-pay">支払い</th></tr>
+                    </thead>
+                    <tbody id="bd-rows"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
@@ -1113,7 +1205,7 @@
             <button type="button" class="mode-seg" data-mode="table" aria-pressed="false">早見表</button>
             <button type="button" class="mode-seg" data-mode="score" aria-pressed="false">スコアシート</button>
           </div>
-          <button type="button" class="kiriage-switch" id="btn-breakdown" aria-pressed="false"><span class="ks-label">内訳</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="breakdown-btn-text">OFF</span></span></button>
+          <button type="button" class="kiriage-switch is-on" id="btn-breakdown" aria-pressed="true"><span class="ks-label">内訳</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="breakdown-btn-text">ON</span></span></button>
           <button type="button" class="kiriage-switch theme-btn" id="btn-theme" aria-pressed="false"><span class="ks-label">テーマ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="theme-btn-text">ライト</span></span></button>
           <button type="button" class="clear-btn" id="btn-clear">Clear</button>
         </div>
@@ -1466,7 +1558,7 @@
         han: null,    // 翻数（13 = 13翻以上として扱う、null = 未選択）
         fu: null,     // 符（null = 未選択）
         manganKiriage: false, // 満貫切上げスイッチ（初期状態はOFF）
-        breakdownOn: false, // 内訳スイッチ（初期状態はOFF）
+        breakdownOn: true, // 内訳スイッチ（初期状態はON。Issue #27・2.6）
         mode: "input" // 表示モード（初期値は画面幅で決める：スマホ=input、PC=table）
       };
 
@@ -1555,10 +1647,8 @@
         tablesArea: document.querySelector(".tables-area"),
         whoHow: document.getElementById("who-how"),
         fuHan: document.getElementById("fu-han"),
-        bdBase: document.getElementById("bd-base"),
-        bdMult: document.getElementById("bd-mult"),
-        bdRound: document.getElementById("bd-round"),
-        bdFormula: document.getElementById("bd-formula"),
+        bdCommon: document.getElementById("bd-common"),
+        bdRows: document.getElementById("bd-rows"),
         panel4: document.getElementById("panel-table4"),
         panel5: document.getElementById("panel-table5"),
         tablesDivider: document.getElementById("tables-divider"),
@@ -1715,6 +1805,8 @@
         seg.addEventListener("click", function () {
           state.mode = seg.getAttribute("data-mode");
           renderMode();
+          // 早見表を開いたら、ハイライト行をファーストビューへ（スマホ）
+          scrollHighlightIntoView();
         });
       });
       // 初期モードは画面幅で決める（スマホ＝入力、PC＝早見表）。
@@ -1766,6 +1858,14 @@
           state.fu = null;
           state.manganKiriage = false;
           render();
+          // スマホでは入力モードに戻す（Issue #27・2.5）。Clear は
+          // 「入力し直す」操作なので、押した直後にそのまま入力を
+          // 始められる状態にする。PC には入力モードがないため対象外。
+          // スコアシートの内容は Clear の対象にしない（Issue #17の注意事項）
+          if (!pcWidthQuery.matches && state.mode !== "input") {
+            state.mode = "input";
+            renderMode();
+          }
           // スクロールは内側の .wrap だけにある（body は固定）ので、.wrap をトップに戻す。
           // 外側がスクロールする表示でも戻るよう、window 側も合わせて戻す
           var behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -2025,7 +2125,9 @@
       // 区切り線は、両方の表が見えているときだけ出す。
       // 追加ルール（Issue #16決定）：スマホではロン／ツモの選択に
       // 応じてセル内の表示も切り分ける（data-how → CSS が担当）。
-      // どちらも未選択の間は、両表とも表示しない。
+      // 改訂（Issue #27・2.4）：結果が確定するまでは「両表とも
+      // 表示しない」ではなく、全パターンを表示する。ロン／ツモの
+      // 出し分けと対象以外の非表示は、結果が確定した後にだけ効く。
       // ============================================================
       function updateTableVisibility(baseInfo) {
         // PC：両表とも常時表示。スマホ幅で付けた非表示指定が
@@ -2048,24 +2150,29 @@
           if (el.tablesDivider) el.tablesDivider.style.display = "";
           return;
         }
-        // スマホ：ロン／ツモの表示制御（Issue #16決定）を先に適用する。
-        // data-how を付け、セル内のロン分／ツモ分の出し分けは CSS が担う
+        // スマホ：ロン／ツモの表示制御（Issue #16決定）を適用する。
+        // ただし出し分けは結果が確定した後だけにし、確定するまでは
+        // data-how を空にして全パターンを表示する（Issue #27・2.4）
         if (el.tablesArea) {
           el.tablesArea.setAttribute("data-how",
-            state.tsumo === null ? "" : state.tsumo ? "tsumo" : "ron");
+            baseInfo ? (state.tsumo ? "tsumo" : "ron") : "");
         }
-        // ロン／ツモのどちらも未選択の間は、両表とも表示しない
-        // （表を収めるカードの枠だけが残らないよう、カードごと隠す）
         var tablesCard = el.tablesArea ? el.tablesArea.querySelector(".tables-card") : null;
-        if (state.tsumo === null) {
+        if (tablesCard) tablesCard.style.display = "";
+        if (!baseInfo) {
+          // 初期状態・入力途中：両表・両ブロックともすべて表示し、
+          // 区切り線も出す（PCと同じ「全部見える」状態）
           [el.panel4, el.panel5].forEach(function (panel) {
-            if (panel) panel.style.display = "none";
+            if (!panel) return;
+            panel.style.display = "";
+            panel.querySelectorAll(".score-split .split-block").forEach(function (block) {
+              block.style.display = "";
+              block.style.marginTop = "";
+            });
           });
-          if (tablesCard) tablesCard.style.display = "none";
-          if (el.tablesDivider) el.tablesDivider.style.display = "none";
+          if (el.tablesDivider) el.tablesDivider.style.display = "";
           return;
         }
-        if (tablesCard) tablesCard.style.display = "";
         // スマホ：Issue #5 のルール（対象以外を隠す）
         var target = null;
         if (baseInfo) {
@@ -2099,6 +2206,40 @@
             (!el.panel5 || el.panel5.style.display !== "none");
           el.tablesDivider.style.display = bothVisible ? "" : "none";
         }
+      }
+
+      // ---- 早見表の自動スクロール（Issue #27・2.1、スマホ） ----
+      // 結果が確定している状態で早見表モードを表示したら、ハイライトの
+      // 行が固定見出しのすぐ下（ファーストビュー）に来るよう、表エリアの
+      // 内側をスクロールする。PC（両表常時表示）では行わない
+      function scrollHighlightIntoView() {
+        if (!el.tablesArea || pcWidthQuery.matches) return;
+        if (state.mode !== "table") return;
+        var isComplete =
+          state.dealer !== null && state.tsumo !== null &&
+          state.han !== null && state.fu !== null;
+        if (!isComplete) return;
+        var cells = el.tablesArea.querySelectorAll(
+          ".full-table td.is-highlight, .full-table th.is-highlight");
+        var cell = null;
+        cells.forEach(function (c) {
+          if (!cell && c.closest("tbody") && c.getClientRects().length > 0) cell = c;
+        });
+        if (!cell) return;
+        var row = cell.closest("tr");
+        var table = cell.closest("table");
+        if (!row || !table) return;
+        // 固定見出しの高さ：分割表はバンド（.split-head）＋見出し行、
+        // 広い表は見出し2段（thead の高さそのまま）
+        var headerH = table.tHead ? table.tHead.offsetHeight : 0;
+        var block = cell.closest(".split-block");
+        if (block) {
+          var head = block.querySelector(".split-head");
+          if (head) headerH += head.offsetHeight;
+        }
+        var areaRect = el.tablesArea.getBoundingClientRect();
+        var rowRect = row.getBoundingClientRect();
+        el.tablesArea.scrollTop += rowRect.top - areaRect.top - headerH;
       }
 
       // ---- 結果行のはみ出し対策（Issue #25・2.6） ----
@@ -2155,6 +2296,106 @@
         if (el.breakdownBtnText) {
           el.breakdownBtnText.textContent = state.breakdownOn ? "ON" : "OFF";
         }
+      }
+
+      // ---- 内訳の描画（Issue #27・2.6） ----
+      // 共通部（基本点の式）＋払う人ごとの表で見せる。共通部は
+      // 「基本点: 30 × 2^(4+2) = 1,920」の形で、指数の (n+2) には
+      // 選んだ翻数の実数を入れて上付き小文字にする。満貫の頭打ち・
+      // 満貫切上げは矢印＋タグで示し、説明文は付けない。
+      // 5翻以上は符が効かないため「基本点: ― × ― = 翻数で決定」とし、
+      // 表の倍率・基本点×倍率も「―」にして支払いだけを示す
+      function renderBreakdown(r, b) {
+        var kiriageApplied = state.manganKiriage && isKiriageTarget();
+        // 共通部
+        el.bdCommon.textContent = "";
+        var label = document.createElement("span");
+        label.textContent = "基本点: ";
+        el.bdCommon.appendChild(label);
+        var fuSlot = document.createElement("span");
+        fuSlot.className = "bd-slot-fu";
+        var powSlot = document.createElement("span");
+        powSlot.className = "bd-slot-pow";
+        if (state.han >= 5) {
+          fuSlot.textContent = "―";
+          powSlot.textContent = "―";
+          el.bdCommon.appendChild(fuSlot);
+          el.bdCommon.appendChild(document.createTextNode(" × "));
+          el.bdCommon.appendChild(powSlot);
+          el.bdCommon.appendChild(document.createTextNode(" = 翻数で決定"));
+        } else {
+          fuSlot.textContent = String(state.fu);
+          powSlot.appendChild(document.createTextNode("2"));
+          var sup = document.createElement("sup");
+          sup.textContent = "(" + state.han + "+2)";
+          powSlot.appendChild(sup);
+          el.bdCommon.appendChild(fuSlot);
+          el.bdCommon.appendChild(document.createTextNode(" × "));
+          el.bdCommon.appendChild(powSlot);
+          var val = document.createElement("span");
+          val.className = "bd-value";
+          var tag = null;
+          if (kiriageApplied) {
+            // 切上げが効いているときは、選んだ符そのもので計算した
+            // 基本点（1,920）から満貫の基本点（2,000）への矢印にする
+            var selRaw = state.fu * Math.pow(2, state.han + 2);
+            val.textContent = " = " + fmt(selRaw) + " → " + fmt(b.base);
+            tag = "満貫切上げ";
+          } else if (b.raw > b.base) {
+            val.textContent = " = " + fmt(b.raw) + " → " + fmt(b.base);
+            tag = "上限";
+          } else {
+            val.textContent = " = " + fmt(b.base);
+          }
+          el.bdCommon.appendChild(val);
+          if (tag) {
+            var tagEl = document.createElement("span");
+            tagEl.className = "bd-tag";
+            tagEl.textContent = tag;
+            el.bdCommon.appendChild(tagEl);
+          }
+        }
+        // 払う人ごとの表
+        el.bdRows.textContent = "";
+        var rows;
+        if (r.type === "ron") {
+          rows = [{ payer: "放銃者", mult: r.mult, pay: r.total }];
+        } else if (r.type === "tsumoAll") {
+          rows = [{ payer: "全員", mult: 2, pay: r.each }];
+        } else {
+          rows = [
+            { payer: "子", mult: 1, pay: r.fromChild },
+            { payer: "親", mult: 2, pay: r.fromDealer }
+          ];
+        }
+        rows.forEach(function (row) {
+          var tr = document.createElement("tr");
+          var tdPayer = document.createElement("td");
+          tdPayer.className = "bd-c-payer";
+          tdPayer.textContent = row.payer;
+          var tdMult = document.createElement("td");
+          tdMult.className = "bd-c-mult";
+          var tdProd = document.createElement("td");
+          tdProd.className = "bd-c-prod";
+          var tdPay = document.createElement("td");
+          tdPay.className = "bd-c-pay";
+          if (state.han >= 5) {
+            tdMult.textContent = "―";
+            tdProd.textContent = "―";
+            tdPay.textContent = "→ " + fmt(row.pay);
+          } else {
+            tdMult.textContent = "×" + row.mult;
+            tdProd.textContent = fmt(b.base * row.mult);
+            // 支払いに矢印を付けるのは、調整（頭打ち・切上げ・100点未満の
+            // 切り上げ）のいずれかがその行で起きたときだけ
+            tdPay.textContent = (b.raw * row.mult !== row.pay ? "→ " : "") + fmt(row.pay);
+          }
+          tr.appendChild(tdPayer);
+          tr.appendChild(tdMult);
+          tr.appendChild(tdProd);
+          tr.appendChild(tdPay);
+          el.bdRows.appendChild(tr);
+        });
       }
 
       // ---- 状態をもとに画面全体を描き直す ----
@@ -2263,10 +2504,8 @@
               "翻 を選んでください";
           }
           if (el.displayBreakdown) el.displayBreakdown.hidden = true;
-          el.bdBase.textContent = "";
-          el.bdMult.textContent = "";
-          el.bdRound.textContent = "";
-          el.bdFormula.textContent = "";
+          el.bdCommon.textContent = "";
+          el.bdRows.textContent = "";
           // 結果が表示されていない間は、スイッチは見えるが押せない状態にする
           renderManganSwitch(false);
           renderBreakdownSwitch();
@@ -2275,6 +2514,7 @@
           // 対象がないときは、早見表をすべて表示に戻す
           updateTableVisibility(null);
           fitResultRow();
+          scrollHighlightIntoView();
           return;
         }
 
@@ -2303,63 +2543,8 @@
         el.fuHan.textContent =
           state.fu + "符" + (state.han >= 13 ? "13翻以上" : state.han + "翻");
 
-        // 内訳
-        if (state.han >= 5) {
-          el.bdBase.textContent = b.name + "のため " + fmt(b.base) + "点で固定";
-        } else if (b.raw > b.base) {
-          el.bdBase.textContent = fmt(b.base) + "点（満貫で頭打ち）";
-        } else {
-          el.bdBase.textContent = fmt(b.base) + "点";
-        }
-
-        // 式（最後の行）：基本点の式に、支払いの元になる倍率まで含める
-        var baseExpr;
-        if (state.han >= 5) {
-          baseExpr = state.han + "翻 → " + b.name + "（基本点 " + fmt(b.base) + "）";
-        } else if (b.raw > b.base) {
-          baseExpr = effFu + "符 × 2^(" + state.han + "+2) = " + fmt(b.raw) + " → 満貫の基本点 2000";
-        } else {
-          baseExpr = effFu + "符 × 2^(" + state.han + "+2) = " + fmt(b.raw);
-        }
-        function formulaWithMult(mult, rounded) {
-          var product = b.base * mult;
-          var s = baseExpr + " × " + mult + " = " + fmt(product);
-          if (product !== rounded) {
-            s += " → " + fmt(rounded) + "点";
-          } else {
-            s += "点";
-          }
-          return s;
-        }
-        var formulaLines;
-        if (r.type === "tsumoSplit") {
-          // 子ツモは倍率が子と親で違うため、子の式と親の式を2行で表示する
-          formulaLines = [
-            "子： " + formulaWithMult(1, r.fromChild),
-            "親： " + formulaWithMult(2, r.fromDealer)
-          ];
-        } else if (r.type === "tsumoAll") {
-          formulaLines = [formulaWithMult(2, r.each)];
-        } else {
-          formulaLines = [formulaWithMult(r.mult, r.total)];
-        }
-        el.bdFormula.textContent = "";
-        formulaLines.forEach(function (line) {
-          var lineEl = document.createElement("div");
-          lineEl.textContent = line;
-          el.bdFormula.appendChild(lineEl);
-        });
-
-        if (r.type === "ron") {
-          el.bdMult.textContent = (state.dealer ? "親ロン = 基本点 × 6" : "子ロン = 基本点 × 4");
-          el.bdRound.textContent = fmt(b.base * r.mult) + " → " + fmt(r.total) + "点";
-        } else if (r.type === "tsumoAll") {
-          el.bdMult.textContent = "親ツモ = 基本点 × 2（全員）";
-          el.bdRound.textContent = fmt(b.base * 2) + " → " + fmt(r.each) + "点（1人分）";
-        } else {
-          el.bdMult.textContent = "子ツモ = 子 ×1 / 親 ×2";
-          el.bdRound.textContent = "子 " + fmt(b.base) + " → " + fmt(r.fromChild) + "点 / 親 " + fmt(b.base * 2) + " → " + fmt(r.fromDealer) + "点";
-        }
+        // 内訳（共通部＋払う人ごとの表。Issue #27・2.6）
+        renderBreakdown(r, b);
 
         // 早見表で、現在の入力に該当する位置をハイライトする
         // ハイライトは答えの居場所だけ：1〜4翻は表4のみ、5翻以上は表5のみ
@@ -2374,6 +2559,9 @@
         // 結果行がディスプレイ幅に収まっているかを確認し、
         // 超える組み合わせだけ右端固定で縮小する
         fitResultRow();
+
+        // 早見表モード表示中なら、ハイライト行をファーストビューへ
+        scrollHighlightIntoView();
       }
 
       // 初期表示（モードとテーマは render() の対象外なので個別に合わせる）

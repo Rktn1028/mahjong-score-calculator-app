@@ -102,7 +102,8 @@ test.describe('表示とリセット', () => {
 
   test('初期状態はディスプレイが「―」（入力Clearを押した状態と同じ）', async ({ page }) => {
     await expect(page.locator('#score-main')).toHaveText('―');
-    await expect(page.locator('#bd-base')).toBeEmpty();
+    // #27・2.6で内訳が共通部＋表の形に変わり、旧 #bd-base は廃止された
+    await expect(page.locator('#bd-common')).toBeEmpty();
     await expect(page.locator('#panel-table4 .guide-cross')).toHaveCount(0);
   });
 
@@ -422,5 +423,109 @@ test.describe('TIPS表示（#11の仕様）', () => {
 
   test('ロンボタン自身のTIPSは廃止された', async ({ page }) => {
     await expect(page.locator('#tip-ron')).toHaveCount(0);
+  });
+});
+
+// ==== UI調整メモ2（Issue #27）の仕様 ====
+test.describe('内訳表示（#27・2.6）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+  });
+
+  test('内訳スイッチの初期値はON', async ({ page }) => {
+    await expect(page.locator('#btn-breakdown')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#breakdown-btn-text')).toHaveText('ON');
+  });
+
+  test('子ツモ30符4翻で共通部と支払い表が出る', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    await expect(page.locator('#display-breakdown')).toBeVisible();
+    await expect(page.locator('#bd-common')).toContainText('基本点: 30 × 2(4+2) = 1,920');
+    const rows = page.locator('#bd-rows tr');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('子');
+    await expect(rows.nth(0)).toContainText('2,000');
+    await expect(rows.nth(1)).toContainText('親');
+    await expect(rows.nth(1)).toContainText('3,900');
+  });
+
+  test('満貫切上げONでは共通部に矢印とタグが出る', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
+    await page.click('#btn-mangan');
+    await expect(page.locator('#bd-common')).toContainText('1,920 → 2,000');
+    await expect(page.locator('#bd-common .bd-tag')).toHaveText('満貫切上げ');
+  });
+
+  test('6翻（跳満）では共通部が「翻数で決定」になる', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 6 });
+    await expect(page.locator('#bd-common')).toContainText('翻数で決定');
+    await expect(page.locator('#bd-rows tr')).toHaveCount(1);
+  });
+
+  test('内訳をOFFにすると中央の内訳が消える', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
+    await expect(page.locator('#display-breakdown')).toBeVisible();
+    await page.click('#btn-breakdown');
+    await expect(page.locator('#display-breakdown')).toBeHidden();
+  });
+});
+
+test.describe('ヒント位置の固定（#27・2.3）', () => {
+  test('親/子を選んでもヒントの縦位置が動かない', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await page.locator('#display-hint').boundingBox();
+    await page.click('#btn-child');
+    const after = await page.locator('#display-hint').boundingBox();
+    expect(Math.abs(after.y - before.y)).toBeLessThan(1);
+  });
+});
+
+test.describe('スマホ早見表の全パターン表示（#27・2.4）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+  });
+
+  test('未選択のまま早見表を開くと両表が見え、出し分けも効いていない', async ({ page }) => {
+    await page.locator('[data-mode="table"]').click();
+    await expect(page.locator('#panel-table4')).toBeVisible();
+    await expect(page.locator('#panel-table5')).toBeVisible();
+    await expect(page.locator('.tables-area')).toHaveAttribute('data-how', '');
+  });
+
+  test('入力途中（ロンだけ選択）でも両表が見える', async ({ page }) => {
+    await page.click('#btn-child');
+    await page.click('#btn-ron');
+    await page.locator('[data-mode="table"]').click();
+    await expect(page.locator('#panel-table4')).toBeVisible();
+    await expect(page.locator('#panel-table5')).toBeVisible();
+    await expect(page.locator('.tables-area')).toHaveAttribute('data-how', '');
+  });
+});
+
+test.describe('スマホのClear（#27・2.5）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('早見表モードでClearを押すと入力モードに戻る', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="table"]').click();
+    await expect(page.locator('.layout-main')).toHaveAttribute('data-mode', 'table');
+    await page.click('#btn-clear');
+    await expect(page.locator('.layout-main')).toHaveAttribute('data-mode', 'input');
+  });
+});
+
+test.describe('スマホ表の見出し固定（#27・2.1）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('分割表の見出しがstickyになっている', async ({ page }) => {
+    await page.goto(APP_URL);
+    const pos = await page
+      .locator('#panel-table4 .score-split .full-table thead th')
+      .first()
+      .evaluate((el) => getComputedStyle(el).position);
+    expect(pos).toBe('sticky');
   });
 });
