@@ -113,7 +113,15 @@
       .calculator-card { margin-bottom: 16px; min-width: 0; }
       .panel-input { min-width: 0; }
       .tables-area { min-width: 0; }
-      .panel-table { margin-top: 16px; margin-bottom: 0; }
+      /* Issue #16：表A（#panel-table4）と表B（#panel-table5）は
+         別々のカードではなく、1枚のカード（.tables-card）の中に
+         上下に同居させ、間を区切り線（.tables-divider）で分ける。
+         各表のセクション自体はカードも外側の余白も持たない */
+      .panel-table { margin: 0; }
+      .tables-divider {
+        border-top: 1px solid var(--line);
+        margin: 18px 0;
+      }
       @media (min-width: 1024px) {
         /* PC：左に電卓カード（約1/3）、右に早見表パネル（約2/3） */
         .layout-main {
@@ -745,7 +753,6 @@
 
       /* ===== 点数早見表（4）：中央＝符、左＝親（4翻→1翻）、右＝子（1翻→4翻）／ 満貫以上の早見表（5）も同じ形 ===== */
       .panel-fulltable { margin-top: 0; margin-bottom: 0; }
-      .table-note { font-size: 0.82rem; color: var(--muted); margin: 0 0 12px; }
       /* 列幅は colgroup で固定する：親の4列と子の4列を同じ幅にそろえ、符の列だけ少し細くする。
          table-layout: fixed にすると、中身の文字数に引きずられず colgroup の幅どおりになる */
       .full-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -1055,12 +1062,11 @@
         </div>
       </section>
 
-      <!-- ============ 早見表パネル（右）：4・5 ============ -->
+      <!-- ============ 早見表パネル（右）：表A・表Bを1枚のカードに（Issue #16） ============ -->
       <div class="tables-area">
-      <!-- ============ 4：点数早見表 ============ -->
-      <section class="card panel-fulltable" id="panel-table4" aria-label="点数早見表">
-        <h2>点数早見表（1〜4翻）</h2>
-        <p class="table-note">大きい数字はロンの点数、（ ）内はツモの支払いです。親のツモはオール、子のツモは（子／親）の順です。</p>
+      <div class="card tables-card">
+      <!-- ============ 表A：点数早見表（1〜4翻） ============ -->
+      <section class="panel-fulltable" id="panel-table4" aria-label="点数早見表">
 
         <!-- 広い画面：元画像と同じ9列（親 4翻→1翻 ／ 符 ／ 子 1翻→4翻） -->
         <div class="score-wide">
@@ -1256,10 +1262,10 @@
         </div>
       </section>
 
-      <!-- ============ 5：満貫以上の早見表（下段・全幅） ============ -->
-      <section class="card panel-table" id="panel-table5" aria-label="満貫以上の早見表">
-        <h2>満貫以上の早見表</h2>
-        <p class="table-note">大きい数字はロンの点数、（ ）内はツモの支払いです。親のツモはオール、子のツモは（子／親）の順です。</p>
+      <div class="tables-divider" id="tables-divider" aria-hidden="true"></div>
+
+      <!-- ============ 表B：満貫以上の早見表 ============ -->
+      <section class="panel-table" id="panel-table5" aria-label="満貫以上の早見表">
 
         <!-- 広い画面：4と同じ形（左＝親 ／ 中央＝役 ／ 右＝子、各セルにロン＋ツモ） -->
         <div class="score-wide">
@@ -1344,6 +1350,7 @@
           </div>
         </div>
       </section>
+      </div>
 
       </div>
 
@@ -1473,6 +1480,7 @@
         bdFormula: document.getElementById("bd-formula"),
         panel4: document.getElementById("panel-table4"),
         panel5: document.getElementById("panel-table5"),
+        tablesDivider: document.getElementById("tables-divider"),
         clear: document.getElementById("btn-clear"),
         manganBtn: document.getElementById("btn-mangan"),
         manganBtnText: document.getElementById("mangan-btn-text"),
@@ -1637,6 +1645,9 @@
             state.mode = "table";
             renderMode();
           }
+          // 1024pxの境界をまたいだら、早見表の出し分けルール
+          // （PC＝両表常時表示／スマホ＝対象以外を隠す）も切り替える
+          render();
         });
       }
 
@@ -1914,20 +1925,38 @@
       }
 
       // ============================================================
-      // 早見表（4・5）の表示／非表示
-      // ハイライトの対象が確定している間（4つの入力がすべて選択され、
-      // 計算結果が表示されている間）だけ、対象でない側の表を隠す。
-      // 対象の判定はハイライトの居場所と同じ条件で行う:
-      //   1〜4翻（3・4翻の満貫や切り上げON時の満貫を含む）→ 表4
-      //   5翻以上 → 表5
-      // 対象がないとき（未入力・入力途中・Clear後）はすべて表示する。
-      // 端末による単位の違い（PC=カード全体／スマホ=親・子の表ごと）は
-      // 既存のCSS表示切替に任せ、ここでは画面幅で分岐しない:
-      // 「対象でないカードを隠す」「対象カード内で選択と一致しない側の
-      // .split-block を隠す」を常に行う（PCでは .score-split 自体が
-      // CSSで非表示なので、後者は見た目に影響しない）。
+      // 早見表（4・5）の表示／非表示（Issue #16）
+      // PC（1024px以上）では、結果が確定していてもいなくても
+      // 表4・表5の両方を常時表示する（Issue #5 の「対象以外を
+      // 非表示」ルールはPCでは廃止）。区切り線も常に出す。
+      // スマホ（1024px未満）の早見表モードでは、Issue #5 の
+      // ルールをそのまま継続する:
+      //   ハイライトの対象が確定している間（4つの入力がすべて
+      //   選択され、計算結果が表示されている間）だけ、対象でない
+      //   側の表を隠す。対象の判定はハイライトの居場所と同じ条件:
+      //     1〜4翻（3・4翻の満貫や切り上げON時の満貫を含む）→ 表4
+      //     5翻以上 → 表5
+      //   対象がないとき（未入力・入力途中・Clear後）はすべて表示。
+      //   対象の表の中でも、選択した親/子と一致しない側の
+      //   .split-block を隠す（単位は親・子の表ごと）。
+      // 区切り線は、両方の表が見えているときだけ出す。
       // ============================================================
       function updateTableVisibility(baseInfo) {
+        // PC：両表とも常時表示。スマホ幅で付けた非表示指定が
+        // 残っていたら、ここで全部解除する
+        if (pcWidthQuery.matches) {
+          [el.panel4, el.panel5].forEach(function (panel) {
+            if (!panel) return;
+            panel.style.display = "";
+            panel.querySelectorAll(".score-split .split-block").forEach(function (block) {
+              block.style.display = "";
+              block.style.marginTop = "";
+            });
+          });
+          if (el.tablesDivider) el.tablesDivider.style.display = "";
+          return;
+        }
+        // スマホ：Issue #5 のルール（対象以外を隠す）
         var target = null;
         if (baseInfo) {
           if (state.han >= 1 && state.han <= 4) target = el.panel4;
@@ -1936,9 +1965,9 @@
         [el.panel4, el.panel5].forEach(function (panel) {
           if (!panel) return;
           var isTarget = target !== null && panel === target;
-          // 対象が確定しているときは、対象でないカード全体を隠す
+          // 対象が確定しているときは、対象でない表全体を隠す
           panel.style.display = target !== null && !isTarget ? "none" : "";
-          // 対象カード内では、選択した親/子と一致しない側の表を隠す
+          // 対象の表内では、選択した親/子と一致しない側の表を隠す
           // （親/子の判別は見出し .split-head のテキストで行う）
           var seenVisible = false;
           panel.querySelectorAll(".score-split .split-block").forEach(function (block) {
@@ -1953,6 +1982,13 @@
             }
           });
         });
+        // 区切り線は両方の表が見えているときだけ出す
+        if (el.tablesDivider) {
+          var bothVisible =
+            (!el.panel4 || el.panel4.style.display !== "none") &&
+            (!el.panel5 || el.panel5.style.display !== "none");
+          el.tablesDivider.style.display = bothVisible ? "" : "none";
+        }
       }
 
       // ---- 満貫切上げスイッチの描画 ----
@@ -2223,7 +2259,7 @@
         // ハイライトは答えの居場所だけ：1〜4翻は表4のみ、5翻以上は表5のみ
         updateTableHighlights(b);
 
-        // ハイライトの対象でない側の早見表を隠す（対象の判定はハイライトと同じ）
+        // 早見表の出し分け（PCは両表常時表示／スマホは対象以外を隠す）
         updateTableVisibility(b);
 
         // 早見表（4）の対象セルの表記を、スイッチの状態に合わせて切り替える
