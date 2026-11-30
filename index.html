@@ -49,6 +49,10 @@
         --guide-line: #b8860b;
         --table-num: #879a8c;
         --table-num-sub: #879a8c;
+        --clear-bg: #f8e6de;
+        --clear-border: #d69a83;
+        --clear-ink: #8a3a24;
+        --foot-h: 2.75rem;
         color-scheme: light;
       }
       /* ダーク配色は html の data-theme="dark" で切り替える
@@ -81,6 +85,9 @@
         --guide-line: #e6b800;
         --table-num: #8aa191;
         --table-num-sub: #8aa191;
+        --clear-bg: #3a231d;
+        --clear-border: #8a5a48;
+        --clear-ink: #f2bda6;
         color-scheme: dark;
       }
 
@@ -99,7 +106,7 @@
         max-width: 1040px;
         width: 100%;
         margin: 0 auto;
-        padding: 16px 16px 24px;
+        padding: 16px 16px calc(var(--foot-h) + 14px);
       }
       @media (min-width: 1024px) {
         .wrap { max-width: 1400px; }
@@ -110,7 +117,7 @@
 
       /* ===== レイアウト：電卓カード（左）＋早見表パネル（右） ===== */
       .layout-main { display: block; }
-      .calculator-card { margin-bottom: 16px; min-width: 0; padding: .55rem .55rem .65rem; }
+      .card.calculator-card { margin-bottom: 16px; min-width: 0; padding: .55rem .5rem .65rem; }
       .panel-input { min-width: 0; }
       .tables-area { min-width: 0; }
       /* Issue #16：表A（#panel-table4）と表B（#panel-table5）は
@@ -149,6 +156,8 @@
         }
       }
 
+      /* Clear（Issue #25・2.8）：リセット系のボタンだと一目で分かるよう、
+         淡い赤〜テラコッタ系の色で他と区別する（形・大きさは他と統一） */
       .clear-btn {
         flex: 0 0 auto;
         min-height: 40px;
@@ -156,14 +165,14 @@
         font-size: 0.9rem;
         font-weight: 700;
         line-height: 1.4;
-        background: var(--surface);
-        color: var(--ink);
-        border: 1.5px solid var(--line);
+        background: var(--clear-bg);
+        color: var(--clear-ink);
+        border: 1.5px solid var(--clear-border);
         border-radius: 10px;
         white-space: nowrap;
       }
-      .clear-btn:hover { border-color: var(--gold); }
-      .clear-btn:active { background: var(--surface-2); }
+      .clear-btn:hover { border-color: var(--clear-ink); }
+      .clear-btn:active { filter: brightness(0.96); }
       @media (max-width: 760px) {
         /* 狭い画面では Clear ボタンを少し詰めて、便利パネルAの
            1行の中に収める（右寄せせず、並びの一員として置く） */
@@ -235,15 +244,6 @@
         text-align: center;
         user-select: none;
       }
-      .group-label .chosen {
-        font-size: 0.66rem;
-        font-weight: 700;
-        letter-spacing: 0;
-        line-height: 1.2;
-        min-height: 1em;
-        color: var(--muted);
-      }
-
       /* ===== 計算パネルB（Issue #14） =====
          入力パッド（符・翻チップ）の直上に置く行。左から
          親/子トグル・ロン/ツモトグル・満貫切上げスイッチの順に並べる。
@@ -258,12 +258,13 @@
         border-radius: 14px;
         padding: .45rem .42rem .5rem;
       }
-      /* 三状態トグル：左右がタップ領域（ボタン）で、中央にトラックを
-         重ねる（トラック自体はタップを受けない）。未選択のときは
-         ノブが中央にあり両側のラベルとも無色。選択された側のラベルは
-         選択中チップと同じ緑で強調し、トラックも緑になる */
+      /* 三状態トグル（Issue #25・2.2）：モードストリップと同じ
+         セグメント型。2つのマスが連結した帯で、未選択（null）は
+         両マスとも無色（白／薄グレー地にグレーの文字）、選択中は
+         選んだ側のマスだけ緑地に白文字になり、もう片方は無色のまま。
+         操作仕様は従来通り（もう片方を押すと切替、nullに戻るのは
+         Clear のみ）で、見た目は aria-pressed がそのまま担う */
       .tri-switch {
-        position: relative;
         flex: 1 1 0;
         min-width: 0;
         display: flex;
@@ -271,6 +272,7 @@
         border: 1.5px solid var(--chip-border);
         border-radius: 10px;
         box-shadow: none;
+        overflow: hidden;
       }
       .tri-switch .ts-side {
         flex: 1 1 0;
@@ -278,57 +280,23 @@
         min-height: 52px;
         display: flex;
         align-items: center;
+        justify-content: center;
         background: transparent;
         border: none;
-        border-radius: 8px;
         padding: 6px;
+        transition: background-color 0.15s ease;
       }
-      .tri-switch .ts-side.ts-left { justify-content: flex-start; }
-      .tri-switch .ts-side.ts-right { justify-content: flex-end; }
+      .tri-switch .ts-side + .ts-side { border-left: 1px solid var(--line); }
       .tri-switch .ts-label {
-        border: 1.5px solid transparent;
-        border-radius: 7px;
-        padding: 3px 8px;
         font-size: 1.05rem;
         font-weight: 700;
         line-height: 1.25;
         color: var(--chip-ink);
         white-space: nowrap;
-        transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+        transition: color 0.15s ease;
       }
-      .tri-switch .ts-side[aria-pressed="true"] .ts-label {
-        background: var(--selected-bg);
-        border-color: var(--selected-bg);
-        color: var(--selected-ink);
-      }
-      .tri-switch .ts-track {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
-        width: 34px;
-        height: 21px;
-        border-radius: 999px;
-        background: var(--chip-locked-border);
-        pointer-events: none;
-        transition: background-color 0.15s ease;
-      }
-      .tri-switch.sel-left .ts-track,
-      .tri-switch.sel-right .ts-track { background: var(--selected-bg); }
-      .tri-switch .ts-knob {
-        position: absolute;
-        top: 3px;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 15px;
-        height: 15px;
-        border-radius: 50%;
-        background: #ffffff;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-        transition: left 0.15s ease, transform 0.15s ease;
-      }
-      .tri-switch.sel-left .ts-knob { left: 3px; transform: none; }
-      .tri-switch.sel-right .ts-knob { left: calc(100% - 18px); transform: none; }
+      .tri-switch .ts-side[aria-pressed="true"] { background: var(--selected-bg); }
+      .tri-switch .ts-side[aria-pressed="true"] .ts-label { color: var(--selected-ink); }
       /* ロック中（順番制御で親/子が未選択の間）：他の無効ボタンと
          同じくグレーで沈んだ見た目にする */
       .tri-switch.is-locked {
@@ -337,8 +305,8 @@
         box-shadow: none;
       }
       .tri-switch.is-locked .ts-label { color: var(--chip-locked-ink); }
-      .tri-switch.is-locked .ts-track { background: var(--chip-locked-border); }
       .tri-switch .ts-side:disabled { cursor: not-allowed; }
+      .tri-switch .ts-side:disabled .ts-label { color: var(--chip-locked-ink); }
       /* 満貫切上げスイッチ：2段組み（上＝ラベル、下＝トラック＋ON/OFF）
          でコンパクトな幅に収める。ONでトラックと状態文字が緑になる。
          常時表示し、対象外・入力未完了のときはグレーアウトして
@@ -452,10 +420,9 @@
       /* ロック中のボタン群は見出しも弱く表示し、群ごとロックされている
          ことが分かるようにする */
       .group.is-locked .group-label { color: var(--chip-locked-ink); }
-      .group.is-locked .group-label .chosen { color: var(--chip-locked-ink); }
       @media (prefers-reduced-motion: reduce) {
-        .chips button, .tri-switch .ts-label, .tri-switch .ts-track,
-        .tri-switch .ts-knob, .kiriage-switch .ks-track,
+        .chips button, .tri-switch .ts-side, .tri-switch .ts-label,
+        .kiriage-switch .ks-track,
         .kiriage-switch .ks-knob { transition: none; }
       }
       /* ===== 選択不可TIPS（Issue #11） =====
@@ -469,7 +436,7 @@
         left: -4px;
         z-index: 30;
         width: max-content;
-        max-width: 230px;
+        max-width: min(230px, calc(100vw - 24px));
         background: var(--ink);
         color: var(--bg);
         font-size: 0.78rem;
@@ -494,6 +461,11 @@
         border-top-color: var(--ink);
         border-bottom: none;
       }
+      /* 右端寄りのチップ（1翻チップ、Issue #25・2.9）：吹き出しの
+         右端をチップの右端にそろえて左へ広げ、画面右端から
+         はみ出して文言が切れないようにする */
+      .chip-tip.tip-right .tip-bubble { left: auto; right: -4px; }
+      .chip-tip.tip-right .tip-bubble::after { left: auto; right: 22px; }
       /* 表示はホバーしている間だけ：フォーカスやクリックでは出さない
          （クリック後に残ると、もう一方のツールチップと同時に出てしまうため）。
          さらに、理由が成立していない状態（.tip-active が付いていないとき）は
@@ -546,12 +518,6 @@
       }
       .display-breakdown { width: 100%; }
       .display-breakdown .formula { min-height: 0; }
-      .display-score-block {
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        min-width: 0;
-      }
       /* ===== 便利パネルA（Issue #15） =====
          ディスプレイの直下に置く。並びは「モード計器ストリップ／
          内訳スイッチ／テーマ切替／Clear」。モードだけが隙間なく
@@ -653,6 +619,42 @@
       .panel-a .kiriage-switch.is-on .ks-knob { transform: translateX(.56rem); }
       .panel-a .kiriage-switch .ks-state { font-size: 0.76rem; }
       .panel-a .theme-btn .ks-state { min-width: 3.2em; }
+      /* ===== パネルAの大きさ統一（Issue #25・2.1、PCのみ） =====
+         内訳・テーマ・Clear の3ボタンを同じ箱寸法にそろえる。
+         高さと密度は内訳スイッチ（2段スイッチ、2.6rem級）に合わせ、
+         共通の横幅はテーマの状態表示「ライト／ダーク」
+         （状態欄 min-width:3.2em は維持）が欠けずに収まる最小幅とする。
+         ストリップは flex:1 で余り幅を吸収する構造のままなので、
+         統一で空いた幅はストリップに回る。あわせてセグメントの
+         配分は文言の長い「スコアシート」側を広めにし、欠けを解消する。
+         スマホ（1024px未満）の寸法は変更しない */
+      @media (min-width: 1024px) {
+        .panel-a { gap: .3rem; }
+        .panel-a .kiriage-switch,
+        .panel-a .clear-btn {
+          flex: 0 0 5.3rem;
+          min-height: 2.6rem;
+        }
+        /* 共通幅はテーマが収まる最小幅：PCではスイッチ内部の
+           トラック幅・間隔・左右paddingを詰めて、その分を
+           ストリップへ回す（高さ2.6remと状態欄 min-width:3.2em は維持） */
+        .panel-a .kiriage-switch { padding: .3rem .5rem; }
+        .panel-a .kiriage-switch .ks-bottom { gap: 5px; }
+        .panel-a .kiriage-switch .ks-track { width: 1.3rem; }
+        .panel-a .kiriage-switch.is-on .ks-knob { transform: translateX(.3rem); }
+        .panel-a .clear-btn {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: .3rem .5rem;
+          font-size: 0.85rem;
+          border-radius: 12px;
+        }
+        .mode-strip { border-width: 1px; }
+        .mode-seg { flex: 1 1 0; padding: 7px 4px; font-size: 0.85rem; }
+        .mode-seg[data-mode="table"] { flex-grow: 0.55; }
+        .mode-seg[data-mode="score"] { flex-grow: 1; }
+      }
       @media (prefers-reduced-motion: reduce) {
         .mode-seg { transition: none; }
       }
@@ -673,26 +675,29 @@
         .panel-a .kiriage-switch .ks-state { font-size: 0.58rem; min-width: 1.8em; }
         .panel-a .theme-btn .ks-state { min-width: 3.1em; }
       }
-      /* 中央：符・翻 */
-      .result .fu-han {
-        font-size: 1.05rem;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        font-variant-numeric: tabular-nums;
-      }
-      /* 下段の行：左にツモの内訳、右に満貫以上の役名を並べる。
-         両方あるときに横幅が足りなければ、内訳の方が折り返してぶつからないようにする */
+      /* 下段の結果行（Issue #25・2.5/2.6）：1行・右詰めで、左から
+         「〇符〇翻」「役名（ある場合）」「〇点」の順に並べる。
+         役名と点数は同じサイズ（2.55rem級）、符・翻はその半分。
+         行全体を右詰めにし、「点」の右端位置を常に同じ場所にする。
+         符・翻は結果行の一部として、結果があるときだけ出す */
       .result .result-bottom {
         margin-top: auto;
         display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
-        gap: 16px;
+        justify-content: flex-end;
+        align-items: baseline;
+        gap: 14px;
+        min-width: 0;
       }
-      /* 右下：満貫以上の役名（金色・明朝体） */
+      .result .fu-han-result {
+        font-size: 1.275rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      /* 満貫以上の役名（金色・明朝体）：点数と同じサイズで並べる */
       .result .hand-name {
         font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
-        font-size: 2.4rem;
+        font-size: 2.55rem;
         font-weight: 800;
         line-height: 1.15;
         letter-spacing: 0.06em;
@@ -700,37 +705,21 @@
         text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 22px rgba(242, 201, 76, 0.35);
         white-space: nowrap;
       }
-      /* 満貫以上のときは、左下のツモ内訳だけを共通の小さめサイズにして
-         一行に収まるようにする（右下の役名のサイズは変えない）。
-         満貫・跳満・倍満・三倍満・数え役満で同じサイズにそろえる */
-      .result.limit-hand .tsumo-detail {
-        font-size: 0.9rem;
-      }
       .result .score-main {
         font-size: 2.55rem;
         font-weight: 900;
         line-height: 1.15;
         margin: 0;
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
       .result .score-main .unit { font-size: 1.15rem; font-weight: 700; margin-left: 4px; }
-      /* 左下：ツモのときの内訳（子と親がそれぞれいくら払うか）。
-         中央の合計点数より少し小さめのフォントで表示する */
-      .result .tsumo-detail {
-        font-size: 0.9rem;
-        font-weight: 800;
-        line-height: 1.15;
-        font-variant-numeric: tabular-nums;
-        text-align: left;
-      }
-      /* 「子 ○点」「親 ○点」のかたまりの中では改行させない（折り返すなら境目で） */
-      .result .tsumo-detail .pay { white-space: nowrap; }
       @media (max-width: 760px) {
-        /* 狭い画面では右下の役名と並ぶよう、点数まわりを少し小さくする */
+        /* 狭い画面では結果行まわりを少し小さくする（比率はPCと同じ） */
+        .result .result-bottom { gap: 9px; }
         .result .score-main { font-size: 2.3rem; }
-        .result .hand-name { font-size: 1.9rem; }
-        .result .tsumo-detail { font-size: 0.88rem; }
-        .result.limit-hand .tsumo-detail { font-size: 0.8rem; }
+        .result .hand-name { font-size: 2.3rem; }
+        .result .fu-han-result { font-size: 1.15rem; }
       }
 
       /* ===== 内訳 ===== */
@@ -949,7 +938,7 @@
          計算・入力制御・ツールチップ・ハイライトの仕組みは変えない（見た目だけ）。 */
       @media (max-width: 760px) {
         .wrap { padding: 12px 10px 20px; }
-        .calculator-card { padding: .5rem .45rem .55rem; margin-bottom: 12px; }
+        .card.calculator-card { padding: .5rem .45rem .55rem; margin-bottom: 12px; }
         /* カード1：計算パネルB（横並びのまま）＋符・翻パッド。
            パッドはPCと同じ左右2カラムの箱構成を維持し、
            サイズと密度だけを詰めて、入力モードが
@@ -958,15 +947,10 @@
         .pad-row { gap: .4rem; }
         .panel-input .group { padding: .35rem .3rem .4rem; border-radius: 12px; }
         .panel-input .group-label { font-size: 1.05rem; }
-        .panel-input .group-label .chosen { font-size: 0.58rem; }
         /* 計算パネルB：トグルと切上げスイッチを少し小さくして1行に収める */
         .panel-b { gap: .35rem; padding: .35rem .3rem .4rem; border-radius: 12px; }
         .tri-switch .ts-side { min-height: 46px; padding: 4px; }
-        .tri-switch .ts-label { font-size: 0.95rem; padding: 2px 5px; }
-        .tri-switch .ts-track { width: 27px; height: 18px; }
-        .tri-switch .ts-knob { width: 12px; height: 12px; top: 3px; }
-        .tri-switch.sel-left .ts-knob { left: 3px; }
-        .tri-switch.sel-right .ts-knob { left: calc(100% - 15px); }
+        .tri-switch .ts-label { font-size: 0.95rem; }
         .kiriage-switch { min-height: 46px; padding: 5px 7px; gap: 2px; }
         .kiriage-switch .ks-label { font-size: 0.68rem; }
         .kiriage-switch .ks-bottom { gap: 5px; }
@@ -985,11 +969,100 @@
         }
       }
 
-      /* ===== フッター（ページ末尾の通常フッター） =====
-         固定バーではなく、コンテンツの最後に置く通常のフッター */
+      /* ===== スマホの画面フィット（Issue #25・2.7、1024px未満） =====
+         ページ自体はスクロールさせず、.wrap を 100dvh の枠にして
+         中身をその中に収める。入力モードでは電卓カードが枠いっぱいに
+         広がり、その下端が固定フッターの真上に来る。早見表モードでは
+         表エリアが残りの高さをすべて使い（下に空き地を作らない）、
+         スクロールは表エリアの内側だけで起きる。スコアシートモードは
+         エリア内部のスクロールで従来通り */
+      @media (max-width: 1023px) {
+        body { height: 100dvh; }
+        .wrap {
+          height: 100dvh;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          padding-bottom: calc(var(--foot-h) + 6px);
+        }
+        .layout-main {
+          flex: 1 1 auto;
+          min-height: 0;
+          display: flex;
+          flex-direction: column;
+        }
+        .calculator-card { flex: 0 0 auto; margin-bottom: 10px; }
+        .layout-main[data-mode="input"] .calculator-card {
+          flex: 1 1 auto;
+          min-height: 0;
+          display: flex;
+          flex-direction: column;
+          margin-bottom: 0;
+        }
+        .layout-main[data-mode="input"] .panel-input {
+          flex: 1 1 auto;
+          min-height: 0;
+        }
+        .layout-main[data-mode="input"] .pad-row {
+          flex: 1 1 auto;
+          min-height: 0;
+        }
+        /* 枠に収めるため、必要なときだけチップの最小高さを外し、
+           行の高さ（1fr）で圧縮できるようにする */
+        .layout-main[data-mode="input"] .panel-input .chips button { min-height: 0; }
+        .tables-area {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+        .layout-main[data-mode="table"] .tables-card { min-height: 100%; margin-bottom: 0; }
+        .score-area {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+        /* ===== 早見表のロン／ツモ表示制御（Issue #16決定） =====
+           スマホの早見表でのみ、ロン選択中は各セルのロン分だけ、
+           ツモ選択中はツモ分だけを出す。出し分けは
+           updateTableVisibility が .tables-area の data-how で切り替え、
+           ここでは既存の表への表示制御だけを行う（専用の表は作らない）。
+           表5のスマホ版はロン／ツモが別列なので、列ごと出し分ける */
+        .tables-area[data-how="ron"] .full-table .tsumo { display: none; }
+        .tables-area[data-how="tsumo"] .full-table .ron { display: none; }
+        .tables-area[data-how="tsumo"] #panel-table5 .score-split .full-table .ron { display: block; }
+        .tables-area[data-how="ron"] #panel-table5 .score-split .full-table td:nth-child(3),
+        .tables-area[data-how="ron"] #panel-table5 .score-split .full-table th:nth-child(3),
+        .tables-area[data-how="tsumo"] #panel-table5 .score-split .full-table td:nth-child(2),
+        .tables-area[data-how="tsumo"] #panel-table5 .score-split .full-table th:nth-child(2) { display: none; }
+        /* 表5スマホ版の列の出し分けでは、消した列の分だけ後続のセルが
+           前に詰まるため、列幅も「役／表示中の列」の2列分に配り直す */
+        .tables-area[data-how="ron"] #panel-table5 .score-split colgroup col:nth-child(1),
+        .tables-area[data-how="tsumo"] #panel-table5 .score-split colgroup col:nth-child(1) { width: 34% !important; }
+        .tables-area[data-how="ron"] #panel-table5 .score-split colgroup col:nth-child(2),
+        .tables-area[data-how="tsumo"] #panel-table5 .score-split colgroup col:nth-child(2) { width: 66% !important; }
+        .tables-area[data-how="ron"] #panel-table5 .score-split colgroup col:nth-child(3),
+        .tables-area[data-how="tsumo"] #panel-table5 .score-split colgroup col:nth-child(3) { width: 0 !important; }
+      }
+
+      /* ===== フッター（Issue #25・2.7）：固定バー =====
+         画面下部に常時表示する固定バー（PC・スマホ共通）。
+         本文側は .wrap の padding-bottom（--foot-h 分＋余白）で
+         内容が隠れないようにする。文言は従来通り */
       .page-foot {
-        margin-top: 20px;
-        padding: 16px 8px 4px;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 60;
+        height: var(--foot-h);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        padding: 0 8px;
+        background: var(--bg);
         border-top: 1px solid var(--line);
         color: var(--muted);
         font-size: 0.8rem;
@@ -1012,7 +1085,6 @@
         <div class="result display" aria-live="polite" aria-label="計算結果">
           <div class="display-top">
             <div class="who-how" id="who-how"></div>
-            <div class="fu-han" id="fu-han"></div>
           </div>
           <div class="display-middle">
             <div class="display-hint" id="display-hint"></div>
@@ -1028,11 +1100,9 @@
             </div>
           </div>
           <div class="result-bottom">
-            <div class="display-score-block">
-              <div class="tsumo-detail" id="tsumo-detail"></div>
-              <div class="score-main" id="score-main">―</div>
-            </div>
-            <div class="hand-name" id="hand-name"></div>
+            <span class="fu-han-result" id="fu-han"></span>
+            <span class="hand-name" id="hand-name"></span>
+            <div class="score-main" id="score-main">―</div>
           </div>
         </div>
 
@@ -1055,23 +1125,21 @@
           <div class="tri-switch" id="group-who" role="group" aria-label="あがった人（親か子か）">
             <button type="button" class="ts-side ts-left" id="btn-dealer" aria-pressed="false"><span class="ts-label">親</span></button>
             <button type="button" class="ts-side ts-right" id="btn-child" aria-pressed="false"><span class="ts-label">子</span></button>
-            <span class="ts-track" aria-hidden="true"><span class="ts-knob"></span></span>
           </div>
           <div class="tri-switch" id="group-how" role="group" aria-label="あがり方（ロンかツモか）">
             <button type="button" class="ts-side ts-left" id="btn-ron" aria-pressed="false"><span class="ts-label">ロン</span></button>
             <button type="button" class="ts-side ts-right" id="btn-tsumo" aria-pressed="false"><span class="ts-label">ツモ</span></button>
-            <span class="ts-track" aria-hidden="true"><span class="ts-knob"></span></span>
           </div>
           <button type="button" class="kiriage-switch" id="btn-mangan" aria-pressed="false" disabled><span class="ks-label">満貫切上げ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="mangan-btn-text">OFF</span></span></button>
         </div>
 
         <div class="pad-row">
         <div class="group" id="group-fu">
-          <div class="chips" id="fu-chips" role="group" aria-labelledby="label-fu"><span class="group-label" id="label-fu">符<span class="chosen" id="fu-chosen"></span></span></div>
+          <div class="chips" id="fu-chips" role="group" aria-labelledby="label-fu"><span class="group-label" id="label-fu">符</span></div>
         </div>
 
         <div class="group" id="group-han">
-          <div class="chips" id="han-chips" role="group" aria-labelledby="label-han"><span class="group-label" id="label-han">翻<span class="chosen" id="han-chosen"></span></span></div>
+          <div class="chips" id="han-chips" role="group" aria-labelledby="label-han"><span class="group-label" id="label-han">翻</span></div>
         </div>
         </div>
         </div>
@@ -1478,15 +1546,13 @@
         tsumo: document.getElementById("btn-tsumo"),
         hanChips: document.getElementById("han-chips"),
         fuChips: document.getElementById("fu-chips"),
-        whoToggle: document.getElementById("group-who"),
         howGroup: document.getElementById("group-how"),
         fuGroup: document.getElementById("group-fu"),
         hanGroup: document.getElementById("group-han"),
-        hanChosen: document.getElementById("han-chosen"),
-        fuChosen: document.getElementById("fu-chosen"),
         handName: document.getElementById("hand-name"),
         scoreMain: document.getElementById("score-main"),
-        tsumoDetail: document.getElementById("tsumo-detail"),
+        resultBottom: document.querySelector(".result-bottom"),
+        tablesArea: document.querySelector(".tables-area"),
         whoHow: document.getElementById("who-how"),
         fuHan: document.getElementById("fu-han"),
         bdBase: document.getElementById("bd-base"),
@@ -1535,7 +1601,9 @@
         });
         if (h === 1) {
           var hanWrap = document.createElement("span");
-          hanWrap.className = "chip-tip";
+          // 1翻チップは画面右端寄りにあるため、吹き出しは右端そろえで
+          // 左へ広げる（Issue #25・2.9。文言と発火条件は従来通り）
+          hanWrap.className = "chip-tip tip-right";
           var hanTip = document.createElement("span");
           hanTip.className = "tip-bubble";
           hanTip.id = "tip-han-1";
@@ -1955,11 +2023,20 @@
       //   対象の表の中でも、選択した親/子と一致しない側の
       //   .split-block を隠す（単位は親・子の表ごと）。
       // 区切り線は、両方の表が見えているときだけ出す。
+      // 追加ルール（Issue #16決定）：スマホではロン／ツモの選択に
+      // 応じてセル内の表示も切り分ける（data-how → CSS が担当）。
+      // どちらも未選択の間は、両表とも表示しない。
       // ============================================================
       function updateTableVisibility(baseInfo) {
         // PC：両表とも常時表示。スマホ幅で付けた非表示指定が
-        // 残っていたら、ここで全部解除する
+        // 残っていたら、ここで全部解除する。ロン／ツモの表示制御
+        // （data-how）もPCでは効かせない
         if (pcWidthQuery.matches) {
+          if (el.tablesArea) {
+            el.tablesArea.removeAttribute("data-how");
+            var cardPc = el.tablesArea.querySelector(".tables-card");
+            if (cardPc) cardPc.style.display = "";
+          }
           [el.panel4, el.panel5].forEach(function (panel) {
             if (!panel) return;
             panel.style.display = "";
@@ -1971,6 +2048,24 @@
           if (el.tablesDivider) el.tablesDivider.style.display = "";
           return;
         }
+        // スマホ：ロン／ツモの表示制御（Issue #16決定）を先に適用する。
+        // data-how を付け、セル内のロン分／ツモ分の出し分けは CSS が担う
+        if (el.tablesArea) {
+          el.tablesArea.setAttribute("data-how",
+            state.tsumo === null ? "" : state.tsumo ? "tsumo" : "ron");
+        }
+        // ロン／ツモのどちらも未選択の間は、両表とも表示しない
+        // （表を収めるカードの枠だけが残らないよう、カードごと隠す）
+        var tablesCard = el.tablesArea ? el.tablesArea.querySelector(".tables-card") : null;
+        if (state.tsumo === null) {
+          [el.panel4, el.panel5].forEach(function (panel) {
+            if (panel) panel.style.display = "none";
+          });
+          if (tablesCard) tablesCard.style.display = "none";
+          if (el.tablesDivider) el.tablesDivider.style.display = "none";
+          return;
+        }
+        if (tablesCard) tablesCard.style.display = "";
         // スマホ：Issue #5 のルール（対象以外を隠す）
         var target = null;
         if (baseInfo) {
@@ -2003,6 +2098,35 @@
             (!el.panel4 || el.panel4.style.display !== "none") &&
             (!el.panel5 || el.panel5.style.display !== "none");
           el.tablesDivider.style.display = bothVisible ? "" : "none";
+        }
+      }
+
+      // ---- 結果行のはみ出し対策（Issue #25・2.6） ----
+      // 結果行は「〇符〇翻／役名／〇点」を1行・右詰めで並べる。
+      // 数え役満＋大きな点数のような幅を超える組み合わせでは、
+      // 右端（「点」の位置）を固定したまま行全体をわずかに縮小して
+      // 収める。通常の組み合わせでは何もしない
+      // （フォントサイズは CSS の指定どおりになる）
+      function fitResultRow() {
+        var rb = el.resultBottom;
+        if (!rb) return;
+        rb.style.transform = "";
+        var total = 0;
+        var count = 0;
+        [el.fuHan, el.handName, el.scoreMain].forEach(function (node) {
+          if (node && node.textContent !== "") {
+            total += node.offsetWidth;
+            count++;
+          }
+        });
+        if (count > 1) {
+          var gap = parseFloat(window.getComputedStyle(rb).columnGap) || 0;
+          total += gap * (count - 1);
+        }
+        var avail = rb.clientWidth;
+        if (avail > 0 && total > avail) {
+          rb.style.transformOrigin = "100% 100%";
+          rb.style.transform = "scale(" + (avail / total).toFixed(4) + ")";
         }
       }
 
@@ -2073,17 +2197,8 @@
         el.ron.setAttribute("aria-pressed", String(state.tsumo === false));
         el.tsumo.setAttribute("aria-pressed", String(state.tsumo === true));
 
-        // 三状態トグルのノブ位置とトラック色を選択状態に合わせる
-        // （未選択 = ノブは中央・トラックは無色。選択中はノブがその側へ
-        //   寄り、トラックが緑になる。CSS の sel-left / sel-right が担う）
-        if (el.whoToggle) {
-          el.whoToggle.classList.toggle("sel-left", state.dealer === true);
-          el.whoToggle.classList.toggle("sel-right", state.dealer === false);
-        }
-        if (el.howGroup) {
-          el.howGroup.classList.toggle("sel-left", state.tsumo === false);
-          el.howGroup.classList.toggle("sel-right", state.tsumo === true);
-        }
+        // 三状態トグル（セグメント型）の見た目は、上の aria-pressed が
+        // そのまま CSS の選択中表示（選んだ側のマスだけ緑地に白文字）になる
 
         el.hanChips.querySelectorAll("button").forEach(function (btn) {
           var h = Number(btn.getAttribute("data-han"));
@@ -2124,10 +2239,6 @@
           }
         }
 
-        el.hanChosen.textContent =
-          state.han === null ? "" : state.han >= 13 ? "13翻以上" : state.han + "翻";
-        el.fuChosen.textContent = state.fu === null ? "" : state.fu + "符";
-
         // 未選択の項目が1つでもあれば、結果・内訳・ハイライトはすべて空にする
         var isComplete =
           state.dealer !== null && state.tsumo !== null &&
@@ -2138,14 +2249,11 @@
           if (state.dealer !== null) whoParts.push(state.dealer ? "親" : "子");
           if (state.tsumo !== null) whoParts.push(state.tsumo ? "ツモ" : "ロン");
           el.whoHow.textContent = whoParts.join("・");
-          var fuHanParts = [];
-          if (state.fu !== null) fuHanParts.push(state.fu + "符");
-          if (state.han !== null) fuHanParts.push(state.han >= 13 ? "13翻以上" : state.han + "翻");
-          el.fuHan.textContent = fuHanParts.join("　");
+          // 符・翻は結果行の一部として出すため、結果がない間は出さない
+          el.fuHan.textContent = "";
           // 点数欄には「―」を表示し、次の一手のヒントを出す
           // （ヒントは 親/子 → ロン/ツモ → 符 → 翻 の順に進捗で変わる）
           el.scoreMain.textContent = "―";
-          el.tsumoDetail.textContent = "";
           el.handName.textContent = "";
           if (el.displayHint) {
             el.displayHint.textContent =
@@ -2155,8 +2263,6 @@
               "翻 を選んでください";
           }
           if (el.displayBreakdown) el.displayBreakdown.hidden = true;
-          var resultPanelEmpty = el.handName.closest(".result");
-          if (resultPanelEmpty) resultPanelEmpty.classList.remove("limit-hand");
           el.bdBase.textContent = "";
           el.bdMult.textContent = "";
           el.bdRound.textContent = "";
@@ -2168,6 +2274,7 @@
           updateKiriageTableNumbers();
           // 対象がないときは、早見表をすべて表示に戻す
           updateTableVisibility(null);
+          fitResultRow();
           return;
         }
 
@@ -2186,31 +2293,15 @@
 
         // 結果パネル（役名は親子とも表示する。切り上げで満貫になる場合も同じ）
         el.handName.textContent = b.name;
-        // 満貫以上のときは左下のツモ内訳だけを共通の小さめサイズにする
-        // （右下の役名のサイズは変えない）
-        var isLimitHand = b.name !== "";
-        var resultPanel = el.handName.closest(".result");
-        if (resultPanel) resultPanel.classList.toggle("limit-hand", isLimitHand);
-        if (r.type === "ron") {
-          el.scoreMain.innerHTML = fmt(r.total) + '<span class="unit">点</span>';
-          el.tsumoDetail.textContent = "";
-        } else if (r.type === "tsumoAll") {
-          // 親ツモ: 中央は3人からもらえる合計、左下は1人分の支払い
-          el.scoreMain.innerHTML = fmt(r.total) + '<span class="unit">点</span>';
-          el.tsumoDetail.textContent = fmt(r.each) + "点オール";
-        } else {
-          // 子ツモ: 中央は親と子からもらえる合計、左下は子と親の支払い
-          el.scoreMain.innerHTML = fmt(r.total) + '<span class="unit">点</span>';
-          el.tsumoDetail.innerHTML =
-            '<span class="pay">子 ' + fmt(r.fromChild) + '点</span> / ' +
-            '<span class="pay">親 ' + fmt(r.fromDealer) + "点</span>";
-        }
-        // 左上：親子・ロン/ツモ
+        // 点数は結果行の右端に置く（ツモの支払い内訳表記は廃止・Issue #25・2.4。
+        // 合計点数の計算自体は従来通り）
+        el.scoreMain.innerHTML = fmt(r.total) + '<span class="unit">点</span>';
+        // 左上：親子・ロン/ツモ（条件だけを残す）
         el.whoHow.textContent =
           (state.dealer ? "親" : "子") + "・" + (state.tsumo ? "ツモ" : "ロン");
-        // 中央：符 → 翻（点数は score-main に表示）
+        // 結果行の符・翻：全角スペースなしで詰めて出す（Issue #25・2.5）
         el.fuHan.textContent =
-          state.fu + "符" + "　" + (state.han >= 13 ? "13翻以上" : state.han + "翻");
+          state.fu + "符" + (state.han >= 13 ? "13翻以上" : state.han + "翻");
 
         // 内訳
         if (state.han >= 5) {
@@ -2279,12 +2370,19 @@
 
         // 早見表（4）の対象セルの表記を、スイッチの状態に合わせて切り替える
         updateKiriageTableNumbers();
+
+        // 結果行がディスプレイ幅に収まっているかを確認し、
+        // 超える組み合わせだけ右端固定で縮小する
+        fitResultRow();
       }
 
       // 初期表示（モードとテーマは render() の対象外なので個別に合わせる）
       renderMode();
       renderThemeSwitch();
       render();
+      // Webフォントの読み込み後に結果行の幅が変わることがあるため、
+      // 読み込み完了時にもう一度だけ収まりを確認する
+      window.addEventListener("load", function () { fitResultRow(); });
     </script>
   </body>
 </html>

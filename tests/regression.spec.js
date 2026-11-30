@@ -44,12 +44,9 @@ test.describe(`計算（グループ${groupName}・${cases.length}通り）`, ()
       } else {
         await expect(page.locator('#hand-name')).toBeEmpty();
       }
-      if (c.tsumo && c.dealer) {
-        await expect(page.locator('#tsumo-detail')).toContainText(`${fmt(c.each)}点オール`);
-      }
-      if (c.tsumo && !c.dealer) {
-        await expect(page.locator('#tsumo-detail')).toContainText(fmt(c.fromChild));
-        await expect(page.locator('#tsumo-detail')).toContainText(fmt(c.fromDealer));
+      if (c.tsumo) {
+        // #25メモ2.4：ツモ支払い表記（#tsumo-detail）は廃止されたので、存在しないこと
+        await expect(page.locator('#tsumo-detail')).toHaveCount(0);
       }
     });
   }
@@ -185,12 +182,9 @@ test.describe('満貫切り上げスイッチ（#2の仕様）', () => {
       await page.click('#btn-mangan');
       await expect(page.locator('#score-main')).toContainText(fmt(c.on));
       await expect(page.locator('#hand-name')).toHaveText('満貫');
-      if (c.tsumo && c.dealer) {
-        await expect(page.locator('#tsumo-detail')).toContainText(`${fmt(c.each)}点オール`);
-      }
-      if (c.tsumo && !c.dealer) {
-        await expect(page.locator('#tsumo-detail')).toContainText(fmt(c.fromChild));
-        await expect(page.locator('#tsumo-detail')).toContainText(fmt(c.fromDealer));
+      if (c.tsumo) {
+        // #25メモ2.4：ツモ支払い表記（#tsumo-detail）は廃止されたので、存在しないこと
+        await expect(page.locator('#tsumo-detail')).toHaveCount(0);
       }
     });
   }
