@@ -527,6 +527,7 @@
         align-items: center;
         overflow: hidden;
         padding: 2px 0;
+        position: relative;
       }
       .display-hint {
         font-size: 0.95rem;
@@ -534,7 +535,18 @@
         color: var(--felt-ink);
         opacity: 0.92;
       }
-      .display-breakdown { width: 100%; }
+      /* 内訳の枠は、真ん中の領域の上端から固定の位置に置く
+         （Issue #29・2.12の追加対応）：中央ぞろえだと、下段の結果行の
+         高さが端末やフォントの都合でわずかに変わるたびに、領域の
+         大きさが変わって枠がふわっと動いて見えるため。上端基準の
+         固定配置にすれば、下段がどう変わっても枠は一切動かない。
+         0.35rem は、これまでの中央ぞろえの見た目に合わせた値 */
+      .display-breakdown {
+        position: absolute;
+        top: 0.35rem;
+        left: 0;
+        right: 0;
+      }
       /* ===== 便利パネルA（Issue #15） =====
          ディスプレイの直下に置く。並びは「モード計器ストリップ／
          内訳スイッチ／テーマ切替／Clear」。モードだけが隙間なく
@@ -980,6 +992,11 @@
       }
       /* スマホでは親・子の2表に分けて表示する（横スクロール回避） */
       .score-split { display: none; }
+      /* 分割表の外周に、見出しバンドと同じ緑の細枠を付ける
+         （Issue #29・2.13）：幅そのものは見出しと完全に同じだが、
+         表の外周の線が淡くて、実機では見出しの方がわずかに広く
+         見えることがあるため、輪郭をバンドとそろえて一体に見せる */
+      .score-split .full-table { box-shadow: inset 0 0 0 1px var(--felt); }
       .split-head {
         margin: 0;
         background: var(--felt);

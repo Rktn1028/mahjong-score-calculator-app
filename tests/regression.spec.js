@@ -722,4 +722,43 @@ test.describe('内訳の枠の位置（#29・2.12）', () => {
     expect(Math.abs(after.bdY - before.bdY)).toBeLessThan(1);
     expect(Math.abs(after.botH - before.botH)).toBeLessThan(1);
   });
+
+  test('下段の結果行が大きくなっても内訳の枠は動かない（上端基準の固定配置）', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.evaluate(() => document.fonts.ready);
+    // 満貫（役名が出る状態）にしてから、役名の文字を人為的に大きくして
+    // 下段の行を膨らませる。中央ぞろえ配置では枠が押し上げられるが、
+    // 上端基準の固定配置では動かないことを確認する
+    await select(page, { dealer: false, tsumo: false, fu: 40, han: 4 });
+    const before = await page.evaluate(
+      () => document.querySelector('.breakdown').getBoundingClientRect().y
+    );
+    await page.evaluate(() => {
+      document.getElementById('hand-name').style.fontSize = '4rem';
+    });
+    const after = await page.evaluate(
+      () => document.querySelector('.breakdown').getBoundingClientRect().y
+    );
+    expect(Math.abs(after - before)).toBeLessThan(1);
+  });
+});
+
+test.describe('見出しバンドと表の幅（#29・2.13）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('親子見出しの幅と表の幅が一致し、表に緑の外周枠が付く', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="table"]').click();
+    const m = await page.evaluate(() => {
+      const head = [...document.querySelectorAll('.score-split .split-head')].find((x) => x.offsetParent);
+      const table = head.parentElement.querySelector('.full-table');
+      return {
+        headW: head.getBoundingClientRect().width,
+        tableW: table.getBoundingClientRect().width,
+        shadow: getComputedStyle(table).boxShadow
+      };
+    });
+    expect(Math.abs(m.headW - m.tableW)).toBeLessThan(0.5);
+    expect(m.shadow).not.toBe('none');
+  });
 });
