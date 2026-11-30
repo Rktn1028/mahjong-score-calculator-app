@@ -95,6 +95,10 @@
       /* タップ時にボタンが青く光るブラウザ標準のタップハイライトは
          消す（Issue #27・2.2） */
       * { -webkit-tap-highlight-color: transparent; }
+      /* 長押しでコピー等のOS側UI（テキスト選択・コールアウト）が
+         出るのを止める（Issue #29・2.2）。対象は押すための部品である
+         ボタン全般 */
+      button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
       html { -webkit-text-size-adjust: 100%; height: 100%; }
       body {
         margin: 0;
@@ -523,6 +527,7 @@
         align-items: center;
         overflow: hidden;
         padding: 2px 0;
+        position: relative;
       }
       .display-hint {
         font-size: 0.95rem;
@@ -530,7 +535,18 @@
         color: var(--felt-ink);
         opacity: 0.92;
       }
-      .display-breakdown { width: 100%; }
+      /* 内訳の枠は、真ん中の領域の上端から固定の位置に置く
+         （Issue #29・2.12の追加対応）：中央ぞろえだと、下段の結果行の
+         高さが端末やフォントの都合でわずかに変わるたびに、領域の
+         大きさが変わって枠がふわっと動いて見えるため。上端基準の
+         固定配置にすれば、下段がどう変わっても枠は一切動かない。
+         0.35rem は、これまでの中央ぞろえの見た目に合わせた値 */
+      .display-breakdown {
+        position: absolute;
+        top: 0.35rem;
+        left: 0;
+        right: 0;
+      }
       /* ===== 便利パネルA（Issue #15） =====
          ディスプレイの直下に置く。並びは「モード計器ストリップ／
          内訳スイッチ／テーマ切替／Clear」。モードだけが隙間なく
@@ -685,7 +701,11 @@
         .panel-a .kiriage-switch .ks-track { width: 1.05rem; height: .8rem; }
         .panel-a .kiriage-switch .ks-knob { width: .55rem; height: .55rem; }
         .panel-a .kiriage-switch.is-on .ks-knob { transform: translateX(.25rem); }
-        .panel-a .kiriage-switch .ks-state { font-size: 0.58rem; min-width: 1.8em; }
+        /* 状態欄の最小幅は「OFF」（3文字）が収まる幅に取る：これより
+           狭いと ON と OFF でスイッチ自体の幅が変わり、flex:1 の
+           モードストリップが吸収して微妙に伸縮してしまう
+           （Issue #29・2.1） */
+        .panel-a .kiriage-switch .ks-state { font-size: 0.58rem; min-width: 2.2em; }
         .panel-a .theme-btn .ks-state { min-width: 3.1em; }
       }
       /* 下段の結果行（Issue #25・2.5/2.6）：1行・右詰めで、左から
@@ -819,10 +839,14 @@
         vertical-align: middle;
         white-space: nowrap;
       }
-      .bd-table .bd-c-payer { text-align: left; width: 22%; }
+      /* 払う人も、数字と同じく見出しに対する中央ぞろえに置く
+         （Issue #29・2.9。2.7の補足） */
+      .bd-table .bd-c-payer { text-align: center; width: 22%; }
       .bd-table .bd-c-mult { text-align: center; width: 14%; }
-      .bd-table .bd-c-prod { text-align: right; width: 32%; }
-      .bd-table .bd-c-pay { text-align: right; width: 32%; }
+      /* 基本点×倍率と支払いの数字は、見出し行に対する中央ぞろえの
+         位置に置く（Issue #29・2.7） */
+      .bd-table .bd-c-prod { text-align: center; width: 32%; }
+      .bd-table .bd-c-pay { text-align: center; width: 32%; }
       .bd-table td.bd-c-payer { font-weight: 700; }
       .bd-table td.bd-c-pay { font-weight: 700; }
 
@@ -863,12 +887,6 @@
         font-size: 0.95rem;
         white-space: nowrap;
       }
-      .full-table .fu-cell small {
-        display: block;
-        font-size: 0.62rem;
-        font-weight: 500;
-        margin-top: 1px;
-      }
       /* カード5：役名（満貫など）を少し大きく表示する */
       #panel-table5 .full-table .fu-cell {
         font-size: 1.2rem;
@@ -888,7 +906,11 @@
         line-height: 1.35;
         font-variant-numeric: tabular-nums;
       }
-      .full-table .none { color: var(--table-num-sub); }
+      /* 「―」のセルは行の高さを押し上げないよう、ブロック化して
+         自前の行高で収める：インラインのままだとセルの行ボックスが
+         親の行高（1.6）で決まり、「―」のある行（20符・25符の行）
+         だけが少し高くなって、行の高さがそろわない（Issue #29・2.11） */
+      .full-table .none { color: var(--table-num-sub); display: block; line-height: 1.35; }
       /* ===== 早見表のハイライト（1の入力に該当するセル） ===== */
       .full-table td.is-highlight,
       .full-table th.is-highlight {
@@ -970,6 +992,11 @@
       }
       /* スマホでは親・子の2表に分けて表示する（横スクロール回避） */
       .score-split { display: none; }
+      /* 分割表の外周に、見出しバンドと同じ緑の細枠を付ける
+         （Issue #29・2.13）：幅そのものは見出しと完全に同じだが、
+         表の外周の線が淡くて、実機では見出しの方がわずかに広く
+         見えることがあるため、輪郭をバンドとそろえて一体に見せる */
+      .score-split .full-table { box-shadow: inset 0 0 0 1px var(--felt); }
       .split-head {
         margin: 0;
         background: var(--felt);
@@ -1088,6 +1115,11 @@
            ようにする。分割表（760px以下で表示）はバンド
            （.split-head、高さを 2.3rem に固定）と見出し行を、
            広い表（761〜1023px）は見出しの2段を固定する */
+        /* 固定した見出し同士の間に隙間を作らない（Issue #29・2.4）：
+           下段の見出しは上段の見出しの下端より 1px だけ上に潜らせ、
+           端数ピクセルの隙間から背後の文字がチラ見えしないようにする。
+           あわせてバンド行の角丸は、角の隙間から背後が見えるため
+           固定表示の間は外す（Issue #29・2.5） */
         .score-split .split-head {
           position: sticky;
           top: 0;
@@ -1096,10 +1128,11 @@
           display: flex;
           align-items: center;
           justify-content: center;
+          border-radius: 0;
         }
         .score-split .full-table thead th {
           position: sticky;
-          top: 2.3rem;
+          top: calc(2.3rem - 1px);
           z-index: 5;
         }
         .score-wide .full-table thead tr:first-child th {
@@ -1109,7 +1142,7 @@
         }
         .score-wide .full-table thead tr:nth-child(2) th {
           position: sticky;
-          top: 2.6rem;
+          top: calc(2.6rem - 1px);
           z-index: 5;
         }
         /* ===== 早見表のロン／ツモ表示制御（Issue #16決定） =====
@@ -1262,7 +1295,7 @@
                 <td><span class="ron">3,900</span><span class="tsumo">(1,300)</span></td>
                 <td><span class="ron">2,000</span><span class="tsumo">(700)</span></td>
                 <td><span class="none">—</span></td>
-                <th class="fu-cell" scope="row">20符<small>（平和ツモ）</small></th>
+                <th class="fu-cell" scope="row">20符</th>
                 <td><span class="none">—</span></td>
                 <td><span class="ron">1,300</span><span class="tsumo">(400/700)</span></td>
                 <td><span class="ron">2,600</span><span class="tsumo">(700/1,300)</span></td>
@@ -1273,7 +1306,7 @@
                 <td><span class="ron">4,800</span><span class="tsumo">(1,600)</span></td>
                 <td><span class="ron">2,400</span><span class="tsumo">(800)</span></td>
                 <td><span class="none">—</span></td>
-                <th class="fu-cell" scope="row">25符<small>（七対子）</small></th>
+                <th class="fu-cell" scope="row">25符</th>
                 <td><span class="none">—</span></td>
                 <td><span class="ron">1,600</span><span class="tsumo">(400/800)</span></td>
                 <td><span class="ron">3,200</span><span class="tsumo">(800/1,600)</span></td>
@@ -1395,8 +1428,8 @@
                 <tr><th class="fu-head" scope="col">符</th><th class="han-head" scope="col">1翻</th><th class="han-head" scope="col">2翻</th><th class="han-head" scope="col">3翻</th><th class="han-head" scope="col">4翻</th></tr>
               </thead>
               <tbody>
-                <tr><th class="fu-cell" scope="row">20符<small>（平和ツモ）</small></th><td><span class="none">—</span></td><td><span class="ron">2,000</span><span class="tsumo">(700)</span></td><td><span class="ron">3,900</span><span class="tsumo">(1,300)</span></td><td><span class="ron">7,700</span><span class="tsumo">(2,600)</span></td></tr>
-                <tr><th class="fu-cell" scope="row">25符<small>（七対子）</small></th><td><span class="none">—</span></td><td><span class="ron">2,400</span><span class="tsumo">(800)</span></td><td><span class="ron">4,800</span><span class="tsumo">(1,600)</span></td><td><span class="ron">9,600</span><span class="tsumo">(3,200)</span></td></tr>
+                <tr><th class="fu-cell" scope="row">20符</th><td><span class="none">—</span></td><td><span class="ron">2,000</span><span class="tsumo">(700)</span></td><td><span class="ron">3,900</span><span class="tsumo">(1,300)</span></td><td><span class="ron">7,700</span><span class="tsumo">(2,600)</span></td></tr>
+                <tr><th class="fu-cell" scope="row">25符</th><td><span class="none">—</span></td><td><span class="ron">2,400</span><span class="tsumo">(800)</span></td><td><span class="ron">4,800</span><span class="tsumo">(1,600)</span></td><td><span class="ron">9,600</span><span class="tsumo">(3,200)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">30符</th><td><span class="ron">1,500</span><span class="tsumo">(500)</span></td><td><span class="ron">2,900</span><span class="tsumo">(1,000)</span></td><td><span class="ron">5,800</span><span class="tsumo">(2,000)</span></td><td><span class="ron">11,600</span><span class="tsumo">(3,900)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">40符</th><td><span class="ron">2,000</span><span class="tsumo">(700)</span></td><td><span class="ron">3,900</span><span class="tsumo">(1,300)</span></td><td><span class="ron">7,700</span><span class="tsumo">(2,600)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">50符</th><td><span class="ron">2,400</span><span class="tsumo">(800)</span></td><td><span class="ron">4,800</span><span class="tsumo">(1,600)</span></td><td><span class="ron">9,600</span><span class="tsumo">(3,200)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td></tr>
@@ -1420,8 +1453,8 @@
                 <tr><th class="fu-head" scope="col">符</th><th class="han-head" scope="col">1翻</th><th class="han-head" scope="col">2翻</th><th class="han-head" scope="col">3翻</th><th class="han-head" scope="col">4翻</th></tr>
               </thead>
               <tbody>
-                <tr><th class="fu-cell" scope="row">20符<small>（平和ツモ）</small></th><td><span class="none">—</span></td><td><span class="ron">1,300</span><span class="tsumo">(400/700)</span></td><td><span class="ron">2,600</span><span class="tsumo">(700/1,300)</span></td><td><span class="ron">5,200</span><span class="tsumo">(1,300/2,600)</span></td></tr>
-                <tr><th class="fu-cell" scope="row">25符<small>（七対子）</small></th><td><span class="none">—</span></td><td><span class="ron">1,600</span><span class="tsumo">(400/800)</span></td><td><span class="ron">3,200</span><span class="tsumo">(800/1,600)</span></td><td><span class="ron">6,400</span><span class="tsumo">(1,600/3,200)</span></td></tr>
+                <tr><th class="fu-cell" scope="row">20符</th><td><span class="none">—</span></td><td><span class="ron">1,300</span><span class="tsumo">(400/700)</span></td><td><span class="ron">2,600</span><span class="tsumo">(700/1,300)</span></td><td><span class="ron">5,200</span><span class="tsumo">(1,300/2,600)</span></td></tr>
+                <tr><th class="fu-cell" scope="row">25符</th><td><span class="none">—</span></td><td><span class="ron">1,600</span><span class="tsumo">(400/800)</span></td><td><span class="ron">3,200</span><span class="tsumo">(800/1,600)</span></td><td><span class="ron">6,400</span><span class="tsumo">(1,600/3,200)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">30符</th><td><span class="ron">1,000</span><span class="tsumo">(300/500)</span></td><td><span class="ron">2,000</span><span class="tsumo">(500/1,000)</span></td><td><span class="ron">3,900</span><span class="tsumo">(1,000/2,000)</span></td><td><span class="ron">7,700</span><span class="tsumo">(2,000/3,900)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">40符</th><td><span class="ron">1,300</span><span class="tsumo">(400/700)</span></td><td><span class="ron">2,600</span><span class="tsumo">(700/1,300)</span></td><td><span class="ron">5,200</span><span class="tsumo">(1,300/2,600)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">50符</th><td><span class="ron">1,600</span><span class="tsumo">(400/800)</span></td><td><span class="ron">3,200</span><span class="tsumo">(800/1,600)</span></td><td><span class="ron">6,400</span><span class="tsumo">(1,600/3,200)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td></tr>
@@ -1551,7 +1584,8 @@
       // ---- 現在の入力状態（画面を開いている間だけ保持） ----
       // 初期状態は「Clear」を押した状態と同じく、4項目すべてが
       // null（未選択）。「Clear」を押したときも同じ状態に戻る。
-      // すべてそろうまでは計算・内訳・ハイライトを表示しない。
+      // すべてそろうまでは計算結果・ハイライトは表示しないが、
+      // 内訳は入力途中も随時反映する（Issue #29・2.8）。
       var state = {
         dealer: null, // 親かどうか（null = 未選択）
         tsumo: null,  // ツモかどうか（false = ロン、null = 未選択）
@@ -2245,8 +2279,9 @@
       // ---- 結果行のはみ出し対策（Issue #25・2.6） ----
       // 結果行は「〇符〇翻／役名／〇点」を1行・右詰めで並べる。
       // 数え役満＋大きな点数のような幅を超える組み合わせでは、
-      // 右端（「点」の位置）を固定したまま行全体をわずかに縮小して
-      // 収める。通常の組み合わせでは何もしない
+      // 右端（「点」の位置）を固定したまま行全体を横方向にだけ
+      // わずかに縮小して収める（Issue #29・2.12で横方向のみに変更）。
+      // 通常の組み合わせでは何もしない
       // （フォントサイズは CSS の指定どおりになる）
       function fitResultRow() {
         var rb = el.resultBottom;
@@ -2266,8 +2301,11 @@
         }
         var avail = rb.clientWidth;
         if (avail > 0 && total > avail) {
-          rb.style.transformOrigin = "100% 100%";
-          rb.style.transform = "scale(" + (avail / total).toFixed(4) + ")";
+          // 縮小は横方向だけにする（Issue #29・2.12）：縦横を一緒に
+          // 縮めると結果行の見た目の高さが変わり、内訳の枠が上に
+          // ズレて見えるため。右端の位置は従来どおり固定する
+          rb.style.transformOrigin = "100% 50%";
+          rb.style.transform = "scaleX(" + (avail / total).toFixed(4) + ")";
         }
       }
 
@@ -2298,15 +2336,23 @@
         }
       }
 
-      // ---- 内訳の描画（Issue #27・2.6） ----
+      // ---- 内訳の描画（Issue #27・2.6／Issue #29・2.8） ----
       // 共通部（基本点の式）＋払う人ごとの表で見せる。共通部は
       // 「基本点: 30 × 2^(4+2) = 1,920」の形で、指数の (n+2) には
       // 選んだ翻数の実数を入れて上付き小文字にする。満貫の頭打ち・
       // 満貫切上げは矢印＋タグで示し、説明文は付けない。
       // 5翻以上は符が効かないため「基本点: ― × ― = 翻数で決定」とし、
-      // 表の倍率・基本点×倍率も「―」にして支払いだけを示す
+      // 表の倍率・基本点×倍率も「―」にして支払いだけを示す。
+      // 入力途中（r・b が null で渡る）も随時反映する：決まった項目から
+      // 決まった位置（スロット）に値が入り、未選択の項目は「―」のまま
+      // 骨格を保つ。結果が確定したときの表示は従来と一致する
       function renderBreakdown(r, b) {
+        var fuKnown = state.fu !== null;
+        var hanKnown = state.han !== null;
+        var han5plus = hanKnown && state.han >= 5;
         var kiriageApplied = state.manganKiriage && isKiriageTarget();
+        // 符・翻がそろっていれば、確定前でも基本点は同じ規則で出せる
+        var bb = b || (fuKnown && hanKnown ? calcBase(state.han, effectiveFu()) : null);
         // 共通部
         el.bdCommon.textContent = "";
         var label = document.createElement("span");
@@ -2316,7 +2362,7 @@
         fuSlot.className = "bd-slot-fu";
         var powSlot = document.createElement("span");
         powSlot.className = "bd-slot-pow";
-        if (state.han >= 5) {
+        if (han5plus) {
           fuSlot.textContent = "―";
           powSlot.textContent = "―";
           el.bdCommon.appendChild(fuSlot);
@@ -2324,10 +2370,12 @@
           el.bdCommon.appendChild(powSlot);
           el.bdCommon.appendChild(document.createTextNode(" = 翻数で決定"));
         } else {
-          fuSlot.textContent = String(state.fu);
+          // 未選択の符・翻は「―」ではなく「符」「翻」と表示し、
+          // 式の形そのもので何が足りないかを示す（Issue #29・2.10）
+          fuSlot.textContent = fuKnown ? String(state.fu) : "符";
           powSlot.appendChild(document.createTextNode("2"));
           var sup = document.createElement("sup");
-          sup.textContent = "(" + state.han + "+2)";
+          sup.textContent = hanKnown ? "(" + state.han + "+2)" : "(翻+2)";
           powSlot.appendChild(sup);
           el.bdCommon.appendChild(fuSlot);
           el.bdCommon.appendChild(document.createTextNode(" × "));
@@ -2335,17 +2383,21 @@
           var val = document.createElement("span");
           val.className = "bd-value";
           var tag = null;
-          if (kiriageApplied) {
-            // 切上げが効いているときは、選んだ符そのもので計算した
-            // 基本点（1,920）から満貫の基本点（2,000）への矢印にする
-            var selRaw = state.fu * Math.pow(2, state.han + 2);
-            val.textContent = " = " + fmt(selRaw) + " → " + fmt(b.base);
-            tag = "満貫切上げ";
-          } else if (b.raw > b.base) {
-            val.textContent = " = " + fmt(b.raw) + " → " + fmt(b.base);
-            tag = "上限";
+          if (bb) {
+            if (kiriageApplied) {
+              // 切上げが効いているときは、選んだ符そのもので計算した
+              // 基本点（1,920）から満貫の基本点（2,000）への矢印にする
+              var selRaw = state.fu * Math.pow(2, state.han + 2);
+              val.textContent = " = " + fmt(selRaw) + " → " + fmt(bb.base);
+              tag = "満貫切上げ";
+            } else if (bb.raw > bb.base) {
+              val.textContent = " = " + fmt(bb.raw) + " → " + fmt(bb.base);
+              tag = "上限";
+            } else {
+              val.textContent = " = " + fmt(bb.base);
+            }
           } else {
-            val.textContent = " = " + fmt(b.base);
+            val.textContent = " = ―";
           }
           el.bdCommon.appendChild(val);
           if (tag) {
@@ -2355,19 +2407,40 @@
             el.bdCommon.appendChild(tagEl);
           }
         }
-        // 払う人ごとの表
+        // 払う人ごとの表：払う人と倍率は親/子・ロン/ツモが決まれば
+        // 入る。親/子・ロン/ツモが未選択の間は、2行分の骨格だけを
+        // 「―」で保つ
         el.bdRows.textContent = "";
-        var rows;
-        if (r.type === "ron") {
-          rows = [{ payer: "放銃者", mult: r.mult, pay: r.total }];
-        } else if (r.type === "tsumoAll") {
-          rows = [{ payer: "全員", mult: 2, pay: r.each }];
-        } else {
-          rows = [
-            { payer: "子", mult: 1, pay: r.fromChild },
-            { payer: "親", mult: 2, pay: r.fromDealer }
-          ];
+        var plan = null;
+        if (state.dealer !== null && state.tsumo !== null) {
+          if (!state.tsumo) {
+            plan = [{ payer: "放銃者", mult: state.dealer ? 6 : 4 }];
+          } else if (state.dealer) {
+            plan = [{ payer: "全員", mult: 2 }];
+          } else {
+            plan = [
+              { payer: "子", mult: 1 },
+              { payer: "親", mult: 2 }
+            ];
+          }
         }
+        // 行ごとの支払い：確定していれば結果から、5翻以上なら符に
+        // 依らないので親/子・ロン/ツモが決まった時点で出せる
+        function payFor(mult) {
+          if (r) {
+            return r.type === "ron" ? r.total
+              : r.type === "tsumoAll" ? r.each
+              : mult === 1 ? r.fromChild : r.fromDealer;
+          }
+          if (han5plus && plan) {
+            var rr = calcScore(state.dealer, state.tsumo, state.han, 30);
+            return rr.type === "ron" ? rr.total
+              : rr.type === "tsumoAll" ? rr.each
+              : mult === 1 ? rr.fromChild : rr.fromDealer;
+          }
+          return null;
+        }
+        var rows = plan || [{ payer: "―", mult: null }, { payer: "―", mult: null }];
         rows.forEach(function (row) {
           var tr = document.createElement("tr");
           var tdPayer = document.createElement("td");
@@ -2379,16 +2452,28 @@
           tdProd.className = "bd-c-prod";
           var tdPay = document.createElement("td");
           tdPay.className = "bd-c-pay";
-          if (state.han >= 5) {
+          if (han5plus) {
             tdMult.textContent = "―";
             tdProd.textContent = "―";
-            tdPay.textContent = "→ " + fmt(row.pay);
+            var pay5 = payFor(row.mult);
+            tdPay.textContent = pay5 !== null ? "→ " + fmt(pay5) : "―";
+          } else if (row.mult === null) {
+            tdMult.textContent = "―";
+            tdProd.textContent = "―";
+            tdPay.textContent = "―";
           } else {
             tdMult.textContent = "×" + row.mult;
-            tdProd.textContent = fmt(b.base * row.mult);
-            // 支払いに矢印を付けるのは、調整（頭打ち・切上げ・100点未満の
-            // 切り上げ）のいずれかがその行で起きたときだけ
-            tdPay.textContent = (b.raw * row.mult !== row.pay ? "→ " : "") + fmt(row.pay);
+            if (bb) {
+              var prod = bb.base * row.mult;
+              var pay = roundUp100(prod);
+              tdProd.textContent = fmt(prod);
+              // 支払いに矢印を付けるのは、調整（頭打ち・切上げ・100点未満の
+              // 切り上げ）のいずれかがその行で起きたときだけ
+              tdPay.textContent = (bb.raw * row.mult !== pay ? "→ " : "") + fmt(pay);
+            } else {
+              tdProd.textContent = "―";
+              tdPay.textContent = "―";
+            }
           }
           tr.appendChild(tdPayer);
           tr.appendChild(tdMult);
@@ -2480,7 +2565,8 @@
           }
         }
 
-        // 未選択の項目が1つでもあれば、結果・内訳・ハイライトはすべて空にする
+        // 未選択の項目が1つでもあれば、結果とハイライトは空にする
+        // （内訳だけは入力途中も随時反映する。Issue #29・2.8）
         var isComplete =
           state.dealer !== null && state.tsumo !== null &&
           state.han !== null && state.fu !== null;
@@ -2496,16 +2582,20 @@
           // （ヒントは 親/子 → ロン/ツモ → 符 → 翻 の順に進捗で変わる）
           el.scoreMain.textContent = "―";
           el.handName.textContent = "";
-          if (el.displayHint) {
+          // 入力途中も内訳は随時反映する（Issue #29・2.8）：内訳が
+          // ONの間は、決まった項目から値の入った内訳を真ん中に出し、
+          // ヒントは内訳がOFFのときだけ出す（出す場所は従来通り固定）
+          if (el.displayBreakdown) el.displayBreakdown.hidden = !state.breakdownOn;
+          if (state.breakdownOn) {
+            if (el.displayHint) el.displayHint.textContent = "";
+            renderBreakdown(null, null);
+          } else if (el.displayHint) {
             el.displayHint.textContent =
               state.dealer === null ? "まずは 親 / 子 を選んでください" :
               state.tsumo === null ? "ロン / ツモ を選んでください" :
               state.fu === null ? "符 を選んでください" :
               "翻 を選んでください";
           }
-          if (el.displayBreakdown) el.displayBreakdown.hidden = true;
-          el.bdCommon.textContent = "";
-          el.bdRows.textContent = "";
           // 結果が表示されていない間は、スイッチは見えるが押せない状態にする
           renderManganSwitch(false);
           renderBreakdownSwitch();
@@ -2539,9 +2629,12 @@
         // 左上：親子・ロン/ツモ（条件だけを残す）
         el.whoHow.textContent =
           (state.dealer ? "親" : "子") + "・" + (state.tsumo ? "ツモ" : "ロン");
-        // 結果行の符・翻：全角スペースなしで詰めて出す（Issue #25・2.5）
-        el.fuHan.textContent =
-          state.fu + "符" + (state.han >= 13 ? "13翻以上" : state.han + "翻");
+        // 結果行の符・翻：全角スペースなしで詰めて出す（Issue #25・2.5）。
+        // 5翻以上は符が点数に影響しないため、符の表示は無しにする
+        // （Issue #29・2.6）
+        el.fuHan.textContent = state.han >= 5
+          ? (state.han >= 13 ? "13翻以上" : state.han + "翻")
+          : state.fu + "符" + state.han + "翻";
 
         // 内訳（共通部＋払う人ごとの表。Issue #27・2.6）
         renderBreakdown(r, b);
