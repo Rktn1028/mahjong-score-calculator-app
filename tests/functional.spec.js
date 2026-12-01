@@ -715,3 +715,128 @@ test.describe('見出しバンドと表の幅（#29・2.13）', () => {
     expect(m.shadow).not.toBe('none');
   });
 });
+
+// ==== スコアシート（Issue #17）の仕様 ====
+test.describe('スコアシート（#17）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await expect(page.locator('#panel-score')).toBeVisible();
+  });
+
+  const cell = (page, row, player) =>
+    page.locator(`.score-cell[data-row="${row}"][data-player="${player}"]`);
+
+  test('14行固定で、行ラベルは1局目〜14局目、行追加ボタンは無い', async ({ page }) => {
+    await expect(page.locator('#score-rows tr')).toHaveCount(14);
+    await expect(page.locator('#score-rows tr').first().locator('th')).toHaveText('1局目');
+    await expect(page.locator('#score-rows tr').last().locator('th')).toHaveText('14局目');
+    await expect(page.locator('#panel-score button')).toHaveCount(0);
+    await expect(page.locator('.score-cell')).toHaveCount(56);
+  });
+
+  test('保存しない旨の注記がKTNの文面のまま表示される', async ({ page }) => {
+    await expect(page.locator('.score-note')).toHaveText(
+      'スコアシートの内容はアプリに保存されません。必要に応じてスクリーンショットなどをご活用ください。'
+    );
+  });
+
+  test('名前の初期値はプレイヤー1〜4で、編集できる', async ({ page }) => {
+    await expect(page.locator('#score-name-0')).toHaveValue('プレイヤー1');
+    await expect(page.locator('#score-name-1')).toHaveValue('プレイヤー2');
+    await expect(page.locator('#score-name-2')).toHaveValue('プレイヤー3');
+    await expect(page.locator('#score-name-3')).toHaveValue('プレイヤー4');
+    await page.locator('#score-name-0').fill('KTN');
+    await expect(page.locator('#score-name-0')).toHaveValue('KTN');
+  });
+
+  test('収支を入れると合計（符号つき・小数第1位）と順位が自動計算される', async ({ page }) => {
+    await cell(page, 0, 0).fill('+63.5');
+    await cell(page, 0, 1).fill('-39.8');
+    await cell(page, 1, 0).fill('10');
+    await expect(page.locator('#score-total-0')).toHaveText('+73.5');
+    await expect(page.locator('#score-total-1')).toHaveText('-39.8');
+    await expect(page.locator('#score-total-2')).toHaveText('+0.0');
+    await expect(page.locator('#score-rank-0')).toHaveText('1位');
+    await expect(page.locator('#score-rank-1')).toHaveText('4位');
+    await expect(page.locator('#score-rank-2')).toHaveText('2位');
+    await expect(page.locator('#score-rank-3')).toHaveText('2位');
+  });
+
+  test('同点は同順位になる', async ({ page }) => {
+    await cell(page, 0, 0).fill('10');
+    await cell(page, 0, 1).fill('10.0');
+    await expect(page.locator('#score-total-0')).toHaveText('+10.0');
+    await expect(page.locator('#score-total-1')).toHaveText('+10.0');
+    await expect(page.locator('#score-rank-0')).toHaveText('1位');
+    await expect(page.locator('#score-rank-1')).toHaveText('1位');
+    await expect(page.locator('#score-rank-2')).toHaveText('3位');
+  });
+
+  test('空欄は0として数える', async ({ page }) => {
+    await cell(page, 0, 0).fill('-5');
+    await expect(page.locator('#score-total-0')).toHaveText('-5.0');
+    await expect(page.locator('#score-total-1')).toHaveText('+0.0');
+    await expect(page.locator('#score-rank-1')).toHaveText('1位');
+    await expect(page.locator('#score-rank-0')).toHaveText('4位');
+  });
+
+  test('マイナスは記号をそのまま打てる（専用ボタンなし）', async ({ page }) => {
+    await cell(page, 0, 1).fill('-39.8');
+    await expect(cell(page, 0, 1)).toHaveValue('-39.8');
+    await expect(page.locator('#score-total-1')).toHaveText('-39.8');
+  });
+
+  test('数字以外は空欄扱いになる', async ({ page }) => {
+    await cell(page, 0, 0).fill('abc');
+    await expect(cell(page, 0, 0)).toHaveValue('');
+    await expect(page.locator('#score-total-0')).toHaveText('+0.0');
+  });
+
+  test('小数の合計は誤差なく計算される（0.1＋0.2＝0.3）', async ({ page }) => {
+    await cell(page, 0, 0).fill('0.1');
+    await cell(page, 1, 0).fill('0.2');
+    await expect(page.locator('#score-total-0')).toHaveText('+0.3');
+  });
+
+  test('14行すべてに入力でき、合計に反映される', async ({ page }) => {
+    for (let r = 0; r < 14; r++) await cell(page, r, 0).fill('1');
+    await expect(page.locator('#score-total-0')).toHaveText('+14.0');
+  });
+
+  test('Clearを押してもスコアシートの内容は消えない', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
+    await expect(page.locator('#score-main')).toContainText('3,900');
+    await cell(page, 0, 0).fill('+63.5');
+    await page.locator('#score-name-0').fill('KTN');
+    await page.click('#btn-clear');
+    // 電卓側はリセットされる
+    await expect(page.locator('#score-main')).toHaveText('―');
+    // スコアシートはそのまま残る
+    await expect(cell(page, 0, 0)).toHaveValue('+63.5');
+    await expect(page.locator('#score-total-0')).toHaveText('+63.5');
+    await expect(page.locator('#score-name-0')).toHaveValue('KTN');
+  });
+
+  test('保存しないので、再読み込みすると内容が消える', async ({ page }) => {
+    await cell(page, 0, 0).fill('+63.5');
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await expect(cell(page, 0, 0)).toHaveValue('');
+    await expect(page.locator('#score-total-0')).toHaveText('+0.0');
+  });
+});
+
+test.describe('スコアシート（#17・スマホ）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('スマホでも3モード目で開けて、合計が計算される', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await expect(page.locator('#panel-score')).toBeVisible();
+    await expect(page.locator('#score-rows tr')).toHaveCount(14);
+    await page.locator('.score-cell[data-row="0"][data-player="0"]').fill('-12.5');
+    await expect(page.locator('#score-total-0')).toHaveText('-12.5');
+    await expect(page.locator('#score-rank-0')).toHaveText('4位');
+  });
+});

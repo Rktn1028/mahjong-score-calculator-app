@@ -600,9 +600,70 @@
         .panel-a { gap: .25rem; }
         .mode-seg { min-height: 2.1rem; padding: 4px 2px; font-size: 0.66rem; letter-spacing: -0.02em; }
       }
-      /* スコアシート用エリア（中身は Issue #17 で実装する。
-         ここではモード切替で出し分ける空の専用エリアだけを用意する） */
+      /* スコアシート用エリア（Issue #15でモード切替の枠を用意し、
+         中身は Issue #17 で実装） */
       .score-area { min-height: 16rem; }
+      /* ===== スコアシート（Issue #17） =====
+         14行固定・4人分の収支入力と、合計・順位の集計。
+         列幅は colgroup で固定し（table-layout: fixed）、入力した
+         文字の量で列幅や行の高さが動かないようにする（§5の原則）。
+         構成はPC・スマホ共通で、スマホではサイズと密度だけ詰める */
+      .score-note {
+        margin: 0 0 12px;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      .score-sheet-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      .score-sheet-table th, .score-sheet-table td {
+        border: 1px solid var(--line);
+        padding: 4px;
+        text-align: center;
+        vertical-align: middle;
+      }
+      .score-sheet-table thead th { background: var(--surface-2); }
+      .score-sheet-table .score-row-head {
+        background: var(--felt-deep);
+        color: #ffffff;
+        font-weight: 900;
+        font-size: 0.82rem;
+        white-space: nowrap;
+      }
+      .score-sheet-table tfoot th {
+        background: var(--surface-2);
+        font-weight: 900;
+        font-size: 0.85rem;
+        white-space: nowrap;
+      }
+      .score-sheet-table tfoot td {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .score-sheet-table input {
+        width: 100%;
+        min-height: 2rem;
+        padding: 4px 2px;
+        font: inherit;
+        font-size: 0.9rem;
+        text-align: center;
+        color: var(--ink);
+        background: transparent;
+        border: none;
+        border-radius: 6px;
+      }
+      .score-sheet-table input:focus {
+        outline: 2px solid var(--felt);
+        outline-offset: -2px;
+      }
+      .score-sheet-table .score-name { font-weight: 700; }
+      .score-sheet-table .score-cell { font-variant-numeric: tabular-nums; }
+      @media (max-width: 760px) {
+        .score-sheet-table th, .score-sheet-table td { padding: 3px 1px; }
+        .score-sheet-table input { min-height: 1.8rem; padding: 3px 1px; font-size: 0.78rem; }
+        .score-sheet-table .score-row-head { font-size: 0.68rem; }
+        .score-sheet-table tfoot th { font-size: 0.72rem; }
+        .score-note { font-size: 0.76rem; }
+      }
       /* ===== モード切替による表示の出し分け（Issue #15） =====
          1024px未満：パッド部分（計算パネルB＋符・翻パッド／早見表／
          スコアシート）がモードで入れ替わる。
@@ -1569,8 +1630,43 @@
 
       </div>
 
-      <!-- ============ スコアシート用エリア（中身は Issue #17 で実装） ============ -->
-      <section class="card score-area" id="panel-score" aria-label="スコアシート"></section>
+      <!-- ============ スコアシート（Issue #17） ============ -->
+      <section class="card score-area" id="panel-score" aria-label="スコアシート">
+        <p class="score-note">スコアシートの内容はアプリに保存されません。必要に応じてスクリーンショットなどをご活用ください。</p>
+        <table class="score-sheet-table">
+          <!-- 列幅は固定：局ラベル列だけ少し細く、4人分は同じ幅にそろえる -->
+          <colgroup>
+            <col style="width:16%" /><col style="width:21%" /><col style="width:21%" /><col style="width:21%" /><col style="width:21%" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col"><span class="score-corner">局</span></th>
+              <th scope="col"><input type="text" class="score-name" id="score-name-0" data-player="0" value="プレイヤー1" aria-label="プレイヤー1の名前" /></th>
+              <th scope="col"><input type="text" class="score-name" id="score-name-1" data-player="1" value="プレイヤー2" aria-label="プレイヤー2の名前" /></th>
+              <th scope="col"><input type="text" class="score-name" id="score-name-2" data-player="2" value="プレイヤー3" aria-label="プレイヤー3の名前" /></th>
+              <th scope="col"><input type="text" class="score-name" id="score-name-3" data-player="3" value="プレイヤー4" aria-label="プレイヤー4の名前" /></th>
+            </tr>
+          </thead>
+          <!-- 14行分の入力行はスクリプトで生成する（行追加はしない） -->
+          <tbody id="score-rows"></tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">合計</th>
+              <td class="score-total" id="score-total-0" data-player="0">+0.0</td>
+              <td class="score-total" id="score-total-1" data-player="1">+0.0</td>
+              <td class="score-total" id="score-total-2" data-player="2">+0.0</td>
+              <td class="score-total" id="score-total-3" data-player="3">+0.0</td>
+            </tr>
+            <tr>
+              <th scope="row">順位</th>
+              <td class="score-rank" id="score-rank-0" data-player="0">1位</td>
+              <td class="score-rank" id="score-rank-1" data-player="1">1位</td>
+              <td class="score-rank" id="score-rank-2" data-player="2">1位</td>
+              <td class="score-rank" id="score-rank-3" data-player="3">1位</td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
       </div>
 
       <footer class="page-foot">© 2026 R.KTN — Built with Muse</footer>
@@ -1914,6 +2010,119 @@
           if (wrap) wrap.scrollTo({ top: 0, behavior: behavior });
           window.scrollTo({ top: 0, behavior: behavior });
         });
+      }
+
+      // ============================================================
+      // スコアシート（Issue #17）
+      // ============================================================
+      // 対局ごとの収支（小数第1位まで）を14行×4人で入力し、合計と
+      // 順位だけを集計する。内容は保存しない（localStorage等は使わず、
+      // 画面を開いている間だけ保持する）。Clear の対象にもしない
+      // （上の Clear ハンドラはスコアシートに触れない）。
+      // 小数の合計で誤差が出ないよう、内部では10倍した整数
+      // （10分の1単位）で計算し、表示のときに小数第1位へ戻す。
+      var SCORE_ROWS = 14;
+      var SCORE_PLAYERS = 4;
+      var scoreRowsEl = document.getElementById("score-rows");
+      var scoreCellInputs = [];
+
+      // 入力行を14行生成する（行追加ボタンは置かない）
+      if (scoreRowsEl) {
+        for (var r = 0; r < SCORE_ROWS; r++) {
+          var tr = document.createElement("tr");
+          var head = document.createElement("th");
+          head.scope = "row";
+          head.className = "score-row-head";
+          head.textContent = (r + 1) + "局目";
+          tr.appendChild(head);
+          var rowInputs = [];
+          for (var p = 0; p < SCORE_PLAYERS; p++) {
+            var td = document.createElement("td");
+            var input = document.createElement("input");
+            input.type = "text";
+            input.className = "score-cell";
+            input.setAttribute("data-row", String(r));
+            input.setAttribute("data-player", String(p));
+            input.setAttribute("inputmode", "decimal");
+            input.setAttribute("aria-label", (r + 1) + "局目・プレイヤー" + (p + 1) + "の収支");
+            td.appendChild(input);
+            tr.appendChild(td);
+            rowInputs.push(input);
+          }
+          scoreRowsEl.appendChild(tr);
+          scoreCellInputs.push(rowInputs);
+        }
+      }
+
+      // 入力値を整える：数字・符号・小数点以外は取り除き（数字以外は
+      // 空欄扱い）、符号は先頭だけ、小数点は1つだけ・小数第1位までに
+      // そろえる。マイナスは専用ボタンを置かず、記号をそのまま打つ
+      function sanitizeScoreValue(raw) {
+        var s = String(raw).replace(/[^0-9.+\-]/g, "");
+        var sign = "";
+        if (s.charAt(0) === "-" || s.charAt(0) === "+") {
+          sign = s.charAt(0);
+          s = s.slice(1);
+        }
+        s = s.replace(/[+\-]/g, "");
+        var dot = s.indexOf(".");
+        if (dot >= 0) {
+          s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, "").slice(0, 1);
+        }
+        return sign + s;
+      }
+
+      // 整えた値を10分の1単位の整数にする。数値として読めないもの
+      // （空欄・符号だけ・小数点だけ）は0として数える（空欄＝0）
+      function parseScoreTenths(value) {
+        var m = /^([+\-]?)(\d+)(?:\.(\d))?$/.exec(value);
+        if (m) {
+          var whole = parseInt(m[2], 10) * 10 + (m[3] ? parseInt(m[3], 10) : 0);
+          return m[1] === "-" ? -whole : whole;
+        }
+        var m2 = /^([+\-]?)\.(\d)$/.exec(value);
+        if (m2) {
+          var frac = parseInt(m2[2], 10);
+          return m2[1] === "-" ? -frac : frac;
+        }
+        return 0;
+      }
+
+      // 10分の1単位の整数を、符号つき・小数第1位の表示に戻す
+      function formatScoreTenths(tenths) {
+        var sign = tenths < 0 ? "-" : "+";
+        var abs = Math.abs(tenths);
+        return sign + Math.floor(abs / 10) + "." + (abs % 10);
+      }
+
+      // 合計と順位を再計算する（集計はこの2つだけ）。
+      // 順位は「自分より合計が大きい人数＋1」で、同点は同順位にする
+      function updateScoreSheet() {
+        var totals = [0, 0, 0, 0];
+        scoreCellInputs.forEach(function (rowInputs) {
+          rowInputs.forEach(function (input, p) {
+            totals[p] += parseScoreTenths(input.value);
+          });
+        });
+        totals.forEach(function (total, p) {
+          var totalEl = document.getElementById("score-total-" + p);
+          if (totalEl) totalEl.textContent = formatScoreTenths(total);
+          var rank = 1 + totals.filter(function (other) { return other > total; }).length;
+          var rankEl = document.getElementById("score-rank-" + p);
+          if (rankEl) rankEl.textContent = rank + "位";
+        });
+      }
+
+      // 入力のたびに値を整えてから再計算する
+      if (scoreRowsEl) {
+        scoreRowsEl.addEventListener("input", function (e) {
+          var input = e.target;
+          if (!input.classList || !input.classList.contains("score-cell")) return;
+          var cleaned = sanitizeScoreValue(input.value);
+          if (cleaned !== input.value) input.value = cleaned;
+          updateScoreSheet();
+        });
+        updateScoreSheet();
       }
 
       function fmt(n) {
