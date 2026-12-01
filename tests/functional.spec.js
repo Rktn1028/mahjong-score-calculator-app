@@ -715,9 +715,3 @@ test.describe('見出しバンドと表の幅（#29・2.13）', () => {
     expect(m.shadow).not.toBe('none');
   });
 });
-
-test.describe('切り分け実証用（Issue #33・一時）', () => {
-  test('このテストは必ず失敗する（機能ジョブだけが赤になることの確認用）', async () => {
-    expect(1).toBe(2);
-  });
-});
