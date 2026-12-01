@@ -12,7 +12,10 @@ on:
         required: false
         default: ''
 jobs:
-  test:
+  # 計算テスト：点数計算の540通り（グループA〜J）をデータ駆動で回す。
+  # ロジックが一定なので、ふだんはここが壊れることはあまりない想定。
+  calc:
+    name: 計算テスト
     timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
@@ -33,7 +36,7 @@ jobs:
       - name: Determine test group
         id: group
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "${{ inputs.group }}" ]; then
             GROUP="${{ inputs.group }}"
@@ -46,11 +49,34 @@ jobs:
           echo "group=$GROUP" >> "$GITHUB_OUTPUT"
           echo "TEST_GROUP=$GROUP" >> "$GITHUB_ENV"
           echo "今回のグループ: $GROUP"
-      - name: Run Playwright tests
-        run: npx playwright test
+      - name: Run calculation tests
+        run: npx playwright test tests/calc.spec.js
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-calc
+          path: playwright-report/
+          retention-days: 30
+  # 機能テスト：ロジック制御・表示・レイアウトの確認を回す。
+  # 失敗するとしたら主にこちら、という想定で計算テストと分けている。
+  functional:
+    name: 機能テスト
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Install dependencies
+        run: npm install
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+      - name: Run functional tests
+        run: npx playwright test tests/functional.spec.js
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-functional
           path: playwright-report/
           retention-days: 30
