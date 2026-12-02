@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { APP_URL, select, fmt } from './helpers.js';
+import fs from 'fs';
 
 // 機能テスト（ロジック制御・表示・レイアウトの確認）。
 // 点数計算の540通りは tests/calc.spec.js に分けてある。
@@ -713,5 +714,719 @@ test.describe('見出しバンドと表の幅（#29・2.13）', () => {
     });
     expect(Math.abs(m.headW - m.tableW)).toBeLessThan(0.5);
     expect(m.shadow).not.toBe('none');
+  });
+});
+
+// ==== スコアシート（Issue #17）の仕様 ====
+test.describe('スコアシート（#17）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await expect(page.locator('#panel-score')).toBeVisible();
+  });
+
+  const cell = (page, row, player) =>
+    page.locator(`.score-cell[data-row="${row}"][data-player="${player}"]`);
+
+  test('初期10行で、行ラベルは1局目〜10局目、ツールバーに3ボタンある', async ({ page }) => {
+    await expect(page.locator('#score-rows tr')).toHaveCount(10);
+    await expect(page.locator('#score-rows tr').first().locator('.score-row-label')).toHaveText('1局目');
+    await expect(page.locator('#score-rows tr').last().locator('.score-row-label')).toHaveText('10局目');
+    await expect(page.locator('.score-cell')).toHaveCount(40);
+    await expect(page.locator('#btn-score-add-row')).toHaveText('行追加');
+    await expect(page.locator('#btn-score-export')).toHaveText('Export');
+    await expect(page.locator('#btn-score-clear')).toHaveText('Clear');
+  });
+
+  test('保存しない旨の注記は表示されない（Export可能になったため削除）', async ({ page }) => {
+    await expect(page.locator('.score-note')).toHaveCount(0);
+    await expect(page.locator('#panel-score')).not.toContainText('保存されません');
+  });
+
+  test('名前の初期値はプレイヤー1〜4で、編集できる', async ({ page }) => {
+    await expect(page.locator('#score-name-0')).toHaveValue('プレイヤー1');
+    await expect(page.locator('#score-name-1')).toHaveValue('プレイヤー2');
+    await expect(page.locator('#score-name-2')).toHaveValue('プレイヤー3');
+    await expect(page.locator('#score-name-3')).toHaveValue('プレイヤー4');
+    await page.locator('#score-name-0').fill('KTN');
+    await expect(page.locator('#score-name-0')).toHaveValue('KTN');
+  });
+
+  test('収支を入れると合計（符号つき・小数第1位）と順位が自動計算される', async ({ page }) => {
+    await cell(page, 0, 0).fill('+63.5');
+    await cell(page, 0, 1).fill('-39.8');
+    await cell(page, 1, 0).fill('10');
+    await expect(page.locator('#score-total-0')).toHaveText('+73.5');
+    await expect(page.locator('#score-total-1')).toHaveText('-39.8');
+    await expect(page.locator('#score-total-2')).toHaveText('+0.0');
+    await expect(page.locator('#score-rank-0')).toHaveText('1位');
+    await expect(page.locator('#score-rank-1')).toHaveText('4位');
+    await expect(page.locator('#score-rank-2')).toHaveText('2位');
+    await expect(page.locator('#score-rank-3')).toHaveText('2位');
+  });
+
+  test('同点は同順位になる', async ({ page }) => {
+    await cell(page, 0, 0).fill('10');
+    await cell(page, 0, 1).fill('10.0');
+    await expect(page.locator('#score-total-0')).toHaveText('+10.0');
+    await expect(page.locator('#score-total-1')).toHaveText('+10.0');
+    await expect(page.locator('#score-rank-0')).toHaveText('1位');
+    await expect(page.locator('#score-rank-1')).toHaveText('1位');
+    await expect(page.locator('#score-rank-2')).toHaveText('3位');
+  });
+
+  test('空欄は0として数える', async ({ page }) => {
+    await cell(page, 0, 0).fill('-5');
+    await expect(page.locator('#score-total-0')).toHaveText('-5.0');
+    await expect(page.locator('#score-total-1')).toHaveText('+0.0');
+    await expect(page.locator('#score-rank-1')).toHaveText('1位');
+    await expect(page.locator('#score-rank-0')).toHaveText('4位');
+  });
+
+  test('マイナスは記号をそのまま打てる（専用ボタンなし）', async ({ page }) => {
+    await cell(page, 0, 1).fill('-39.8');
+    await expect(cell(page, 0, 1)).toHaveValue('-39.8');
+    await expect(page.locator('#score-total-1')).toHaveText('-39.8');
+  });
+
+  test('数字以外は空欄扱いになる', async ({ page }) => {
+    await cell(page, 0, 0).fill('abc');
+    await expect(cell(page, 0, 0)).toHaveValue('');
+    await expect(page.locator('#score-total-0')).toHaveText('+0.0');
+  });
+
+  test('小数の合計は誤差なく計算される（0.1＋0.2＝0.3）', async ({ page }) => {
+    await cell(page, 0, 0).fill('0.1');
+    await cell(page, 1, 0).fill('0.2');
+    await expect(page.locator('#score-total-0')).toHaveText('+0.3');
+  });
+
+  test('10行すべてに入力でき、合計に反映される', async ({ page }) => {
+    for (let r = 0; r < 10; r++) await cell(page, r, 0).fill('1');
+    await expect(page.locator('#score-total-0')).toHaveText('+10.0');
+  });
+
+  test('Clearを押してもスコアシートの内容は消えない', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
+    await expect(page.locator('#score-main')).toContainText('3,900');
+    await cell(page, 0, 0).fill('+63.5');
+    await page.locator('#score-name-0').fill('KTN');
+    await page.click('#btn-clear');
+    // 電卓側はリセットされる
+    await expect(page.locator('#score-main')).toHaveText('―');
+    // スコアシートはそのまま残る
+    await expect(cell(page, 0, 0)).toHaveValue('+63.5');
+    await expect(page.locator('#score-total-0')).toHaveText('+63.5');
+    await expect(page.locator('#score-name-0')).toHaveValue('KTN');
+  });
+
+  test('保存しないので、再読み込みすると内容が消える', async ({ page }) => {
+    await cell(page, 0, 0).fill('+63.5');
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await expect(cell(page, 0, 0)).toHaveValue('');
+    await expect(page.locator('#score-total-0')).toHaveText('+0.0');
+  });
+});
+
+// ==== スコアシート（Issue #17 ブラッシュアップ）の仕様 ====
+test.describe('スコアシート（#17 ブラッシュアップ）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await expect(page.locator('#panel-score')).toBeVisible();
+  });
+
+  const cell = (page, row, player) =>
+    page.locator(`.score-cell[data-row="${row}"][data-player="${player}"]`);
+  const option = (page, label) =>
+    page.locator('.sheet-dialog-options button', { hasText: label });
+
+  test('行追加で行が増え、行番号が自動で続く', async ({ page }) => {
+    await page.locator('#btn-score-add-row').click();
+    await page.locator('#btn-score-add-row').click();
+    await expect(page.locator('#score-rows tr')).toHaveCount(12);
+    await expect(page.locator('#score-rows tr').last().locator('.score-row-label')).toHaveText('12局目');
+    await cell(page, 11, 0).fill('5');
+    await expect(page.locator('#score-total-0')).toHaveText('+5.0');
+  });
+
+  test('行追加は53行が上限で、ボタンが無効になる', async ({ page }) => {
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 60; i++) btn.click();
+    });
+    await expect(page.locator('#score-rows tr')).toHaveCount(53);
+    await expect(page.locator('#score-rows tr').last().locator('.score-row-label')).toHaveText('53局目');
+    await expect(page.locator('#btn-score-add-row')).toBeDisabled();
+  });
+
+  test('53行の上限では行追加ボタンにツールチップが出せる状態になる', async ({ page }) => {
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 60; i++) btn.click();
+    });
+    // 上限に達するまではチップは有効化されない
+    await expect(page.locator('#score-add-wrap')).toHaveClass(/tip-active/);
+    await expect(page.locator('#tip-score-max-rows')).toHaveText(
+      '雀聖・阿佐田哲也の著書「東一局五十二本場」にあやかり53行が上限です。'
+    );
+    await page.locator('#score-add-wrap').hover();
+    await expect(page.locator('#tip-score-max-rows')).toBeVisible();
+  });
+
+  test('上限未満では行追加のツールチップは有効化されない', async ({ page }) => {
+    await expect(page.locator('#score-add-wrap')).not.toHaveClass(/tip-active/);
+  });
+
+  test('シートClear「スコアのみ」は値だけ消して名前と行数を残す', async ({ page }) => {
+    await page.locator('#score-name-0').fill('KTN');
+    await page.locator('#btn-score-add-row').click();
+    await cell(page, 0, 0).fill('+63.5');
+    await page.locator('#btn-score-clear').click();
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('どの範囲を削除しますか？');
+    await option(page, 'スコアのみ').click();
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('「スコアのみ」を削除しますか？');
+    await option(page, '削除する').click();
+    await expect(page.locator('#sheet-dialog')).toBeHidden();
+    await expect(cell(page, 0, 0)).toHaveValue('');
+    await expect(page.locator('#score-total-0')).toHaveText('+0.0');
+    await expect(page.locator('#score-name-0')).toHaveValue('KTN');
+    await expect(page.locator('#score-rows tr')).toHaveCount(11);
+  });
+
+  test('シートClear「プレイヤー名のみ」は名前だけ初期値に戻す', async ({ page }) => {
+    await page.locator('#score-name-0').fill('KTN');
+    await cell(page, 0, 0).fill('+63.5');
+    await page.locator('#btn-score-clear').click();
+    await option(page, 'プレイヤー名のみ').click();
+    await option(page, '削除する').click();
+    await expect(page.locator('#score-name-0')).toHaveValue('プレイヤー1');
+    await expect(cell(page, 0, 0)).toHaveValue('+63.5');
+    await expect(page.locator('#score-total-0')).toHaveText('+63.5');
+  });
+
+  test('シートClear「初期状態に戻す」は行数も10行に戻す', async ({ page }) => {
+    await page.locator('#score-name-0').fill('KTN');
+    await page.locator('#btn-score-add-row').click();
+    await page.locator('#btn-score-add-row').click();
+    await cell(page, 11, 0).fill('5');
+    await page.locator('#btn-score-clear').click();
+    await option(page, '初期状態に戻す').click();
+    await option(page, '削除する').click();
+    await expect(page.locator('#score-rows tr')).toHaveCount(10);
+    await expect(page.locator('#score-name-0')).toHaveValue('プレイヤー1');
+    await expect(page.locator('#score-total-0')).toHaveText('+0.0');
+  });
+
+  test('シートClearの再確認で「戻る」を選ぶと範囲選択に戻る', async ({ page }) => {
+    await cell(page, 0, 0).fill('+63.5');
+    await page.locator('#btn-score-clear').click();
+    await option(page, 'スコアのみ').click();
+    await page.locator('#sheet-dialog-cancel').click();
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('どの範囲を削除しますか？');
+    await expect(cell(page, 0, 0)).toHaveValue('+63.5');
+  });
+
+  test('電卓側のボタンは「Clr」表記で、PCではシート表示中も押せる', async ({ page }) => {
+    await expect(page.locator('#btn-clear')).toHaveText('Clr');
+    await expect(page.locator('#btn-clear')).toBeEnabled();
+  });
+
+  test('Exportダイアログは PDF出力／テキスト（サマリ）／CSV の順（PC）', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window.navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(window.navigator, 'canShare', { value: undefined, configurable: true });
+    });
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await page.locator('#btn-score-export').click();
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('どの方法で出力しますか？');
+    const labels = await page.locator('.sheet-dialog-options button').allTextContents();
+    expect(labels).toEqual(['PDF出力', 'テキスト（サマリ）', 'CSV']);
+  });
+
+  test('テキスト（サマリ）は共有が使える環境でもアプリ内ダイアログで表示する', async ({ page }) => {
+    // 共有APIがある環境を装っても、共有シートは挟まずダイアログになる
+    await page.addInitScript(() => {
+      window.__shareCalls = 0;
+      Object.defineProperty(window.navigator, 'share', {
+        value: () => { window.__shareCalls++; return Promise.resolve(); },
+        configurable: true,
+      });
+      Object.defineProperty(window.navigator, 'canShare', { value: () => false, configurable: true });
+    });
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).fill('+63.5');
+    await cell(page, 0, 1).fill('-39.8');
+    await page.locator('#btn-score-export').click();
+    await option(page, 'テキスト（サマリ）').click();
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('テキスト（サマリ）');
+    await expect(page.locator('#sheet-dialog-text')).toContainText('1位 プレイヤー1 +63.5');
+    await expect(page.locator('#sheet-dialog-text')).toContainText('4位 プレイヤー2 -39.8');
+    const shareCalls = await page.evaluate(() => window.__shareCalls);
+    expect(shareCalls).toBe(0);
+    // ダイアログにはコピー手段がある
+    await expect(option(page, 'コピーする')).toBeVisible();
+  });
+
+  test('CSVは共有できる環境では共有だけが呼ばれ、ダイアログもダウンロードも出ない', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__shareCalls = 0;
+      Object.defineProperty(window.navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(window.navigator, 'share', {
+        value: () => { window.__shareCalls++; return Promise.resolve(); },
+        configurable: true,
+      });
+    });
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).fill('+63.5');
+    let downloaded = false;
+    page.once('download', () => { downloaded = true; });
+    await page.locator('#btn-score-export').click();
+    await option(page, 'CSV').click();
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => window.__shareCalls)).toBe(1);
+    expect(downloaded).toBe(false);
+    await expect(page.locator('#sheet-dialog')).toBeHidden();
+  });
+
+  test('CSVは共有に失敗したらダイアログで知らせ、自動ではダウンロードしない', async ({ page }) => {
+    // canShare は true を返すが share がキャンセル以外の理由で失敗する
+    // 環境を装う。以前の自動ダウンロードへのフォールバックは、実機で
+    // 「開けないファイル」を落とす結果になったため廃止した
+    // （Issue #17 QA・2件目）
+    await page.addInitScript(() => {
+      Object.defineProperty(window.navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(window.navigator, 'share', {
+        value: () => Promise.reject(new Error('share failed')),
+        configurable: true,
+      });
+    });
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).fill('+63.5');
+    let downloaded = false;
+    page.once('download', () => { downloaded = true; });
+    await page.locator('#btn-score-export').click();
+    await option(page, 'CSV').click();
+    // 失敗がダイアログで知らされ、ダウンロードはまだ起きていない
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('CSVを共有できませんでした');
+    await page.waitForTimeout(500);
+    expect(downloaded).toBe(false);
+    // 本人がダイアログで選んだ場合だけダウンロードされる
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      option(page, 'ダウンロードする').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('score-sheet.csv');
+    await expect(page.locator('#app-toast')).toHaveText('ファイルを保存しました');
+  });
+
+  test('CSVは共有できない環境ではダイアログが出て、選んだ場合だけダウンロードされ、中身が表と一致する', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window.navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(window.navigator, 'canShare', { value: undefined, configurable: true });
+    });
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await page.locator('#score-name-0').fill('KTN');
+    await cell(page, 0, 0).fill('+63.5');
+    await cell(page, 0, 1).fill('-39.8');
+    let downloaded = false;
+    page.once('download', () => { downloaded = true; });
+    await page.locator('#btn-score-export').click();
+    await option(page, 'CSV').click();
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('CSVを共有できませんでした');
+    await page.waitForTimeout(500);
+    expect(downloaded).toBe(false);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      option(page, 'ダウンロードする').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('score-sheet.csv');
+    const path = await download.path();
+    const text = fs.readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
+    const lines = text.split('\r\n');
+    expect(lines[0]).toBe(',KTN,プレイヤー2,プレイヤー3,プレイヤー4');
+    expect(lines[1]).toBe('1局目,+63.5,-39.8,,');
+    expect(lines[lines.length - 2]).toBe('合計,+63.5,-39.8,+0.0,+0.0');
+    expect(lines[lines.length - 1]).toBe('順位,1位,4位,2位,2位');
+  });
+});
+
+// ==== スコアシート（Issue #17 追加メモ）の仕様 ====
+test.describe('スコアシート（#17 追加メモ）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await expect(page.locator('#panel-score')).toBeVisible();
+  });
+
+  const cell = (page, row, player) =>
+    page.locator(`.score-cell[data-row="${row}"][data-player="${player}"]`);
+  const option = (page, label) =>
+    page.locator('.sheet-dialog-options button', { hasText: label });
+
+  test('合計と順位はプレイヤー名の下（表の上部）にあり、tfootは無い', async ({ page }) => {
+    await expect(page.locator('.score-sheet-table tfoot')).toHaveCount(0);
+    const order = await page.evaluate(() => {
+      const rows = document.querySelectorAll('.score-sheet-table thead tr');
+      return [...rows].map((tr) => tr.className);
+    });
+    expect(order).toEqual(['score-head-names', 'score-head-total', 'score-head-rank']);
+    await cell(page, 0, 0).fill('+63.5');
+    await expect(page.locator('#score-total-0')).toHaveText('+63.5');
+  });
+
+  test('初期状態（数値が1つも無い）の順位は全員ハイフン', async ({ page }) => {
+    for (let p = 0; p < 4; p++) {
+      await expect(page.locator(`#score-rank-${p}`)).toHaveText('―');
+      await expect(page.locator(`#score-total-${p}`)).toHaveText('+0.0');
+    }
+    // 数値が1つ入れば通常の順位に戻る
+    await cell(page, 0, 0).fill('10');
+    await expect(page.locator('#score-rank-0')).toHaveText('1位');
+    await expect(page.locator('#score-rank-1')).toHaveText('2位');
+    // 全部消すとまたハイフンに戻る
+    await cell(page, 0, 0).fill('');
+    await expect(page.locator('#score-rank-0')).toHaveText('―');
+  });
+
+  test('各対局の1位セルがハイライトされる（同点1位は全員）', async ({ page }) => {
+    await cell(page, 0, 0).fill('10');
+    await cell(page, 0, 1).fill('20');
+    await cell(page, 0, 2).fill('-5');
+    await cell(page, 0, 3).fill('0');
+    const rowTds = page.locator('#score-rows tr').nth(0).locator('td');
+    await expect(rowTds.nth(1)).toHaveClass(/score-first/);
+    await expect(rowTds.nth(0)).not.toHaveClass(/score-first/);
+    await expect(rowTds.nth(2)).not.toHaveClass(/score-first/);
+    await expect(rowTds.nth(3)).not.toHaveClass(/score-first/);
+    // 2局目は同点1位が2人とも光る
+    await cell(page, 1, 0).fill('30');
+    await cell(page, 1, 2).fill('30');
+    await cell(page, 1, 1).fill('5');
+    const row2Tds = page.locator('#score-rows tr').nth(1).locator('td');
+    await expect(row2Tds.nth(0)).toHaveClass(/score-first/);
+    await expect(row2Tds.nth(2)).toHaveClass(/score-first/);
+    await expect(row2Tds.nth(1)).not.toHaveClass(/score-first/);
+  });
+
+  test('総合1位の合計と順位がハイライトされる', async ({ page }) => {
+    await cell(page, 0, 0).fill('10');
+    await cell(page, 0, 1).fill('40');
+    await cell(page, 1, 1).fill('5');
+    await expect(page.locator('#score-total-1')).toHaveClass(/score-first/);
+    await expect(page.locator('#score-rank-1')).toHaveClass(/score-first/);
+    await expect(page.locator('#score-total-0')).not.toHaveClass(/score-first/);
+    await expect(page.locator('#score-rank-0')).not.toHaveClass(/score-first/);
+  });
+
+  test('行削除でその行が消え、行番号が振り直されて合計も追随する', async ({ page }) => {
+    await cell(page, 0, 0).fill('10');
+    await cell(page, 1, 0).fill('20');
+    await cell(page, 2, 0).fill('30');
+    await expect(page.locator('#score-total-0')).toHaveText('+60.0');
+    // 2局目（真ん中）を削除する
+    await page.locator('#score-rows tr').nth(1).locator('.score-row-del').click();
+    await expect(page.locator('#score-rows tr')).toHaveCount(9);
+    await expect(page.locator('#score-rows tr').nth(1).locator('.score-row-label')).toHaveText('2局目');
+    await expect(cell(page, 1, 0)).toHaveValue('30');
+    await expect(page.locator('#score-total-0')).toHaveText('+40.0');
+  });
+
+  test('行は最低1行までしか削除できず、最後の1行は削除ボタンが無効', async ({ page }) => {
+    await page.evaluate(() => {
+      for (let i = 0; i < 20; i++) {
+        const del = document.querySelector('#score-rows tr .score-row-del:not(:disabled)');
+        if (!del) break;
+        del.click();
+      }
+    });
+    await expect(page.locator('#score-rows tr')).toHaveCount(1);
+    await expect(page.locator('#score-rows tr .score-row-del')).toBeDisabled();
+  });
+
+  test('行削除で減った行数も、シートClear「初期状態に戻す」で10行に戻る', async ({ page }) => {
+    await page.locator('#score-rows tr').nth(0).locator('.score-row-del').click();
+    await page.locator('#score-rows tr').nth(0).locator('.score-row-del').click();
+    await expect(page.locator('#score-rows tr')).toHaveCount(8);
+    await page.locator('#btn-score-clear').click();
+    await option(page, '初期状態に戻す').click();
+    await option(page, '削除する').click();
+    await expect(page.locator('#score-rows tr')).toHaveCount(10);
+  });
+
+  test('見出し3行（名前・合計・順位）はスクロールしても固定され、継ぎ目がそろう', async ({ page }) => {
+    // 行を増やしてシート内スクロールが発生する状態にする
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 15; i++) btn.click();
+      const area = document.querySelector('.score-area');
+      area.scrollTop = 300;
+    });
+    await page.waitForTimeout(100);
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.score-area');
+      const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+      const areaRect = area.getBoundingClientRect();
+      const names = r('.score-head-names th');
+      const total = r('.score-head-total th');
+      const rank = r('.score-head-rank th');
+      const toolbar = r('.score-toolbar');
+      return {
+        areaTop: areaRect.top,
+        toolbarTop: toolbar.top, toolbarBottom: toolbar.bottom,
+        namesTop: names.top, namesBottom: names.bottom,
+        totalTop: total.top, totalBottom: total.bottom,
+        rankTop: rank.top,
+        scrollTop: area.scrollTop,
+      };
+    });
+    expect(m.scrollTop).toBeGreaterThan(0);
+    // ツールバーがスクロール領域の上端に張り付き、その下に名前行が
+    // 継ぎ目なく続き、合計・順位が続く（Issue #17 再確認・2件目）
+    expect(Math.abs(m.toolbarTop - m.areaTop)).toBeLessThan(2);
+    expect(m.toolbarBottom - m.namesTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.toolbarBottom - m.namesTop).toBeLessThanOrEqual(2);
+    // 継ぎ目は隙間ではなく、下の行が上の行の裏に1px潜る重なり
+    // （端末側の丸めで隙間が開いて緑がチラつく事故の再発防止）
+    expect(m.namesBottom - m.totalTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.namesBottom - m.totalTop).toBeLessThanOrEqual(2);
+    expect(m.totalBottom - m.rankTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.totalBottom - m.rankTop).toBeLessThanOrEqual(2);
+    // 見出しの上の帯に、スクロール中の入力セルがのぞいていないこと
+    const band = await page.evaluate(() => {
+      const area = document.querySelector('.score-area');
+      const r = area.getBoundingClientRect();
+      const el = document.elementFromPoint(r.left + r.width / 2, r.top + 5);
+      return el ? el.className : '';
+    });
+    expect(band).not.toContain('score-cell');
+  });
+});
+
+test.describe('スコアシート（#17 ブラッシュアップ・スマホ）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await expect(page.locator('#panel-score')).toBeVisible();
+  });
+
+  test('シート表示中はディスプレイが畳まれ、Clrが押せなくなる', async ({ page }) => {
+    await page.waitForTimeout(800);
+    const box = await page.locator('.result').boundingBox();
+    expect(box.height).toBeLessThan(5);
+    await expect(page.locator('#btn-clear')).toBeDisabled();
+    // 入力モードに戻るとディスプレイが開いて Clr も押せるようになる
+    await page.locator('[data-mode="input"]').click();
+    await page.waitForTimeout(800);
+    const box2 = await page.locator('.result').boundingBox();
+    expect(box2.height).toBeGreaterThan(180);
+    await expect(page.locator('#btn-clear')).toBeEnabled();
+  });
+
+  test('入力中は合計・順位が隠れ、入力を終えると戻る', async ({ page }) => {
+    await page.locator('.score-cell[data-row="0"][data-player="0"]').click();
+    // フォーカス直後は入力中として隠れる
+    const editing = await page.evaluate(() => document.body.classList.contains('sheet-editing'));
+    expect(editing).toBe(true);
+    await expect(page.locator('.score-head-total')).toBeHidden();
+    // フォーカスが外れると戻る
+    await page.locator('#btn-score-add-row').click();
+    await expect(page.locator('.score-head-total')).toBeVisible();
+    await expect(page.locator('.score-head-rank')).toBeVisible();
+  });
+
+  test('キーボードが閉じたら（ビューポートが戻ったら）合計・順位が表示に戻る', async ({ page }) => {
+    await page.locator('.score-cell[data-row="0"][data-player="0"]').click();
+    const editing = await page.evaluate(() => document.body.classList.contains('sheet-editing'));
+    expect(editing).toBe(true);
+    // キーボードが閉じてビューポートの高さが戻った状態を再現する：
+    // visualViewport の resize で再判定され、フォーカスが残っていても
+    // 入力モードが解除される（Issue #17 追加メモ10）
+    await page.evaluate(() => {
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await expect(page.locator('.score-head-total')).toBeVisible();
+    const editingAfter = await page.evaluate(() => document.body.classList.contains('sheet-editing'));
+    expect(editingAfter).toBe(false);
+  });
+
+  test('シート表示中のClrはグレーアウトして見える', async ({ page }) => {
+    const clr = page.locator('#btn-clear');
+    await expect(clr).toBeDisabled();
+    const m = await clr.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { bg: s.backgroundColor, color: s.color };
+    });
+    // 選択不可チップと同じグレー（ライトテーマの --chip-locked-* 系）
+    expect(m.bg).toBe('rgb(222, 222, 222)');
+    expect(m.color).toBe('rgb(138, 145, 140)');
+  });
+
+  test('見出し3行はスマホでもスクロール固定され、継ぎ目がそろう', async ({ page }) => {
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 15; i++) btn.click();
+      document.querySelector('.score-area').scrollTop = 300;
+    });
+    await page.waitForTimeout(100);
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.score-area');
+      const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+      const areaRect = area.getBoundingClientRect();
+      const names = r('.score-head-names th');
+      const total = r('.score-head-total th');
+      const rank = r('.score-head-rank th');
+      const toolbar = r('.score-toolbar');
+      return {
+        areaTop: areaRect.top,
+        toolbarTop: toolbar.top, toolbarBottom: toolbar.bottom,
+        namesTop: names.top, namesBottom: names.bottom,
+        totalTop: total.top, totalBottom: total.bottom,
+        rankTop: rank.top,
+        scrollTop: area.scrollTop,
+      };
+    });
+    expect(m.scrollTop).toBeGreaterThan(0);
+    // ツールバーが上端に固定され、その下に見出し3行が続く
+    expect(Math.abs(m.toolbarTop - m.areaTop)).toBeLessThan(2);
+    expect(m.toolbarBottom - m.namesTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.toolbarBottom - m.namesTop).toBeLessThanOrEqual(2);
+    // 継ぎ目は隙間ではなく、下の行が上の行の裏に1px潜る重なり
+    // （端末側の丸めで隙間が開いて緑がチラつく事故の再発防止）
+    expect(m.namesBottom - m.totalTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.namesBottom - m.totalTop).toBeLessThanOrEqual(2);
+    expect(m.totalBottom - m.rankTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.totalBottom - m.rankTop).toBeLessThanOrEqual(2);
+  });
+
+  test('Exportダイアログの先頭は画像出力（スマホ）', async ({ page }) => {
+    await page.locator('#btn-score-export').click();
+    const labels = await page.locator('.sheet-dialog-options button').allTextContents();
+    expect(labels).toEqual(['画像出力', 'テキスト（サマリ）', 'CSV']);
+  });
+
+  test('53行上限のツールチップはボタンの下に出て、カードと画面に収まる', async ({ page }) => {
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 60; i++) btn.click();
+    });
+    await page.locator('#score-add-wrap').hover();
+    await expect(page.locator('#tip-score-max-rows')).toBeVisible();
+    const m = await page.evaluate(() => {
+      const tip = document.getElementById('tip-score-max-rows').getBoundingClientRect();
+      const wrap = document.getElementById('score-add-wrap').getBoundingClientRect();
+      const card = document.querySelector('.score-area').getBoundingClientRect();
+      return {
+        tipTop: tip.top, tipBottom: tip.bottom, tipLeft: tip.left, tipRight: tip.right,
+        wrapBottom: wrap.bottom, cardTop: card.top, vw: window.innerWidth,
+      };
+    });
+    // 上に出すとカード上端で見切れるため、ボタンの下に出す
+    expect(m.tipTop).toBeGreaterThanOrEqual(m.wrapBottom);
+    // カードの上端より上にはみ出していない／画面の左右にも収まる
+    expect(m.tipTop).toBeGreaterThanOrEqual(m.cardTop);
+    expect(m.tipLeft).toBeGreaterThanOrEqual(0);
+    expect(m.tipRight).toBeLessThanOrEqual(m.vw);
+  });
+
+  test('キーボード表示中は、浅い行のセルもキーボードから離れた位置にそろう', async ({ page }) => {
+    // ビューポートの高さを縮めてキーボード表示中を再現する
+    // （アプリ側は visualViewport が 150px 以上縮むとキーボード
+    // 表示中と判定する）
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.waitForTimeout(200);
+    const measure = async (row) => {
+      await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
+      await page.locator(`.score-cell[data-row="${row}"][data-player="0"]`).click();
+      await page.waitForTimeout(900);
+      return page.evaluate((r) => {
+        const el = document.querySelector(`.score-cell[data-row="${r}"][data-player="0"]`);
+        const b = el.getBoundingClientRect();
+        return {
+          ratio: (b.top + b.bottom) / 2 / window.visualViewport.height,
+          scrollTop: document.querySelector('.score-area').scrollTop,
+        };
+      }, row);
+    };
+    // 5行目（index 4）：以前はスクロールされず、セル中心が
+    // ビューポートの72%あたりまで沈んでキーボードに近かった
+    const row5 = await measure(4);
+    expect(row5.scrollTop).toBeGreaterThan(0);
+    expect(row5.ratio).toBeLessThanOrEqual(0.68);
+    // 最終行（index 9）も同じくらいまで持ち上がる（末尾の余白で
+    // スクロール量を確保している）
+    const row10 = await measure(9);
+    expect(row10.ratio).toBeLessThanOrEqual(0.68);
+    expect(Math.abs(row5.ratio - row10.ratio)).toBeLessThanOrEqual(0.1);
+  });
+
+  test('入力中でも表下の余白は必要量だけ（固定の大きな余白は残らない）', async ({ page }) => {
+    // キーボード表示中を再現（同上の仕組み）
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
+    // 最終行のセルにフォーカスして持ち上げを発動させる
+    await page.locator('.score-cell[data-row="9"][data-player="0"]').click();
+    await page.waitForTimeout(900);
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.score-area');
+      const el = document.querySelector('.score-cell[data-row="9"][data-player="0"]');
+      const b = el.getBoundingClientRect();
+      return {
+        ratio: (b.top + b.bottom) / 2 / window.visualViewport.height,
+        padPx: parseFloat(getComputedStyle(area).paddingBottom),
+        // 余白を使い切っているか（残りのスクロール可能量）
+        remaining: area.scrollHeight - area.clientHeight - area.scrollTop,
+        vh38: window.innerHeight * 0.38,
+      };
+    });
+    // 持ち上げ自体は効いている（セル中心が62%の線付近まで上がる）
+    expect(m.ratio).toBeLessThanOrEqual(0.68);
+    // 余白は持ち上げに必要な量ちょうどで、余ってはいない
+    // （以前の固定38vhでは、この残量が大きく残り表下の空白になった）
+    expect(m.remaining).toBeLessThanOrEqual(3);
+    expect(m.padPx).toBeLessThan(m.vh38);
+  });
+
+  test('スクロールしてもツールバーが見えたまま使える（スマホ）', async ({ page }) => {
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 15; i++) btn.click();
+      document.querySelector('.score-area').scrollTop = 300;
+    });
+    await page.waitForTimeout(100);
+    // ツールバーが上端に固定されて見えている
+    await expect(page.locator('#btn-score-add-row')).toBeVisible();
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.score-area').getBoundingClientRect();
+      const bar = document.querySelector('.score-toolbar').getBoundingClientRect();
+      return { diff: Math.abs(bar.top - area.top) };
+    });
+    expect(m.diff).toBeLessThan(2);
+    // そのままの位置でボタンが押せて、行が増える
+    await page.locator('#btn-score-add-row').click();
+    await expect(page.locator('#score-rows tr')).toHaveCount(26);
+  });
+});
+
+test.describe('スコアシート（#17・スマホ）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('スマホでも3モード目で開けて、合計が計算される', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await expect(page.locator('#panel-score')).toBeVisible();
+    await expect(page.locator('#score-rows tr')).toHaveCount(10);
+    await page.locator('.score-cell[data-row="0"][data-player="0"]').fill('-12.5');
+    await expect(page.locator('#score-total-0')).toHaveText('-12.5');
+    await expect(page.locator('#score-rank-0')).toHaveText('4位');
   });
 });

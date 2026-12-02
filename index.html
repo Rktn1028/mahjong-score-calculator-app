@@ -488,6 +488,29 @@
         visibility: visible;
         transform: translateY(0);
       }
+      /* 下側に出すツールチップ（スコアシートの行追加上限）：
+         ツールバーはカードの上端近くにあるため、上に出すと吹き出しが
+         カード（スクロール領域）の上端で見切れてしまう（Issue #17
+         QA・1件目）。下側に出し、横はボタンの中央にそろえる
+         （右端そろえだと、Export／Clear が右に並ぶ分だけ吹き出しが
+         画面左端からはみ出すため） */
+      .chip-tip.tip-below .tip-bubble {
+        bottom: auto;
+        top: calc(100% + 9px);
+        left: 50%;
+        transform: translate(-50%, -4px);
+      }
+      .chip-tip.tip-below .tip-bubble::after {
+        top: auto;
+        bottom: 100%;
+        left: 50%;
+        margin-left: -6px;
+        border-top: none;
+        border-bottom: 6px solid var(--ink);
+      }
+      .chip-tip.tip-below.tip-active:hover .tip-bubble {
+        transform: translate(-50%, 0);
+      }
       @media (prefers-reduced-motion: reduce) {
         .tip-bubble { transition: none; }
       }
@@ -600,9 +623,306 @@
         .panel-a { gap: .25rem; }
         .mode-seg { min-height: 2.1rem; padding: 4px 2px; font-size: 0.66rem; letter-spacing: -0.02em; }
       }
-      /* スコアシート用エリア（中身は Issue #17 で実装する。
-         ここではモード切替で出し分ける空の専用エリアだけを用意する） */
+      /* スコアシート用エリア（Issue #15でモード切替の枠を用意し、
+         中身は Issue #17 で実装） */
       .score-area { min-height: 16rem; }
+      /* ===== スコアシート（Issue #17） =====
+         14行固定・4人分の収支入力と、合計・順位の集計。
+         列幅は colgroup で固定し（table-layout: fixed）、入力した
+         文字の量で列幅や行の高さが動かないようにする（§5の原則）。
+         構成はPC・スマホ共通で、スマホではサイズと密度だけ詰める */
+      .score-sheet-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      .score-sheet-table th, .score-sheet-table td {
+        border: 1px solid var(--line);
+        padding: 4px;
+        text-align: center;
+        vertical-align: middle;
+      }
+      .score-sheet-table thead th { background: var(--surface-2); }
+      /* 合計・順位はプレイヤー名のすぐ下（表の上部）に置く
+         （Issue #17 追加メモ11）。行が増えても結果が下に沈まない */
+      .score-sheet-table thead .score-head-label {
+        background: var(--surface-2);
+        font-weight: 900;
+        font-size: 0.85rem;
+        white-space: nowrap;
+      }
+      .score-sheet-table thead .score-total,
+      .score-sheet-table thead .score-rank {
+        background: var(--surface-2);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      /* 見出し3行（名前・合計・順位）はスクロールしても固定する
+         （Issue #17 追加メモ12）。行の高さは固定値でそろえ、
+         sticky のずらし量と一致させる（継ぎ目から下の行が
+         のぞかないよう、各行に不透明な背景を持たせる） */
+      .score-sheet-table thead th,
+      .score-sheet-table thead td {
+        position: sticky;
+        z-index: 5;
+      }
+      /* 継ぎ目対策（Issue #17 QA・3件目）：下の行を上の行の裏に
+         1pxずつ潜らせて重ねるため、重なり順も行ごとに段を付ける
+         （名前行が一番上、順位行が一番下）。潜らせ量は下の
+         sticky オフセット側で調整する */
+      .score-sheet-table thead .score-head-names th { z-index: 7; }
+      .score-sheet-table thead .score-head-total th,
+      .score-sheet-table thead .score-head-total td { z-index: 6; }
+      .score-sheet-table thead .score-head-names th { top: 0; height: 2.6rem; }
+      .score-sheet-table thead .score-head-total th,
+      .score-sheet-table thead .score-head-total td { top: 2.6rem; height: 2.15rem; }
+      .score-sheet-table thead .score-head-rank th,
+      .score-sheet-table thead .score-head-rank td { top: 4.75rem; height: 2.15rem; }
+      .score-sheet-table .score-row-head {
+        background: var(--felt-deep);
+        color: #ffffff;
+        font-weight: 900;
+        font-size: 0.82rem;
+        white-space: nowrap;
+      }
+      /* 行見出しの中身：局ラベル＋行削除ボタン（Issue #17 追加メモ5） */
+      .score-row-head-in { display: flex; align-items: center; gap: 2px; }
+      .score-row-label { flex: 1 1 auto; text-align: center; }
+      .score-row-del {
+        flex: 0 0 auto;
+        width: 1.05rem;
+        height: 1.05rem;
+        padding: 0;
+        font-size: 0.62rem;
+        line-height: 1;
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.2);
+        border: none;
+        border-radius: 4px;
+      }
+      .score-row-del:disabled { opacity: 0.3; }
+      /* 1位ハイライト（Issue #17 追加メモ7）：早見表の金系ハイライトと
+         同じ淡い金を使い、喧嘩しないようにする。同点1位は全員光る */
+      .score-sheet-table td.score-first { background: var(--highlight-soft); }
+      .score-sheet-table td.score-first input { font-weight: 900; }
+      .score-sheet-table thead td.score-first { font-weight: 900; }
+      /* スクロール開始位置によらず縦スクロールを妨げない
+         （Issue #17 追加メモ9の対策：入力欄や罫線付近から
+         触り始めても、縦のパン操作はブラウザのスクロールに渡す） */
+      .score-area, .score-sheet-table,
+      .score-sheet-table td, .score-sheet-table input { touch-action: pan-y; }
+      .score-sheet-table input {
+        width: 100%;
+        min-height: 2rem;
+        padding: 4px 2px;
+        font: inherit;
+        font-size: 0.9rem;
+        text-align: center;
+        color: var(--ink);
+        background: transparent;
+        border: none;
+        border-radius: 6px;
+      }
+      .score-sheet-table input:focus {
+        outline: 2px solid var(--felt);
+        outline-offset: -2px;
+      }
+      .score-sheet-table .score-name { font-weight: 700; }
+      .score-sheet-table .score-cell { font-variant-numeric: tabular-nums; }
+      @media (max-width: 760px) {
+        .score-sheet-table th, .score-sheet-table td { padding: 3px 1px; }
+        .score-sheet-table input { min-height: 1.8rem; padding: 3px 1px; font-size: 0.78rem; }
+        .score-sheet-table .score-row-head { font-size: 0.68rem; }
+        .score-sheet-table thead .score-head-label { font-size: 0.72rem; }
+        /* 合計・順位のセルも、固定した見出し行の高さ（1.8rem）に
+           収まる文字サイズにする（はみ出すと sticky の継ぎ目がずれる） */
+        .score-sheet-table thead .score-total,
+        .score-sheet-table thead .score-rank { font-size: 0.8rem; }
+        /* 固定見出しの高さもスマホの密度に合わせて詰める */
+        .score-sheet-table thead .score-head-names th { height: 2.25rem; }
+        .score-sheet-table thead .score-head-total th,
+        .score-sheet-table thead .score-head-total td { top: 2.25rem; height: 1.8rem; }
+        .score-sheet-table thead .score-head-rank th,
+        .score-sheet-table thead .score-head-rank td { top: 4.05rem; height: 1.8rem; }
+        .score-row-del { width: 0.95rem; height: 0.95rem; font-size: 0.58rem; }
+      }
+      /* シートはカード（.score-area）内部でスクロールする（PC・スマホ共通）。
+         sticky の基準はカードの内容箱の上端（枠1px＋上パディング18px
+         ＝19px下）になるため、そのぶんを差し引いて見出しをカードの
+         上端にそろえる。差し引かないと、見出しの上の帯にスクロール
+         中の行がのぞいて見える。
+         あわせて、行同士の継ぎ目では下の行を上の行の裏に1pxずつ
+         潜らせる（合計行は-1px、順位行は-2px）。行の高さ（rem）を
+         そのまま積み上げるだけだと、端末側の丸めで継ぎ目に髪の毛
+         ほどの隙間が開き、スクロール中の緑の行見出しがチラッと
+         覗く（Issue #17 QA・3件目。Issue #29・2.4 と同じ考え方）。
+         ツールバーも固定表示にしたため（Issue #17 再確認・2件目）、
+         見出し3行はツールバーの帯（19px＋2.2rem＋10px）の分だけ
+         下へずらし、帯との継ぎ目も同じく1px潜らせる */
+      .score-sheet-table thead .score-head-names th { top: calc(2.2rem + 9px); }
+      .score-sheet-table thead .score-head-total th,
+      .score-sheet-table thead .score-head-total td { top: calc(4.8rem + 8px); }
+      .score-sheet-table thead .score-head-rank th,
+      .score-sheet-table thead .score-head-rank td { top: calc(6.95rem + 7px); }
+      @media (max-width: 760px) {
+        /* スマホは見出し行の高さが詰まるぶん、ずらし量も詰めた値で
+           同じ19px補正と1pxずつの潜らせをする（ツールバーの帯は共通） */
+        .score-sheet-table thead .score-head-total th,
+        .score-sheet-table thead .score-head-total td { top: calc(4.45rem + 8px); }
+        .score-sheet-table thead .score-head-rank th,
+        .score-sheet-table thead .score-head-rank td { top: calc(6.25rem + 7px); }
+      }
+      /* ===== スコアシートのツールバーとダイアログ（Issue #17 ブラッシュアップ） =====
+         行追加／Export／Clear をシートの右上に置く。シートの Clear は
+         破壊的操作なので、電卓側の Clr と同じテラコッタ系で区別する */
+      .score-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        /* ツールバーはシート内のスクロールに対して上部に固定表示する
+           （Issue #17 再確認・2件目）。キーボード表示中や下の方の行を
+           見ているときも、行追加／Export／Clear が常に見えるようにする。
+           帯の内訳は「カードの枠＋上パディング（19px）＋ボタン
+           （2.2rem）＋下パディング（10px）」で、固定していないときの
+           ボタンの位置と表の開始位置が従来と変わらないよう、上の
+           19pxは負マージンで相殺している（見た目の骨格は変えない）。
+           見出し3行の sticky 位置は、この帯の分だけ下へずらしてある */
+        position: sticky;
+        top: -19px;
+        z-index: 8;
+        background: var(--surface);
+        margin: -19px 0 0;
+        padding: 19px 0 10px;
+      }
+      .score-tool-btn {
+        min-height: 2.2rem;
+        padding: 5px 14px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--ink);
+        background: var(--surface-2);
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        white-space: nowrap;
+      }
+      .score-tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .score-tool-clear {
+        background: var(--clear-bg);
+        color: var(--clear-ink);
+        border-color: var(--clear-border);
+      }
+      /* ダイアログ（Clear の範囲選択・再確認と、Export の方法選択で共用） */
+      .sheet-dialog-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 200;
+        background: rgba(0, 0, 0, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .sheet-dialog-overlay[hidden] { display: none; }
+      .sheet-dialog {
+        width: 100%;
+        max-width: 22rem;
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: 14px;
+        padding: 18px 16px 14px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+      }
+      .sheet-dialog-title { margin: 0 0 12px; font-size: 1rem; font-weight: 900; text-align: center; }
+      .sheet-dialog-text {
+        margin: 0 0 12px;
+        font-size: 0.9rem;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .sheet-dialog-text[hidden] { display: none; }
+      .sheet-dialog-options { display: flex; flex-direction: column; gap: 8px; }
+      .sheet-dialog-btn {
+        width: 100%;
+        min-height: 2.6rem;
+        padding: 8px 12px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--ink);
+        background: var(--surface-2);
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+      }
+      .sheet-dialog-btn-danger {
+        background: var(--clear-bg);
+        color: var(--clear-ink);
+        border-color: var(--clear-border);
+      }
+      .sheet-dialog-cancel { margin-top: 10px; }
+      /* 共有できない環境でファイルを保存したとき等の短い通知 */
+      .app-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 5.5rem;
+        transform: translateX(-50%);
+        z-index: 210;
+        background: rgba(20, 30, 24, 0.92);
+        color: #ffffff;
+        font-size: 0.85rem;
+        font-weight: 700;
+        padding: 8px 16px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .app-toast[hidden] { display: none; }
+      /* Clr（電卓側）が押せないときの見た目（スマホでスコアシート表示中）。
+         半透明にするだけではテラコッタ色が残って「押せそう」に見えるため、
+         色そのものを選択不可チップと同じグレーに変える
+         （Issue #17 追加メモ1） */
+      .clear-btn:disabled {
+        background: var(--chip-locked-bg);
+        color: var(--chip-locked-ink);
+        border-color: var(--chip-locked-border);
+        cursor: not-allowed;
+      }
+      .clear-btn:disabled:hover { border-color: var(--chip-locked-border); }
+      .clear-btn:disabled:active { transform: none; filter: none; }
+      /* スマホ：スコアシート表示中はディスプレイをアコーディオン式に
+         畳む（0.6秒）。便利パネルAが最上部に残り、下は全域シートになる */
+      @media (max-width: 1023px) {
+        .result {
+          transition: height 0.6s ease, opacity 0.6s ease, padding-top 0.6s ease, padding-bottom 0.6s ease;
+          overflow: hidden;
+        }
+        .layout-main[data-mode="score"] .result {
+          height: 0;
+          opacity: 0;
+          padding-top: 0;
+          padding-bottom: 0;
+        }
+        /* テキスト入力中は合計・順位とフッターを隠して入力欄を広くする
+           （合計・順位は見出し側へ移ったため、その2行を隠す） */
+        body.sheet-editing .score-sheet-table .score-head-total,
+        body.sheet-editing .score-sheet-table .score-head-rank,
+        body.sheet-editing .page-foot { display: none; }
+        /* 入力中のシート末尾の余白は、固定値ではなくスクリプト側で
+           「フォーカスセルの持ち上げに必要な量だけ」を動的に足す
+           （Issue #17 再確認・1件目。固定38vhでは、持ち上げに使われ
+           なかった分が表下の大きな空白として残った）。入力していない
+           間は余白を足さず、レイアウトの骨格は変えない */
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .result { transition: none; }
+      }
+      /* PC の PDF 出力：印刷時はスコアシートだけを出す */
+      @media print {
+        body.printing-sheet .calculator-card,
+        body.printing-sheet .tables-area,
+        body.printing-sheet .page-foot,
+        body.printing-sheet .score-toolbar,
+        body.printing-sheet .score-row-del { display: none !important; }
+        body.printing-sheet .score-area { display: block !important; }
+      }
       /* ===== モード切替による表示の出し分け（Issue #15） =====
          1024px未満：パッド部分（計算パネルB＋符・翻パッド／早見表／
          スコアシート）がモードで入れ替わる。
@@ -1247,7 +1567,7 @@
           </div>
           <button type="button" class="kiriage-switch is-on" id="btn-breakdown" aria-pressed="true"><span class="ks-label">内訳</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="breakdown-btn-text">ON</span></span></button>
           <button type="button" class="kiriage-switch theme-btn" id="btn-theme" aria-pressed="false"><span class="ks-label">テーマ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="theme-btn-text">ライト</span></span></button>
-          <button type="button" class="clear-btn" id="btn-clear">Clear</button>
+          <button type="button" class="clear-btn" id="btn-clear">Clr</button>
         </div>
 
         <!-- 入力エリア -->
@@ -1569,12 +1889,66 @@
 
       </div>
 
-      <!-- ============ スコアシート用エリア（中身は Issue #17 で実装） ============ -->
-      <section class="card score-area" id="panel-score" aria-label="スコアシート"></section>
+      <!-- ============ スコアシート（Issue #17） ============ -->
+      <section class="card score-area" id="panel-score" aria-label="スコアシート">
+        <div class="score-toolbar">
+          <span class="chip-tip tip-below" id="score-add-wrap">
+            <button type="button" class="score-tool-btn" id="btn-score-add-row" aria-describedby="tip-score-max-rows">行追加</button>
+            <span class="tip-bubble" id="tip-score-max-rows" role="tooltip">雀聖・阿佐田哲也の著書「東一局五十二本場」にあやかり53行が上限です。</span>
+          </span>
+          <button type="button" class="score-tool-btn" id="btn-score-export">Export</button>
+          <button type="button" class="score-tool-btn score-tool-clear" id="btn-score-clear">Clear</button>
+        </div>
+        <table class="score-sheet-table">
+          <!-- 列幅は固定：局ラベル列だけ少し細く、4人分は同じ幅にそろえる -->
+          <colgroup>
+            <col style="width:16%" /><col style="width:21%" /><col style="width:21%" /><col style="width:21%" /><col style="width:21%" />
+          </colgroup>
+          <thead>
+            <tr class="score-head-names">
+              <th scope="col"><span class="score-corner">局</span></th>
+              <th scope="col"><input type="text" class="score-name" id="score-name-0" data-player="0" value="プレイヤー1" aria-label="プレイヤー1の名前" /></th>
+              <th scope="col"><input type="text" class="score-name" id="score-name-1" data-player="1" value="プレイヤー2" aria-label="プレイヤー2の名前" /></th>
+              <th scope="col"><input type="text" class="score-name" id="score-name-2" data-player="2" value="プレイヤー3" aria-label="プレイヤー3の名前" /></th>
+              <th scope="col"><input type="text" class="score-name" id="score-name-3" data-player="3" value="プレイヤー4" aria-label="プレイヤー4の名前" /></th>
+            </tr>
+            <!-- 合計と順位はプレイヤー名のすぐ下に置き、見出し3行ごと
+                 スクロール固定する（Issue #17 追加メモ11・12）。
+                 初期状態（数値が1つも入っていない）の順位は「―」 -->
+            <tr class="score-head-total">
+              <th scope="row" class="score-head-label">合計</th>
+              <td class="score-total" id="score-total-0" data-player="0">+0.0</td>
+              <td class="score-total" id="score-total-1" data-player="1">+0.0</td>
+              <td class="score-total" id="score-total-2" data-player="2">+0.0</td>
+              <td class="score-total" id="score-total-3" data-player="3">+0.0</td>
+            </tr>
+            <tr class="score-head-rank">
+              <th scope="row" class="score-head-label">順位</th>
+              <td class="score-rank" id="score-rank-0" data-player="0">―</td>
+              <td class="score-rank" id="score-rank-1" data-player="1">―</td>
+              <td class="score-rank" id="score-rank-2" data-player="2">―</td>
+              <td class="score-rank" id="score-rank-3" data-player="3">―</td>
+            </tr>
+          </thead>
+          <!-- 入力行はスクリプトで生成する（初期10行、「行追加」で最大53行まで） -->
+          <tbody id="score-rows"></tbody>
+        </table>
+      </section>
       </div>
 
       <footer class="page-foot">© 2026 R.KTN — Built with Muse</footer>
     </div>
+
+    <!-- スコアシートのダイアログ（Clear の範囲選択・再確認／Export の方法選択）と通知 -->
+    <div class="sheet-dialog-overlay" id="sheet-dialog" hidden>
+      <div class="sheet-dialog" role="dialog" aria-modal="true" aria-labelledby="sheet-dialog-title">
+        <p class="sheet-dialog-title" id="sheet-dialog-title"></p>
+        <p class="sheet-dialog-text" id="sheet-dialog-text" hidden></p>
+        <div class="sheet-dialog-options" id="sheet-dialog-options"></div>
+        <button type="button" class="sheet-dialog-btn sheet-dialog-cancel" id="sheet-dialog-cancel">キャンセル</button>
+      </div>
+    </div>
+    <div class="app-toast" id="app-toast" hidden></div>
 
     <script>
       // ============================================================
@@ -1836,11 +2210,21 @@
       // 残るので、切り替えても保持される（renderMode は .layout-main の
       // data-mode を付け替えるだけで、出し分け自体は CSS が担う）
       var modeSegs = document.querySelectorAll(".mode-seg");
+      // スマホでスコアシート表示中は Clr を押せなくする（シートを
+      // 見ながら誤って電卓側の入力を消す事故の防止）。PC は電卓と
+      // シートが同時に見え、シートの Clear とも物理的に遠いので
+      // 押せるままにする（Issue #17 ブラッシュアップ相談で決定）
+      function updateClrDisabled() {
+        if (!el.clear) return;
+        var isPc = window.matchMedia("(min-width: 1024px)").matches;
+        el.clear.disabled = !isPc && state.mode === "score";
+      }
       function renderMode() {
         modeSegs.forEach(function (seg) {
           seg.setAttribute("aria-pressed", String(seg.getAttribute("data-mode") === state.mode));
         });
         if (el.layoutMain) el.layoutMain.setAttribute("data-mode", state.mode);
+        updateClrDisabled();
       }
       modeSegs.forEach(function (seg) {
         seg.addEventListener("click", function () {
@@ -1861,6 +2245,7 @@
             state.mode = "table";
             renderMode();
           }
+          updateClrDisabled();
           // 1024pxの境界をまたいだら、早見表の出し分けルール
           // （PC＝両表常時表示／スマホ＝対象以外を隠す）も切り替える
           render();
@@ -1913,6 +2298,739 @@
           var wrap = document.querySelector(".wrap");
           if (wrap) wrap.scrollTo({ top: 0, behavior: behavior });
           window.scrollTo({ top: 0, behavior: behavior });
+        });
+      }
+
+      // ============================================================
+      // スコアシート（Issue #17）
+      // ============================================================
+      // 対局ごとの収支（小数第1位まで）を4人分入力し、合計と
+      // 順位だけを集計する。行は初期10行で、「行追加」で最大53行
+      // まで増やせる。内容は保存しない（localStorage等は使わず、
+      // 画面を開いている間だけ保持する）。電卓側の Clr の対象にも
+      // しない（上の Clr ハンドラはスコアシートに触れない）。
+      // 小数の合計で誤差が出ないよう、内部では10倍した整数
+      // （10分の1単位）で計算し、表示のときに小数第1位へ戻す。
+      var SCORE_PLAYERS = 4;
+      var SCORE_DEFAULT_ROWS = 10;
+      // 行追加の上限53行は、阿佐田哲也の小説『東一局五十二本場』に
+      // あやかった仕様（Issue #17 ブラッシュアップ相談で決定）
+      var SCORE_MAX_ROWS = 53;
+      var scoreRowsEl = document.getElementById("score-rows");
+      var scoreCellInputs = [];
+      var scoreRowCount = 0;
+
+      // 入力行を1行ぶん生成する（行番号は現在の行数から自動で振る）。
+      // 行見出しには行削除ボタン（✕）も置く（Issue #17 追加メモ5）
+      function buildScoreRow() {
+        var r = scoreRowCount;
+        var tr = document.createElement("tr");
+        var head = document.createElement("th");
+        head.scope = "row";
+        head.className = "score-row-head";
+        var headIn = document.createElement("span");
+        headIn.className = "score-row-head-in";
+        var label = document.createElement("span");
+        label.className = "score-row-label";
+        label.textContent = (r + 1) + "局目";
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "score-row-del";
+        del.textContent = "✕";
+        del.setAttribute("aria-label", (r + 1) + "局目を削除");
+        headIn.appendChild(label);
+        headIn.appendChild(del);
+        head.appendChild(headIn);
+        tr.appendChild(head);
+        var rowInputs = [];
+        for (var p = 0; p < SCORE_PLAYERS; p++) {
+          var td = document.createElement("td");
+          var input = document.createElement("input");
+          input.type = "text";
+          input.className = "score-cell";
+          input.setAttribute("data-row", String(r));
+          input.setAttribute("data-player", String(p));
+          input.setAttribute("inputmode", "decimal");
+          input.setAttribute("aria-label", (r + 1) + "局目・プレイヤー" + (p + 1) + "の収支");
+          td.appendChild(input);
+          tr.appendChild(td);
+          rowInputs.push(input);
+        }
+        scoreCellInputs.push(rowInputs);
+        return tr;
+      }
+
+      // 行の並びに合わせて、局ラベル・入力欄の data-row と aria-label・
+      // 削除ボタンの aria-label を振り直す（追加・削除のたびに呼ぶ）。
+      // あわせて、残り1行のときは削除ボタンを無効にする（最低1行は残す）
+      function renumberScoreRows() {
+        if (!scoreRowsEl) return;
+        var rows = scoreRowsEl.children;
+        for (var i = 0; i < rows.length; i++) {
+          var label = rows[i].querySelector(".score-row-label");
+          if (label) label.textContent = (i + 1) + "局目";
+          var del = rows[i].querySelector(".score-row-del");
+          if (del) {
+            del.setAttribute("aria-label", (i + 1) + "局目を削除");
+            del.disabled = scoreRowCount <= 1;
+          }
+          scoreCellInputs[i].forEach(function (input, p) {
+            input.setAttribute("data-row", String(i));
+            input.setAttribute("aria-label", (i + 1) + "局目・プレイヤー" + (p + 1) + "の収支");
+          });
+        }
+      }
+
+      // 行追加ボタンの有効・無効（上限53行で無効になる）。
+      // 上限に達したら、理由のツールチップも出せる状態にする
+      // （Issue #17 追加メモ3。バブルの仕組みは Issue #11 と同じ）
+      function updateAddRowButton() {
+        var btn = document.getElementById("btn-score-add-row");
+        var atMax = scoreRowCount >= SCORE_MAX_ROWS;
+        if (btn) btn.disabled = atMax;
+        var wrap = document.getElementById("score-add-wrap");
+        if (wrap) wrap.classList.toggle("tip-active", atMax);
+      }
+
+      // 末尾に1行追加する
+      function addScoreRow() {
+        if (!scoreRowsEl || scoreRowCount >= SCORE_MAX_ROWS) return;
+        scoreRowsEl.appendChild(buildScoreRow());
+        scoreRowCount++;
+        renumberScoreRows();
+        updateAddRowButton();
+      }
+
+      // 指定した行を削除する（Issue #17 追加メモ5）。最低1行は残す。
+      // シート Clear の「初期状態に戻す」とは独立に動く
+      function removeScoreRow(index) {
+        if (!scoreRowsEl || scoreRowCount <= 1) return;
+        var tr = scoreRowsEl.children[index];
+        if (!tr) return;
+        scoreRowsEl.removeChild(tr);
+        scoreCellInputs.splice(index, 1);
+        scoreRowCount--;
+        renumberScoreRows();
+        updateAddRowButton();
+        updateScoreSheet();
+      }
+
+      // 行削除はイベント委譲で受ける（行が動的に増減するため）
+      if (scoreRowsEl) {
+        scoreRowsEl.addEventListener("click", function (e) {
+          var del = e.target && e.target.closest ? e.target.closest(".score-row-del") : null;
+          if (!del) return;
+          var tr = del.closest("tr");
+          if (!tr) return;
+          removeScoreRow(Array.prototype.indexOf.call(scoreRowsEl.children, tr));
+        });
+      }
+
+      // 行数を初期の10行に戻す（シート Clear の「初期状態に戻す」で使う）。
+      // 行削除で行が減っている場合は、空行を足して10行にそろえる
+      function resetScoreRows() {
+        if (!scoreRowsEl) return;
+        while (scoreRowCount > SCORE_DEFAULT_ROWS) {
+          scoreRowsEl.removeChild(scoreRowsEl.lastElementChild);
+          scoreCellInputs.pop();
+          scoreRowCount--;
+        }
+        while (scoreRowCount < SCORE_DEFAULT_ROWS) {
+          scoreRowsEl.appendChild(buildScoreRow());
+          scoreRowCount++;
+        }
+        renumberScoreRows();
+        updateAddRowButton();
+      }
+
+      if (scoreRowsEl) {
+        for (var r0 = 0; r0 < SCORE_DEFAULT_ROWS; r0++) addScoreRow();
+      }
+
+      // 入力値を整える：数字・符号・小数点以外は取り除き（数字以外は
+      // 空欄扱い）、符号は先頭だけ、小数点は1つだけ・小数第1位までに
+      // そろえる。マイナスは専用ボタンを置かず、記号をそのまま打つ
+      function sanitizeScoreValue(raw) {
+        var s = String(raw).replace(/[^0-9.+\-]/g, "");
+        var sign = "";
+        if (s.charAt(0) === "-" || s.charAt(0) === "+") {
+          sign = s.charAt(0);
+          s = s.slice(1);
+        }
+        s = s.replace(/[+\-]/g, "");
+        var dot = s.indexOf(".");
+        if (dot >= 0) {
+          s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, "").slice(0, 1);
+        }
+        return sign + s;
+      }
+
+      // 整えた値を10分の1単位の整数にする。数値として読めないもの
+      // （空欄・符号だけ・小数点だけ）は0として数える（空欄＝0）
+      function parseScoreTenths(value) {
+        var m = /^([+\-]?)(\d+)(?:\.(\d))?$/.exec(value);
+        if (m) {
+          var whole = parseInt(m[2], 10) * 10 + (m[3] ? parseInt(m[3], 10) : 0);
+          return m[1] === "-" ? -whole : whole;
+        }
+        var m2 = /^([+\-]?)\.(\d)$/.exec(value);
+        if (m2) {
+          var frac = parseInt(m2[2], 10);
+          return m2[1] === "-" ? -frac : frac;
+        }
+        return 0;
+      }
+
+      // 10分の1単位の整数を、符号つき・小数第1位の表示に戻す
+      function formatScoreTenths(tenths) {
+        var sign = tenths < 0 ? "-" : "+";
+        var abs = Math.abs(tenths);
+        return sign + Math.floor(abs / 10) + "." + (abs % 10);
+      }
+
+      // 全員の合計（10分の1単位の整数）を集める。集計と Export で共用する
+      function scoreTotals() {
+        var totals = [0, 0, 0, 0];
+        scoreCellInputs.forEach(function (rowInputs) {
+          rowInputs.forEach(function (input, p) {
+            totals[p] += parseScoreTenths(input.value);
+          });
+        });
+        return totals;
+      }
+      // 順位は「自分より合計が大きい人数＋1」で、同点は同順位にする
+      function scoreRankOf(totals, p) {
+        return 1 + totals.filter(function (other) { return other > totals[p]; }).length;
+      }
+
+      // セルに数値が1つでも入っているか（符号だけ・空欄は「入っていない」
+      // 扱い）。初期状態の判定に使う（Issue #17 追加メモ6）
+      function scoreHasAnyValue() {
+        return scoreCellInputs.some(function (rowInputs) {
+          return rowInputs.some(function (input) { return /[0-9]/.test(input.value); });
+        });
+      }
+
+      // 順位の表示文言。数値が1つも入っていない初期状態では
+      // 「1位×4名」ではなく「―」にする（Issue #17 追加メモ6）
+      function scoreRankLabel(totals, p, hasAny) {
+        return hasAny ? scoreRankOf(totals, p) + "位" : "―";
+      }
+
+      // 合計と順位を再計算する（集計はこの2つだけ）。
+      // あわせて1位ハイライトも付け替える（Issue #17 追加メモ7）：
+      // 各対局の行では最大値のセル、総合では1位の合計と順位が光る
+      function updateScoreSheet() {
+        var totals = scoreTotals();
+        var hasAny = scoreHasAnyValue();
+        totals.forEach(function (total, p) {
+          var isFirst = hasAny && scoreRankOf(totals, p) === 1;
+          var totalEl = document.getElementById("score-total-" + p);
+          if (totalEl) {
+            totalEl.textContent = formatScoreTenths(total);
+            totalEl.classList.toggle("score-first", isFirst);
+          }
+          var rankEl = document.getElementById("score-rank-" + p);
+          if (rankEl) {
+            rankEl.textContent = scoreRankLabel(totals, p, hasAny);
+            rankEl.classList.toggle("score-first", isFirst);
+          }
+        });
+        scoreCellInputs.forEach(function (rowInputs) {
+          var rowHas = rowInputs.some(function (input) { return /[0-9]/.test(input.value); });
+          var vals = rowInputs.map(function (input) { return parseScoreTenths(input.value); });
+          var max = Math.max.apply(null, vals);
+          rowInputs.forEach(function (input, p) {
+            var td = input.parentElement;
+            if (td) td.classList.toggle("score-first", rowHas && vals[p] === max);
+          });
+        });
+      }
+
+      // 入力のたびに値を整えてから再計算する
+      if (scoreRowsEl) {
+        scoreRowsEl.addEventListener("input", function (e) {
+          var input = e.target;
+          if (!input.classList || !input.classList.contains("score-cell")) return;
+          var cleaned = sanitizeScoreValue(input.value);
+          if (cleaned !== input.value) input.value = cleaned;
+          updateScoreSheet();
+        });
+        updateScoreSheet();
+      }
+
+      // ============================================================
+      // スコアシートのツールバー（Issue #17 ブラッシュアップ）
+      // 行追加／シート専用 Clear／Export と、共用のダイアログ。
+      // ダイアログの作法：破壊的操作（シート Clear）は「選ぶ→
+      // 再確認」の2段階、無害な出力（Export）は「選ぶだけ」の1段階
+      // ============================================================
+      var scoreAddRowBtn = document.getElementById("btn-score-add-row");
+      if (scoreAddRowBtn) {
+        scoreAddRowBtn.addEventListener("click", function () { addScoreRow(); });
+      }
+
+      // ---- 共用ダイアログ ----
+      var sheetDialog = document.getElementById("sheet-dialog");
+      var sheetDialogTitle = document.getElementById("sheet-dialog-title");
+      var sheetDialogText = document.getElementById("sheet-dialog-text");
+      var sheetDialogOptions = document.getElementById("sheet-dialog-options");
+      var sheetDialogCancel = document.getElementById("sheet-dialog-cancel");
+      var dialogConfig = null;
+      var dialogTrigger = null;
+
+      function closeSheetDialog() {
+        if (!sheetDialog) return;
+        sheetDialog.hidden = true;
+        dialogConfig = null;
+        if (dialogTrigger && dialogTrigger.focus) dialogTrigger.focus();
+        dialogTrigger = null;
+      }
+      // config: { title, text?, options: [{label, danger?, onSelect}],
+      //           cancelLabel?, onCancel? }
+      function openSheetDialog(config, trigger) {
+        if (!sheetDialog) return;
+        if (trigger) dialogTrigger = trigger;
+        dialogConfig = config;
+        sheetDialogTitle.textContent = config.title || "";
+        if (config.text) {
+          sheetDialogText.textContent = config.text;
+          sheetDialogText.hidden = false;
+        } else {
+          sheetDialogText.textContent = "";
+          sheetDialogText.hidden = true;
+        }
+        sheetDialogOptions.innerHTML = "";
+        (config.options || []).forEach(function (opt) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sheet-dialog-btn" + (opt.danger ? " sheet-dialog-btn-danger" : "");
+          btn.textContent = opt.label;
+          btn.addEventListener("click", function () { opt.onSelect(); });
+          sheetDialogOptions.appendChild(btn);
+        });
+        sheetDialogCancel.textContent = config.cancelLabel || "キャンセル";
+        sheetDialog.hidden = false;
+        var first = sheetDialogOptions.querySelector("button");
+        if (first) first.focus();
+      }
+      if (sheetDialogCancel) {
+        sheetDialogCancel.addEventListener("click", function () {
+          if (dialogConfig && dialogConfig.onCancel) dialogConfig.onCancel();
+          else closeSheetDialog();
+        });
+      }
+      if (sheetDialog) {
+        sheetDialog.addEventListener("click", function (e) {
+          if (e.target === sheetDialog) closeSheetDialog();
+        });
+      }
+
+      // ---- 短い通知（トースト） ----
+      var appToast = document.getElementById("app-toast");
+      var toastTimer = null;
+      function showToast(message) {
+        if (!appToast) return;
+        appToast.textContent = message;
+        appToast.hidden = false;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { appToast.hidden = true; }, 2500);
+      }
+
+      // ---- シート専用 Clear（電卓側には一切触れない） ----
+      function clearScoreValues() {
+        scoreCellInputs.forEach(function (rowInputs) {
+          rowInputs.forEach(function (input) { input.value = ""; });
+        });
+        updateScoreSheet();
+      }
+      function clearScoreNames() {
+        for (var p = 0; p < SCORE_PLAYERS; p++) {
+          var nameInput = document.getElementById("score-name-" + p);
+          if (nameInput) nameInput.value = "プレイヤー" + (p + 1);
+        }
+      }
+      var scoreClearScopes = [
+        { label: "スコアのみ", run: function () { clearScoreValues(); } },
+        { label: "プレイヤー名のみ", run: function () { clearScoreNames(); } },
+        { label: "スコアとプレイヤー名", run: function () { clearScoreValues(); clearScoreNames(); } },
+        { label: "初期状態に戻す", run: function () { clearScoreValues(); clearScoreNames(); resetScoreRows(); } }
+      ];
+      function openScoreClearDialog(trigger) {
+        openSheetDialog({
+          title: "どの範囲を削除しますか？",
+          options: scoreClearScopes.map(function (scope) {
+            return {
+              label: scope.label,
+              onSelect: function () {
+                openSheetDialog({
+                  title: "「" + scope.label + "」を削除しますか？",
+                  cancelLabel: "戻る",
+                  onCancel: function () { openScoreClearDialog(trigger); },
+                  options: [{
+                    label: "削除する",
+                    danger: true,
+                    onSelect: function () { scope.run(); closeSheetDialog(); }
+                  }]
+                }, trigger);
+              }
+            };
+          })
+        }, trigger);
+      }
+      var scoreClearBtn = document.getElementById("btn-score-clear");
+      if (scoreClearBtn) {
+        scoreClearBtn.addEventListener("click", function () { openScoreClearDialog(scoreClearBtn); });
+      }
+
+      // ---- Export ----
+      function scoreNames() {
+        var names = [];
+        for (var p = 0; p < SCORE_PLAYERS; p++) {
+          var nameInput = document.getElementById("score-name-" + p);
+          names.push(nameInput ? nameInput.value : "");
+        }
+        return names;
+      }
+      function downloadBlob(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+      // ファイルの受け渡しは共有シートが本線（Issue #17 で決定）。
+      // ダウンロードしたファイルは端末の関連付けの都合で開けない
+      // 場合がある（2026-12-01に実機で確認）。
+      // 前回の堅牢化では「共有できなければ自動でダウンロード」に
+      // 落としていたが、KTNの実機ではその自動ダウンロード側に倒れ、
+      // 開けないファイルを落とす結果になった（2026-12-02 QA・2件目）。
+      // そのため自動ダウンロードは廃止する。共有が使えない／失敗
+      // した（利用者のキャンセルを除く）ときは、ダイアログで状況を
+      // 知らせ、ダウンロードは本人がそのダイアログで明示的に
+      // 選んだ場合だけ実行する
+      function shareExportFile(file, kindLabel) {
+        var offerDownload = function () {
+          openSheetDialog({
+            title: kindLabel + "を共有できませんでした",
+            text: "この環境では共有シートが使えないため、ファイルはまだ渡せていません。\nダウンロードする場合は下のボタンを押してください（端末によっては、ダウンロードしたファイルを開けないことがあります）。",
+            cancelLabel: "閉じる",
+            options: [{
+              label: "ダウンロードする",
+              onSelect: function () {
+                try {
+                  downloadBlob(file, file.name);
+                  showToast("ファイルを保存しました");
+                } catch (e) {
+                  showToast("保存に失敗しました");
+                }
+                closeSheetDialog();
+              }
+            }]
+          }, document.getElementById("btn-score-export"));
+        };
+        var canShareFiles = false;
+        try {
+          canShareFiles = !!(
+            navigator.share && navigator.canShare &&
+            navigator.canShare({ files: [file] })
+          );
+        } catch (e) {
+          canShareFiles = false;
+        }
+        if (!canShareFiles) {
+          offerDownload();
+          return;
+        }
+        try {
+          var shared = navigator.share({ files: [file] });
+          if (shared && shared.catch) {
+            shared.catch(function (err) {
+              // 利用者のキャンセル（AbortError）は何もしない。
+              // それ以外の失敗は、黙ってダウンロードせず知らせる
+              if (!err || err.name !== "AbortError") offerDownload();
+            });
+          }
+        } catch (e) {
+          offerDownload();
+        }
+      }
+      function csvEscape(value) {
+        var s = String(value);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }
+      function buildScoreCsv() {
+        var names = scoreNames();
+        var totals = scoreTotals();
+        var lines = [];
+        lines.push([""].concat(names).map(csvEscape).join(","));
+        scoreCellInputs.forEach(function (rowInputs, r) {
+          var row = [(r + 1) + "局目"];
+          rowInputs.forEach(function (input) { row.push(input.value); });
+          lines.push(row.map(csvEscape).join(","));
+        });
+        lines.push(["合計"].concat(totals.map(formatScoreTenths)).map(csvEscape).join(","));
+        var hasAny = scoreHasAnyValue();
+        var ranks = totals.map(function (_, p) { return scoreRankLabel(totals, p, hasAny); });
+        lines.push(["順位"].concat(ranks).map(csvEscape).join(","));
+        return "\uFEFF" + lines.join("\r\n");
+      }
+      function exportScoreCsv() {
+        try {
+          var blob = new Blob([buildScoreCsv()], { type: "text/csv;charset=utf-8" });
+          shareExportFile(new File([blob], "score-sheet.csv", { type: "text/csv;charset=utf-8" }), "CSV");
+        } catch (e) {
+          showToast("CSVの出力に失敗しました");
+        }
+      }
+      function buildScoreSummaryText() {
+        var names = scoreNames();
+        var totals = scoreTotals();
+        var hasAny = scoreHasAnyValue();
+        var order = [0, 1, 2, 3].sort(function (a, b) { return totals[b] - totals[a]; });
+        return order.map(function (p) {
+          return scoreRankLabel(totals, p, hasAny) + " " + names[p] + " " + formatScoreTenths(totals[p]);
+        }).join("\n");
+      }
+      // クリップボードへコピーする（Clipboard API が無い環境では
+      // 一時的なテキストエリア経由の旧来方式に落とす）
+      function copyTextToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(function () {});
+          return;
+        }
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) { /* コピー不可でも表示は残る */ }
+        ta.remove();
+      }
+      // テキスト出力は、モックのときと同じアプリ内ダイアログ形式にする
+      // （Issue #17 追加メモ4）。共有シートは挟まず、ダイアログに
+      // サマリを表示してコピー手段を用意する
+      function exportScoreText() {
+        var text = buildScoreSummaryText();
+        openSheetDialog({
+          title: "テキスト（サマリ）",
+          text: text,
+          cancelLabel: "閉じる",
+          options: [{
+            label: "コピーする",
+            onSelect: function () {
+              copyTextToClipboard(text);
+              showToast("コピーしました");
+              closeSheetDialog();
+            }
+          }]
+        }, document.getElementById("btn-score-export"));
+      }
+      // 画像出力（スマホ）：表をデータからキャンバスに描いて PNG にする
+      function exportScoreImage() {
+        var names = scoreNames();
+        var totals = scoreTotals();
+        var header = ["局"].concat(names);
+        var bodyRows = scoreCellInputs.map(function (rowInputs, r) {
+          var row = [(r + 1) + "局目"];
+          rowInputs.forEach(function (input) { row.push(input.value); });
+          return row;
+        });
+        var hasAnyImg = scoreHasAnyValue();
+        var footRows = [
+          ["合計"].concat(totals.map(formatScoreTenths)),
+          ["順位"].concat(totals.map(function (_, p) { return scoreRankLabel(totals, p, hasAnyImg); }))
+        ];
+        var scale = 2;
+        var colW = [64, 118, 118, 118, 118];
+        var rowH = 34;
+        var width = colW.reduce(function (a, b) { return a + b; }, 0);
+        var height = rowH * (1 + bodyRows.length + footRows.length);
+        var canvas = document.createElement("canvas");
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        var ctx = canvas.getContext("2d");
+        if (!ctx) {
+          showToast("画像の出力に失敗しました");
+          return;
+        }
+        ctx.scale(scale, scale);
+        var style = getComputedStyle(document.documentElement);
+        var feltDeep = (style.getPropertyValue("--felt-deep") || "#084a2e").trim() || "#084a2e";
+        var surface2 = (style.getPropertyValue("--surface-2") || "#f4f7f2").trim() || "#f4f7f2";
+        var line = (style.getPropertyValue("--line") || "#d3ddd2").trim() || "#d3ddd2";
+        function drawRow(cells, y, opt) {
+          var x = 0;
+          cells.forEach(function (cellText, c) {
+            ctx.fillStyle = opt.bg(c);
+            ctx.fillRect(x, y, colW[c], rowH);
+            ctx.strokeStyle = line;
+            ctx.strokeRect(x + 0.5, y + 0.5, colW[c] - 1, rowH - 1);
+            ctx.fillStyle = opt.fg(c);
+            ctx.font = opt.font;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(String(cellText), x + colW[c] / 2, y + rowH / 2 + 1, colW[c] - 8);
+            x += colW[c];
+          });
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        drawRow(header, 0, {
+          bg: function () { return surface2; },
+          fg: function () { return "#1c2a21"; },
+          font: "700 14px sans-serif"
+        });
+        bodyRows.forEach(function (row, r) {
+          drawRow(row, rowH * (1 + r), {
+            bg: function (c) { return c === 0 ? feltDeep : "#ffffff"; },
+            fg: function (c) { return c === 0 ? "#ffffff" : "#1c2a21"; },
+            font: "13px sans-serif"
+          });
+        });
+        footRows.forEach(function (row, i) {
+          drawRow(row, rowH * (1 + bodyRows.length + i), {
+            bg: function () { return surface2; },
+            fg: function () { return "#1c2a21"; },
+            font: "700 13px sans-serif"
+          });
+        });
+        if (canvas.toBlob) {
+          canvas.toBlob(function (blob) {
+            if (blob) shareExportFile(new File([blob], "score-sheet.png", { type: "image/png" }), "画像");
+            else showToast("画像の出力に失敗しました");
+          }, "image/png");
+        }
+      }
+      // PDF出力（PC）：印刷機能を使い、印刷時だけシートを単独表示にする
+      function exportScorePdf() {
+        document.body.classList.add("printing-sheet");
+        var done = function () {
+          document.body.classList.remove("printing-sheet");
+          window.removeEventListener("afterprint", done);
+        };
+        window.addEventListener("afterprint", done);
+        setTimeout(done, 10000);
+        window.print();
+      }
+      function openScoreExportDialog(trigger) {
+        var isPc = window.matchMedia("(min-width: 1024px)").matches;
+        openSheetDialog({
+          title: "どの方法で出力しますか？",
+          options: [
+            { label: isPc ? "PDF出力" : "画像出力", onSelect: function () { closeSheetDialog(); if (isPc) exportScorePdf(); else exportScoreImage(); } },
+            { label: "テキスト（サマリ）", onSelect: function () { closeSheetDialog(); exportScoreText(); } },
+            { label: "CSV", onSelect: function () { closeSheetDialog(); exportScoreCsv(); } }
+          ]
+        }, trigger);
+      }
+      var scoreExportBtn = document.getElementById("btn-score-export");
+      if (scoreExportBtn) {
+        scoreExportBtn.addEventListener("click", function () { openScoreExportDialog(scoreExportBtn); });
+      }
+
+      // ---- 入力中は合計・順位・フッターを隠す（スマホ。CSS側で適用） ----
+      // フォーカス基準だけでは、セル長押しや「キーボードを閉じる」操作で
+      // フォーカスが残ったままになり、隠れたまま戻らなかった
+      // （Issue #17 追加メモ10）。visualViewport の高さでキーボードの
+      // 開閉も見て、キーボードが閉じたら表示を戻す
+      var scoreAreaEl = document.getElementById("panel-score");
+      if (scoreAreaEl) {
+        var isSheetField = function (node) {
+          return !!(node && node.classList && (node.classList.contains("score-cell") || node.classList.contains("score-name")));
+        };
+        var keyboardOpen = false;
+        var baseViewportHeight = window.visualViewport ? window.visualViewport.height : 0;
+        // ---- 入力中の末尾余白（動的に必要量だけ） ----
+        // フォーカスセルの持ち上げに必要なスクロール量が足りないとき
+        // だけ、その不足分をシート末尾の余白として足す。固定値の余白
+        // （以前の38vh）は、持ち上げに使われなかった分が表下の大きな
+        // 空白として残った（Issue #17 再確認・1件目）。
+        // comfortPad は現在の実効 padding-bottom（px）、
+        // comfortBasePad は通常時の padding-bottom（px）の覚え書き
+        var comfortPad = null;
+        var comfortBasePad = 0;
+        var clearComfortPad = function () {
+          scoreAreaEl.style.paddingBottom = "";
+          comfortPad = null;
+        };
+        var syncSheetEditing = function () {
+          var editing = isSheetField(document.activeElement) && keyboardOpen;
+          document.body.classList.toggle("sheet-editing", editing);
+          if (!editing) clearComfortPad();
+        };
+        // ---- 入力中セルの「余裕」をそろえる（スマホ、Issue #17 QA・4件目） ----
+        // ブラウザ任せのフォーカス表示では、もともと見えている行
+        // （4行目など）はスクロールされず、セルがキーボードのすぐ上に
+        // 張り付いて息苦しくなる（奥の行は、見える位置までスクロール
+        // されて余裕ができる）。キーボード表示中は、フォーカス中の
+        // セルの中心がビジュアルビューポートの高さ62%より下にあれば、
+        // その位置までシートをスクロールして、どの行でも同じ余裕に
+        // する。レイアウト自体は変えず、スクロール位置だけを調整する
+        var comfortScrollToken = 0;
+        var adjustScoreCellComfort = function () {
+          if (!keyboardOpen || !window.visualViewport) return;
+          if (window.innerWidth > 1023) return;
+          var el = document.activeElement;
+          if (!isSheetField(el)) return;
+          var vv = window.visualViewport;
+          var rect = el.getBoundingClientRect();
+          var center = rect.top + rect.height / 2 - vv.offsetTop;
+          var line = vv.height * 0.62;
+          var delta = Math.max(0, center - line);
+          var target = scoreAreaEl.scrollTop + delta;
+          // 末尾余白を「目標位置までスクロールするのに必要な量」ちょうど
+          // に合わせる（実コンテンツの高さは、現在の余白を除いて数える）。
+          // 余分な余白を残さないため、浅い行へ移ったときは縮みもする
+          if (comfortPad === null) {
+            comfortPad = parseFloat(window.getComputedStyle(scoreAreaEl).paddingBottom) || 0;
+            comfortBasePad = comfortPad;
+          }
+          var contentH = scoreAreaEl.scrollHeight - comfortPad;
+          var needPad = Math.max(comfortBasePad, target + scoreAreaEl.clientHeight - contentH);
+          if (needPad !== comfortPad) {
+            scoreAreaEl.style.paddingBottom = needPad + "px";
+            comfortPad = needPad;
+          }
+          if (delta > 0) scoreAreaEl.scrollTop = target;
+        };
+        var scheduleScoreComfortScroll = function () {
+          var token = ++comfortScrollToken;
+          setTimeout(function () {
+            if (token === comfortScrollToken) adjustScoreCellComfort();
+          }, 450);
+        };
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener("resize", function () {
+            var h = window.visualViewport.height;
+            // キーボードが閉じた状態の高さを最大値として覚え直す
+            if (h > baseViewportHeight) baseViewportHeight = h;
+            // ビューポートが 150px 以上縮んでいたらキーボード表示中とみなす
+            keyboardOpen = baseViewportHeight - h > 150;
+            syncSheetEditing();
+            // キーボードが開いたら、入力中セルの余裕も合わせ直す
+            if (keyboardOpen) scheduleScoreComfortScroll();
+          });
+        } else {
+          // visualViewport が無い環境ではフォーカスだけで判定する
+          keyboardOpen = true;
+        }
+        scoreAreaEl.addEventListener("focusin", function (e) {
+          if (!isSheetField(e.target)) return;
+          // まずは入力中として隠す（キーボードが開く前提）。
+          // その後キーボードが開かなかった場合（長押し等）は、
+          // 少し待ってから実測の状態に合わせ直す
+          document.body.classList.add("sheet-editing");
+          setTimeout(syncSheetEditing, 800);
+          // キーボードが開き終わる頃に、セルの余裕を合わせ直す
+          scheduleScoreComfortScroll();
+        });
+        scoreAreaEl.addEventListener("focusout", function () {
+          setTimeout(syncSheetEditing, 0);
         });
       }
 
