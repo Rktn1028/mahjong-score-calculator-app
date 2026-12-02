@@ -752,19 +752,22 @@
          潜らせる（合計行は-1px、順位行は-2px）。行の高さ（rem）を
          そのまま積み上げるだけだと、端末側の丸めで継ぎ目に髪の毛
          ほどの隙間が開き、スクロール中の緑の行見出しがチラッと
-         覗く（Issue #17 QA・3件目。Issue #29・2.4 と同じ考え方） */
-      .score-sheet-table thead .score-head-names th { top: -19px; }
+         覗く（Issue #17 QA・3件目。Issue #29・2.4 と同じ考え方）。
+         ツールバーも固定表示にしたため（Issue #17 再確認・2件目）、
+         見出し3行はツールバーの帯（19px＋2.2rem＋10px）の分だけ
+         下へずらし、帯との継ぎ目も同じく1px潜らせる */
+      .score-sheet-table thead .score-head-names th { top: calc(2.2rem + 9px); }
       .score-sheet-table thead .score-head-total th,
-      .score-sheet-table thead .score-head-total td { top: calc(2.6rem - 19px - 1px); }
+      .score-sheet-table thead .score-head-total td { top: calc(4.8rem + 8px); }
       .score-sheet-table thead .score-head-rank th,
-      .score-sheet-table thead .score-head-rank td { top: calc(4.75rem - 19px - 2px); }
+      .score-sheet-table thead .score-head-rank td { top: calc(6.95rem + 7px); }
       @media (max-width: 760px) {
         /* スマホは見出し行の高さが詰まるぶん、ずらし量も詰めた値で
-           同じ19px補正と1pxずつの潜らせをする */
+           同じ19px補正と1pxずつの潜らせをする（ツールバーの帯は共通） */
         .score-sheet-table thead .score-head-total th,
-        .score-sheet-table thead .score-head-total td { top: calc(2.25rem - 19px - 1px); }
+        .score-sheet-table thead .score-head-total td { top: calc(4.45rem + 8px); }
         .score-sheet-table thead .score-head-rank th,
-        .score-sheet-table thead .score-head-rank td { top: calc(4.05rem - 19px - 2px); }
+        .score-sheet-table thead .score-head-rank td { top: calc(6.25rem + 7px); }
       }
       /* ===== スコアシートのツールバーとダイアログ（Issue #17 ブラッシュアップ） =====
          行追加／Export／Clear をシートの右上に置く。シートの Clear は
@@ -773,7 +776,20 @@
         display: flex;
         justify-content: flex-end;
         gap: 8px;
-        margin: 0 0 10px;
+        /* ツールバーはシート内のスクロールに対して上部に固定表示する
+           （Issue #17 再確認・2件目）。キーボード表示中や下の方の行を
+           見ているときも、行追加／Export／Clear が常に見えるようにする。
+           帯の内訳は「カードの枠＋上パディング（19px）＋ボタン
+           （2.2rem）＋下パディング（10px）」で、固定していないときの
+           ボタンの位置と表の開始位置が従来と変わらないよう、上の
+           19pxは負マージンで相殺している（見た目の骨格は変えない）。
+           見出し3行の sticky 位置は、この帯の分だけ下へずらしてある */
+        position: sticky;
+        top: -19px;
+        z-index: 8;
+        background: var(--surface);
+        margin: -19px 0 0;
+        padding: 19px 0 10px;
       }
       .score-tool-btn {
         min-height: 2.2rem;
@@ -889,11 +905,11 @@
         body.sheet-editing .score-sheet-table .score-head-total,
         body.sheet-editing .score-sheet-table .score-head-rank,
         body.sheet-editing .page-foot { display: none; }
-        /* 入力中だけシート末尾に余白を足し、最後の行でもセルを
-           キーボードの上まで持ち上げられるスクロール量を確保する
-           （Issue #17 QA・4件目）。入力していない間は余白を足さず、
-           レイアウトの骨格は変えない */
-        body.sheet-editing .score-area { padding-bottom: 38vh; }
+        /* 入力中のシート末尾の余白は、固定値ではなくスクリプト側で
+           「フォーカスセルの持ち上げに必要な量だけ」を動的に足す
+           （Issue #17 再確認・1件目。固定38vhでは、持ち上げに使われ
+           なかった分が表下の大きな空白として残った）。入力していない
+           間は余白を足さず、レイアウトの骨格は変えない */
       }
       @media (prefers-reduced-motion: reduce) {
         .result { transition: none; }
@@ -1878,7 +1894,7 @@
         <div class="score-toolbar">
           <span class="chip-tip tip-below" id="score-add-wrap">
             <button type="button" class="score-tool-btn" id="btn-score-add-row" aria-describedby="tip-score-max-rows">行追加</button>
-            <span class="tip-bubble" id="tip-score-max-rows" role="tooltip">雀聖・阿佐田哲也の著「東一局五十二本場」にあやかり53行が上限です。</span>
+            <span class="tip-bubble" id="tip-score-max-rows" role="tooltip">雀聖・阿佐田哲也の著書「東一局五十二本場」にあやかり53行が上限です。</span>
           </span>
           <button type="button" class="score-tool-btn" id="btn-score-export">Export</button>
           <button type="button" class="score-tool-btn score-tool-clear" id="btn-score-clear">Clear</button>
@@ -2929,9 +2945,23 @@
         };
         var keyboardOpen = false;
         var baseViewportHeight = window.visualViewport ? window.visualViewport.height : 0;
+        // ---- 入力中の末尾余白（動的に必要量だけ） ----
+        // フォーカスセルの持ち上げに必要なスクロール量が足りないとき
+        // だけ、その不足分をシート末尾の余白として足す。固定値の余白
+        // （以前の38vh）は、持ち上げに使われなかった分が表下の大きな
+        // 空白として残った（Issue #17 再確認・1件目）。
+        // comfortPad は現在の実効 padding-bottom（px）、
+        // comfortBasePad は通常時の padding-bottom（px）の覚え書き
+        var comfortPad = null;
+        var comfortBasePad = 0;
+        var clearComfortPad = function () {
+          scoreAreaEl.style.paddingBottom = "";
+          comfortPad = null;
+        };
         var syncSheetEditing = function () {
           var editing = isSheetField(document.activeElement) && keyboardOpen;
           document.body.classList.toggle("sheet-editing", editing);
+          if (!editing) clearComfortPad();
         };
         // ---- 入力中セルの「余裕」をそろえる（スマホ、Issue #17 QA・4件目） ----
         // ブラウザ任せのフォーカス表示では、もともと見えている行
@@ -2951,7 +2981,22 @@
           var rect = el.getBoundingClientRect();
           var center = rect.top + rect.height / 2 - vv.offsetTop;
           var line = vv.height * 0.62;
-          if (center > line) scoreAreaEl.scrollTop += center - line;
+          var delta = Math.max(0, center - line);
+          var target = scoreAreaEl.scrollTop + delta;
+          // 末尾余白を「目標位置までスクロールするのに必要な量」ちょうど
+          // に合わせる（実コンテンツの高さは、現在の余白を除いて数える）。
+          // 余分な余白を残さないため、浅い行へ移ったときは縮みもする
+          if (comfortPad === null) {
+            comfortPad = parseFloat(window.getComputedStyle(scoreAreaEl).paddingBottom) || 0;
+            comfortBasePad = comfortPad;
+          }
+          var contentH = scoreAreaEl.scrollHeight - comfortPad;
+          var needPad = Math.max(comfortBasePad, target + scoreAreaEl.clientHeight - contentH);
+          if (needPad !== comfortPad) {
+            scoreAreaEl.style.paddingBottom = needPad + "px";
+            comfortPad = needPad;
+          }
+          if (delta > 0) scoreAreaEl.scrollTop = target;
         };
         var scheduleScoreComfortScroll = function () {
           var token = ++comfortScrollToken;

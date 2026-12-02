@@ -869,7 +869,7 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     // 上限に達するまではチップは有効化されない
     await expect(page.locator('#score-add-wrap')).toHaveClass(/tip-active/);
     await expect(page.locator('#tip-score-max-rows')).toHaveText(
-      '雀聖・阿佐田哲也の著「東一局五十二本場」にあやかり53行が上限です。'
+      '雀聖・阿佐田哲也の著書「東一局五十二本場」にあやかり53行が上限です。'
     );
     await page.locator('#score-add-wrap').hover();
     await expect(page.locator('#tip-score-max-rows')).toBeVisible();
@@ -1176,8 +1176,10 @@ test.describe('スコアシート（#17 追加メモ）', () => {
       const names = r('.score-head-names th');
       const total = r('.score-head-total th');
       const rank = r('.score-head-rank th');
+      const toolbar = r('.score-toolbar');
       return {
         areaTop: areaRect.top,
+        toolbarTop: toolbar.top, toolbarBottom: toolbar.bottom,
         namesTop: names.top, namesBottom: names.bottom,
         totalTop: total.top, totalBottom: total.bottom,
         rankTop: rank.top,
@@ -1185,8 +1187,11 @@ test.describe('スコアシート（#17 追加メモ）', () => {
       };
     });
     expect(m.scrollTop).toBeGreaterThan(0);
-    // 名前行がスクロール領域の上端に張り付き、合計・順位が継ぎ目なく続く
-    expect(Math.abs(m.namesTop - m.areaTop)).toBeLessThan(2);
+    // ツールバーがスクロール領域の上端に張り付き、その下に名前行が
+    // 継ぎ目なく続き、合計・順位が続く（Issue #17 再確認・2件目）
+    expect(Math.abs(m.toolbarTop - m.areaTop)).toBeLessThan(2);
+    expect(m.toolbarBottom - m.namesTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.toolbarBottom - m.namesTop).toBeLessThanOrEqual(2);
     // 継ぎ目は隙間ではなく、下の行が上の行の裏に1px潜る重なり
     // （端末側の丸めで隙間が開いて緑がチラつく事故の再発防止）
     expect(m.namesBottom - m.totalTop).toBeGreaterThanOrEqual(0.5);
@@ -1279,8 +1284,10 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
       const names = r('.score-head-names th');
       const total = r('.score-head-total th');
       const rank = r('.score-head-rank th');
+      const toolbar = r('.score-toolbar');
       return {
         areaTop: areaRect.top,
+        toolbarTop: toolbar.top, toolbarBottom: toolbar.bottom,
         namesTop: names.top, namesBottom: names.bottom,
         totalTop: total.top, totalBottom: total.bottom,
         rankTop: rank.top,
@@ -1288,7 +1295,10 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
       };
     });
     expect(m.scrollTop).toBeGreaterThan(0);
-    expect(Math.abs(m.namesTop - m.areaTop)).toBeLessThan(2);
+    // ツールバーが上端に固定され、その下に見出し3行が続く
+    expect(Math.abs(m.toolbarTop - m.areaTop)).toBeLessThan(2);
+    expect(m.toolbarBottom - m.namesTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.toolbarBottom - m.namesTop).toBeLessThanOrEqual(2);
     // 継ぎ目は隙間ではなく、下の行が上の行の裏に1px潜る重なり
     // （端末側の丸めで隙間が開いて緑がチラつく事故の再発防止）
     expect(m.namesBottom - m.totalTop).toBeGreaterThanOrEqual(0.5);
@@ -1356,6 +1366,54 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     const row10 = await measure(9);
     expect(row10.ratio).toBeLessThanOrEqual(0.68);
     expect(Math.abs(row5.ratio - row10.ratio)).toBeLessThanOrEqual(0.1);
+  });
+
+  test('入力中でも表下の余白は必要量だけ（固定の大きな余白は残らない）', async ({ page }) => {
+    // キーボード表示中を再現（同上の仕組み）
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
+    // 最終行のセルにフォーカスして持ち上げを発動させる
+    await page.locator('.score-cell[data-row="9"][data-player="0"]').click();
+    await page.waitForTimeout(900);
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.score-area');
+      const el = document.querySelector('.score-cell[data-row="9"][data-player="0"]');
+      const b = el.getBoundingClientRect();
+      return {
+        ratio: (b.top + b.bottom) / 2 / window.visualViewport.height,
+        padPx: parseFloat(getComputedStyle(area).paddingBottom),
+        // 余白を使い切っているか（残りのスクロール可能量）
+        remaining: area.scrollHeight - area.clientHeight - area.scrollTop,
+        vh38: window.innerHeight * 0.38,
+      };
+    });
+    // 持ち上げ自体は効いている（セル中心が62%の線付近まで上がる）
+    expect(m.ratio).toBeLessThanOrEqual(0.68);
+    // 余白は持ち上げに必要な量ちょうどで、余ってはいない
+    // （以前の固定38vhでは、この残量が大きく残り表下の空白になった）
+    expect(m.remaining).toBeLessThanOrEqual(3);
+    expect(m.padPx).toBeLessThan(m.vh38);
+  });
+
+  test('スクロールしてもツールバーが見えたまま使える（スマホ）', async ({ page }) => {
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 15; i++) btn.click();
+      document.querySelector('.score-area').scrollTop = 300;
+    });
+    await page.waitForTimeout(100);
+    // ツールバーが上端に固定されて見えている
+    await expect(page.locator('#btn-score-add-row')).toBeVisible();
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.score-area').getBoundingClientRect();
+      const bar = document.querySelector('.score-toolbar').getBoundingClientRect();
+      return { diff: Math.abs(bar.top - area.top) };
+    });
+    expect(m.diff).toBeLessThan(2);
+    // そのままの位置でボタンが押せて、行が増える
+    await page.locator('#btn-score-add-row').click();
+    await expect(page.locator('#score-rows tr')).toHaveCount(26);
   });
 });
 
