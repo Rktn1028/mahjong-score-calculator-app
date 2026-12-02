@@ -971,9 +971,33 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     await expect(option(page, 'コピーする')).toBeVisible();
   });
 
-  test('CSVは共有に失敗してもダウンロードに落ちて反応が返る', async ({ page }) => {
+  test('CSVは共有できる環境では共有だけが呼ばれ、ダイアログもダウンロードも出ない', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__shareCalls = 0;
+      Object.defineProperty(window.navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(window.navigator, 'share', {
+        value: () => { window.__shareCalls++; return Promise.resolve(); },
+        configurable: true,
+      });
+    });
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).fill('+63.5');
+    let downloaded = false;
+    page.once('download', () => { downloaded = true; });
+    await page.locator('#btn-score-export').click();
+    await option(page, 'CSV').click();
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => window.__shareCalls)).toBe(1);
+    expect(downloaded).toBe(false);
+    await expect(page.locator('#sheet-dialog')).toBeHidden();
+  });
+
+  test('CSVは共有に失敗したらダイアログで知らせ、自動ではダウンロードしない', async ({ page }) => {
     // canShare は true を返すが share がキャンセル以外の理由で失敗する
-    // 環境を装う：従来は空の catch で握り潰され「無反応」になっていた
+    // 環境を装う。以前の自動ダウンロードへのフォールバックは、実機で
+    // 「開けないファイル」を落とす結果になったため廃止した
+    // （Issue #17 QA・2件目）
     await page.addInitScript(() => {
       Object.defineProperty(window.navigator, 'canShare', { value: () => true, configurable: true });
       Object.defineProperty(window.navigator, 'share', {
@@ -984,16 +1008,24 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     await page.reload();
     await page.locator('[data-mode="score"]').click();
     await cell(page, 0, 0).fill('+63.5');
+    let downloaded = false;
+    page.once('download', () => { downloaded = true; });
     await page.locator('#btn-score-export').click();
+    await option(page, 'CSV').click();
+    // 失敗がダイアログで知らされ、ダウンロードはまだ起きていない
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('CSVを共有できませんでした');
+    await page.waitForTimeout(500);
+    expect(downloaded).toBe(false);
+    // 本人がダイアログで選んだ場合だけダウンロードされる
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      option(page, 'CSV').click(),
+      option(page, 'ダウンロードする').click(),
     ]);
     expect(download.suggestedFilename()).toBe('score-sheet.csv');
     await expect(page.locator('#app-toast')).toHaveText('ファイルを保存しました');
   });
 
-  test('CSVは共有できない環境ではダウンロードされ、中身が表と一致する', async ({ page }) => {
+  test('CSVは共有できない環境ではダイアログが出て、選んだ場合だけダウンロードされ、中身が表と一致する', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window.navigator, 'share', { value: undefined, configurable: true });
       Object.defineProperty(window.navigator, 'canShare', { value: undefined, configurable: true });
@@ -1003,10 +1035,16 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     await page.locator('#score-name-0').fill('KTN');
     await cell(page, 0, 0).fill('+63.5');
     await cell(page, 0, 1).fill('-39.8');
+    let downloaded = false;
+    page.once('download', () => { downloaded = true; });
     await page.locator('#btn-score-export').click();
+    await option(page, 'CSV').click();
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('CSVを共有できませんでした');
+    await page.waitForTimeout(500);
+    expect(downloaded).toBe(false);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      option(page, 'CSV').click(),
+      option(page, 'ダウンロードする').click(),
     ]);
     expect(download.suggestedFilename()).toBe('score-sheet.csv');
     const path = await download.path();
@@ -1149,8 +1187,12 @@ test.describe('スコアシート（#17 追加メモ）', () => {
     expect(m.scrollTop).toBeGreaterThan(0);
     // 名前行がスクロール領域の上端に張り付き、合計・順位が継ぎ目なく続く
     expect(Math.abs(m.namesTop - m.areaTop)).toBeLessThan(2);
-    expect(Math.abs(m.totalTop - m.namesBottom)).toBeLessThan(2);
-    expect(Math.abs(m.rankTop - m.totalBottom)).toBeLessThan(2);
+    // 継ぎ目は隙間ではなく、下の行が上の行の裏に1px潜る重なり
+    // （端末側の丸めで隙間が開いて緑がチラつく事故の再発防止）
+    expect(m.namesBottom - m.totalTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.namesBottom - m.totalTop).toBeLessThanOrEqual(2);
+    expect(m.totalBottom - m.rankTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.totalBottom - m.rankTop).toBeLessThanOrEqual(2);
     // 見出しの上の帯に、スクロール中の入力セルがのぞいていないこと
     const band = await page.evaluate(() => {
       const area = document.querySelector('.score-area');
@@ -1247,14 +1289,73 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     });
     expect(m.scrollTop).toBeGreaterThan(0);
     expect(Math.abs(m.namesTop - m.areaTop)).toBeLessThan(2);
-    expect(Math.abs(m.totalTop - m.namesBottom)).toBeLessThan(2);
-    expect(Math.abs(m.rankTop - m.totalBottom)).toBeLessThan(2);
+    // 継ぎ目は隙間ではなく、下の行が上の行の裏に1px潜る重なり
+    // （端末側の丸めで隙間が開いて緑がチラつく事故の再発防止）
+    expect(m.namesBottom - m.totalTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.namesBottom - m.totalTop).toBeLessThanOrEqual(2);
+    expect(m.totalBottom - m.rankTop).toBeGreaterThanOrEqual(0.5);
+    expect(m.totalBottom - m.rankTop).toBeLessThanOrEqual(2);
   });
 
   test('Exportダイアログの先頭は画像出力（スマホ）', async ({ page }) => {
     await page.locator('#btn-score-export').click();
     const labels = await page.locator('.sheet-dialog-options button').allTextContents();
     expect(labels).toEqual(['画像出力', 'テキスト（サマリ）', 'CSV']);
+  });
+
+  test('53行上限のツールチップはボタンの下に出て、カードと画面に収まる', async ({ page }) => {
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 60; i++) btn.click();
+    });
+    await page.locator('#score-add-wrap').hover();
+    await expect(page.locator('#tip-score-max-rows')).toBeVisible();
+    const m = await page.evaluate(() => {
+      const tip = document.getElementById('tip-score-max-rows').getBoundingClientRect();
+      const wrap = document.getElementById('score-add-wrap').getBoundingClientRect();
+      const card = document.querySelector('.score-area').getBoundingClientRect();
+      return {
+        tipTop: tip.top, tipBottom: tip.bottom, tipLeft: tip.left, tipRight: tip.right,
+        wrapBottom: wrap.bottom, cardTop: card.top, vw: window.innerWidth,
+      };
+    });
+    // 上に出すとカード上端で見切れるため、ボタンの下に出す
+    expect(m.tipTop).toBeGreaterThanOrEqual(m.wrapBottom);
+    // カードの上端より上にはみ出していない／画面の左右にも収まる
+    expect(m.tipTop).toBeGreaterThanOrEqual(m.cardTop);
+    expect(m.tipLeft).toBeGreaterThanOrEqual(0);
+    expect(m.tipRight).toBeLessThanOrEqual(m.vw);
+  });
+
+  test('キーボード表示中は、浅い行のセルもキーボードから離れた位置にそろう', async ({ page }) => {
+    // ビューポートの高さを縮めてキーボード表示中を再現する
+    // （アプリ側は visualViewport が 150px 以上縮むとキーボード
+    // 表示中と判定する）
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.waitForTimeout(200);
+    const measure = async (row) => {
+      await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
+      await page.locator(`.score-cell[data-row="${row}"][data-player="0"]`).click();
+      await page.waitForTimeout(900);
+      return page.evaluate((r) => {
+        const el = document.querySelector(`.score-cell[data-row="${r}"][data-player="0"]`);
+        const b = el.getBoundingClientRect();
+        return {
+          ratio: (b.top + b.bottom) / 2 / window.visualViewport.height,
+          scrollTop: document.querySelector('.score-area').scrollTop,
+        };
+      }, row);
+    };
+    // 5行目（index 4）：以前はスクロールされず、セル中心が
+    // ビューポートの72%あたりまで沈んでキーボードに近かった
+    const row5 = await measure(4);
+    expect(row5.scrollTop).toBeGreaterThan(0);
+    expect(row5.ratio).toBeLessThanOrEqual(0.68);
+    // 最終行（index 9）も同じくらいまで持ち上がる（末尾の余白で
+    // スクロール量を確保している）
+    const row10 = await measure(9);
+    expect(row10.ratio).toBeLessThanOrEqual(0.68);
+    expect(Math.abs(row5.ratio - row10.ratio)).toBeLessThanOrEqual(0.1);
   });
 });
 

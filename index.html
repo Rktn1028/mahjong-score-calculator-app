@@ -488,6 +488,29 @@
         visibility: visible;
         transform: translateY(0);
       }
+      /* 下側に出すツールチップ（スコアシートの行追加上限）：
+         ツールバーはカードの上端近くにあるため、上に出すと吹き出しが
+         カード（スクロール領域）の上端で見切れてしまう（Issue #17
+         QA・1件目）。下側に出し、横はボタンの中央にそろえる
+         （右端そろえだと、Export／Clear が右に並ぶ分だけ吹き出しが
+         画面左端からはみ出すため） */
+      .chip-tip.tip-below .tip-bubble {
+        bottom: auto;
+        top: calc(100% + 9px);
+        left: 50%;
+        transform: translate(-50%, -4px);
+      }
+      .chip-tip.tip-below .tip-bubble::after {
+        top: auto;
+        bottom: 100%;
+        left: 50%;
+        margin-left: -6px;
+        border-top: none;
+        border-bottom: 6px solid var(--ink);
+      }
+      .chip-tip.tip-below.tip-active:hover .tip-bubble {
+        transform: translate(-50%, 0);
+      }
       @media (prefers-reduced-motion: reduce) {
         .tip-bubble { transition: none; }
       }
@@ -640,6 +663,13 @@
         position: sticky;
         z-index: 5;
       }
+      /* 継ぎ目対策（Issue #17 QA・3件目）：下の行を上の行の裏に
+         1pxずつ潜らせて重ねるため、重なり順も行ごとに段を付ける
+         （名前行が一番上、順位行が一番下）。潜らせ量は下の
+         sticky オフセット側で調整する */
+      .score-sheet-table thead .score-head-names th { z-index: 7; }
+      .score-sheet-table thead .score-head-total th,
+      .score-sheet-table thead .score-head-total td { z-index: 6; }
       .score-sheet-table thead .score-head-names th { top: 0; height: 2.6rem; }
       .score-sheet-table thead .score-head-total th,
       .score-sheet-table thead .score-head-total td { top: 2.6rem; height: 2.15rem; }
@@ -717,19 +747,24 @@
          sticky の基準はカードの内容箱の上端（枠1px＋上パディング18px
          ＝19px下）になるため、そのぶんを差し引いて見出しをカードの
          上端にそろえる。差し引かないと、見出しの上の帯にスクロール
-         中の行がのぞいて見える */
+         中の行がのぞいて見える。
+         あわせて、行同士の継ぎ目では下の行を上の行の裏に1pxずつ
+         潜らせる（合計行は-1px、順位行は-2px）。行の高さ（rem）を
+         そのまま積み上げるだけだと、端末側の丸めで継ぎ目に髪の毛
+         ほどの隙間が開き、スクロール中の緑の行見出しがチラッと
+         覗く（Issue #17 QA・3件目。Issue #29・2.4 と同じ考え方） */
       .score-sheet-table thead .score-head-names th { top: -19px; }
       .score-sheet-table thead .score-head-total th,
-      .score-sheet-table thead .score-head-total td { top: calc(2.6rem - 19px); }
+      .score-sheet-table thead .score-head-total td { top: calc(2.6rem - 19px - 1px); }
       .score-sheet-table thead .score-head-rank th,
-      .score-sheet-table thead .score-head-rank td { top: calc(4.75rem - 19px); }
+      .score-sheet-table thead .score-head-rank td { top: calc(4.75rem - 19px - 2px); }
       @media (max-width: 760px) {
         /* スマホは見出し行の高さが詰まるぶん、ずらし量も詰めた値で
-           同じ19px補正をする */
+           同じ19px補正と1pxずつの潜らせをする */
         .score-sheet-table thead .score-head-total th,
-        .score-sheet-table thead .score-head-total td { top: calc(2.25rem - 19px); }
+        .score-sheet-table thead .score-head-total td { top: calc(2.25rem - 19px - 1px); }
         .score-sheet-table thead .score-head-rank th,
-        .score-sheet-table thead .score-head-rank td { top: calc(4.05rem - 19px); }
+        .score-sheet-table thead .score-head-rank td { top: calc(4.05rem - 19px - 2px); }
       }
       /* ===== スコアシートのツールバーとダイアログ（Issue #17 ブラッシュアップ） =====
          行追加／Export／Clear をシートの右上に置く。シートの Clear は
@@ -854,6 +889,11 @@
         body.sheet-editing .score-sheet-table .score-head-total,
         body.sheet-editing .score-sheet-table .score-head-rank,
         body.sheet-editing .page-foot { display: none; }
+        /* 入力中だけシート末尾に余白を足し、最後の行でもセルを
+           キーボードの上まで持ち上げられるスクロール量を確保する
+           （Issue #17 QA・4件目）。入力していない間は余白を足さず、
+           レイアウトの骨格は変えない */
+        body.sheet-editing .score-area { padding-bottom: 38vh; }
       }
       @media (prefers-reduced-motion: reduce) {
         .result { transition: none; }
@@ -1836,7 +1876,7 @@
       <!-- ============ スコアシート（Issue #17） ============ -->
       <section class="card score-area" id="panel-score" aria-label="スコアシート">
         <div class="score-toolbar">
-          <span class="chip-tip tip-right" id="score-add-wrap">
+          <span class="chip-tip tip-below" id="score-add-wrap">
             <button type="button" class="score-tool-btn" id="btn-score-add-row" aria-describedby="tip-score-max-rows">行追加</button>
             <span class="tip-bubble" id="tip-score-max-rows" role="tooltip">雀聖・阿佐田哲也の著「東一局五十二本場」にあやかり53行が上限です。</span>
           </span>
@@ -2646,18 +2686,35 @@
         a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       }
-      // ファイルの受け渡しは共有が標準（ダウンロードしたファイルは
-      // 端末の関連付けの都合で開けない場合があるため、2026-12-01に
-      // 実機で確認）。共有が使えない環境ではダウンロードに落とす。
-      // 共有の失敗を握り潰すと「押しても反応がない」ように見えるため、
-      // キャンセル（AbortError）以外の失敗はダウンロードに落とす
-      // （Issue #17 追加メモ8の堅牢化）
-      function shareOrDownloadFile(file) {
-        var fallback = function () {
-          try {
-            downloadBlob(file, file.name);
-            showToast("ファイルを保存しました");
-          } catch (e) { /* 保存自体の失敗はこれ以上追えない */ }
+      // ファイルの受け渡しは共有シートが本線（Issue #17 で決定）。
+      // ダウンロードしたファイルは端末の関連付けの都合で開けない
+      // 場合がある（2026-12-01に実機で確認）。
+      // 前回の堅牢化では「共有できなければ自動でダウンロード」に
+      // 落としていたが、KTNの実機ではその自動ダウンロード側に倒れ、
+      // 開けないファイルを落とす結果になった（2026-12-02 QA・2件目）。
+      // そのため自動ダウンロードは廃止する。共有が使えない／失敗
+      // した（利用者のキャンセルを除く）ときは、ダイアログで状況を
+      // 知らせ、ダウンロードは本人がそのダイアログで明示的に
+      // 選んだ場合だけ実行する
+      function shareExportFile(file, kindLabel) {
+        var offerDownload = function () {
+          openSheetDialog({
+            title: kindLabel + "を共有できませんでした",
+            text: "この環境では共有シートが使えないため、ファイルはまだ渡せていません。\nダウンロードする場合は下のボタンを押してください（端末によっては、ダウンロードしたファイルを開けないことがあります）。",
+            cancelLabel: "閉じる",
+            options: [{
+              label: "ダウンロードする",
+              onSelect: function () {
+                try {
+                  downloadBlob(file, file.name);
+                  showToast("ファイルを保存しました");
+                } catch (e) {
+                  showToast("保存に失敗しました");
+                }
+                closeSheetDialog();
+              }
+            }]
+          }, document.getElementById("btn-score-export"));
         };
         var canShareFiles = false;
         try {
@@ -2669,18 +2726,20 @@
           canShareFiles = false;
         }
         if (!canShareFiles) {
-          fallback();
+          offerDownload();
           return;
         }
         try {
           var shared = navigator.share({ files: [file] });
           if (shared && shared.catch) {
             shared.catch(function (err) {
-              if (!err || err.name !== "AbortError") fallback();
+              // 利用者のキャンセル（AbortError）は何もしない。
+              // それ以外の失敗は、黙ってダウンロードせず知らせる
+              if (!err || err.name !== "AbortError") offerDownload();
             });
           }
         } catch (e) {
-          fallback();
+          offerDownload();
         }
       }
       function csvEscape(value) {
@@ -2706,7 +2765,7 @@
       function exportScoreCsv() {
         try {
           var blob = new Blob([buildScoreCsv()], { type: "text/csv;charset=utf-8" });
-          shareOrDownloadFile(new File([blob], "score-sheet.csv", { type: "text/csv;charset=utf-8" }));
+          shareExportFile(new File([blob], "score-sheet.csv", { type: "text/csv;charset=utf-8" }), "CSV");
         } catch (e) {
           showToast("CSVの出力に失敗しました");
         }
@@ -2826,7 +2885,7 @@
         });
         if (canvas.toBlob) {
           canvas.toBlob(function (blob) {
-            if (blob) shareOrDownloadFile(new File([blob], "score-sheet.png", { type: "image/png" }));
+            if (blob) shareExportFile(new File([blob], "score-sheet.png", { type: "image/png" }), "画像");
             else showToast("画像の出力に失敗しました");
           }, "image/png");
         }
@@ -2874,6 +2933,32 @@
           var editing = isSheetField(document.activeElement) && keyboardOpen;
           document.body.classList.toggle("sheet-editing", editing);
         };
+        // ---- 入力中セルの「余裕」をそろえる（スマホ、Issue #17 QA・4件目） ----
+        // ブラウザ任せのフォーカス表示では、もともと見えている行
+        // （4行目など）はスクロールされず、セルがキーボードのすぐ上に
+        // 張り付いて息苦しくなる（奥の行は、見える位置までスクロール
+        // されて余裕ができる）。キーボード表示中は、フォーカス中の
+        // セルの中心がビジュアルビューポートの高さ62%より下にあれば、
+        // その位置までシートをスクロールして、どの行でも同じ余裕に
+        // する。レイアウト自体は変えず、スクロール位置だけを調整する
+        var comfortScrollToken = 0;
+        var adjustScoreCellComfort = function () {
+          if (!keyboardOpen || !window.visualViewport) return;
+          if (window.innerWidth > 1023) return;
+          var el = document.activeElement;
+          if (!isSheetField(el)) return;
+          var vv = window.visualViewport;
+          var rect = el.getBoundingClientRect();
+          var center = rect.top + rect.height / 2 - vv.offsetTop;
+          var line = vv.height * 0.62;
+          if (center > line) scoreAreaEl.scrollTop += center - line;
+        };
+        var scheduleScoreComfortScroll = function () {
+          var token = ++comfortScrollToken;
+          setTimeout(function () {
+            if (token === comfortScrollToken) adjustScoreCellComfort();
+          }, 450);
+        };
         if (window.visualViewport) {
           window.visualViewport.addEventListener("resize", function () {
             var h = window.visualViewport.height;
@@ -2882,6 +2967,8 @@
             // ビューポートが 150px 以上縮んでいたらキーボード表示中とみなす
             keyboardOpen = baseViewportHeight - h > 150;
             syncSheetEditing();
+            // キーボードが開いたら、入力中セルの余裕も合わせ直す
+            if (keyboardOpen) scheduleScoreComfortScroll();
           });
         } else {
           // visualViewport が無い環境ではフォーカスだけで判定する
@@ -2894,6 +2981,8 @@
           // 少し待ってから実測の状態に合わせ直す
           document.body.classList.add("sheet-editing");
           setTimeout(syncSheetEditing, 800);
+          // キーボードが開き終わる頃に、セルの余裕を合わせ直す
+          scheduleScoreComfortScroll();
         });
         scoreAreaEl.addEventListener("focusout", function () {
           setTimeout(syncSheetEditing, 0);
