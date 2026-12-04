@@ -1022,11 +1022,11 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     expect(await page.evaluate(() => window.__sharedFileName)).toBe('score-sheet.csv');
   });
 
-  test('CSVは共有に失敗したらダイアログで知らせ、自動ではダウンロードしない', async ({ page }) => {
+  test('CSVは共有に失敗したら、PCではダイアログを出さず直接ダウンロードする', async ({ page }) => {
     // canShare は true を返すが share がキャンセル以外の理由で失敗する
-    // 環境を装う。以前の自動ダウンロードへのフォールバックは、実機で
-    // 「開けないファイル」を落とす結果になったため廃止した
-    // （Issue #17 QA・2件目）
+    // 環境を装う。スマホではダイアログで知らせるが、PC ではダウン
+    // ロードしたファイルをそのまま開けるため、ダイアログを出さず
+    // 直接ダウンロードする（Issue #38）
     await page.addInitScript(() => {
       Object.defineProperty(window.navigator, 'canShare', { value: () => true, configurable: true });
       Object.defineProperty(window.navigator, 'share', {
@@ -1037,24 +1037,17 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     await page.reload();
     await page.locator('[data-mode="score"]').click();
     await cell(page, 0, 0).fill('+63.5');
-    let downloaded = false;
-    page.once('download', () => { downloaded = true; });
     await page.locator('#btn-score-export').click();
-    await option(page, 'CSV').click();
-    // 失敗がダイアログで知らされ、ダウンロードはまだ起きていない
-    await expect(page.locator('#sheet-dialog-title')).toHaveText('CSVを共有できませんでした');
-    await page.waitForTimeout(500);
-    expect(downloaded).toBe(false);
-    // 本人がダイアログで選んだ場合だけダウンロードされる
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      option(page, 'ダウンロードする').click(),
+      option(page, 'CSV').click(),
     ]);
     expect(download.suggestedFilename()).toBe('score-sheet.csv');
+    await expect(page.locator('#sheet-dialog')).toBeHidden();
     await expect(page.locator('#app-toast')).toHaveText('ファイルを保存しました');
   });
 
-  test('CSVは共有できない環境ではダイアログが出て、選んだ場合だけダウンロードされ、中身が表と一致する', async ({ page }) => {
+  test('CSVは共有できない環境では、PCではダイアログなしで直接ダウンロードされ、中身が表と一致する', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window.navigator, 'share', { value: undefined, configurable: true });
       Object.defineProperty(window.navigator, 'canShare', { value: undefined, configurable: true });
@@ -1064,6 +1057,33 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     await page.locator('#score-name-0').fill('KTN');
     await cell(page, 0, 0).fill('+63.5');
     await cell(page, 0, 1).fill('-39.8');
+    await page.locator('#btn-score-export').click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      option(page, 'CSV').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('score-sheet.csv');
+    await expect(page.locator('#sheet-dialog')).toBeHidden();
+    const path = await download.path();
+    const text = fs.readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
+    const lines = text.split('\r\n');
+    expect(lines[0]).toBe(',KTN,プレイヤー2,プレイヤー3,プレイヤー4');
+    expect(lines[1]).toBe('1局目,+63.5,-39.8,,');
+    expect(lines[lines.length - 2]).toBe('合計,+63.5,-39.8,+0.0,+0.0');
+    expect(lines[lines.length - 1]).toBe('順位,1位,4位,2位,2位');
+  });
+
+  test('CSVは共有できない環境では、スマホではダイアログが出て、選んだ場合だけダウンロードされる', async ({ page }) => {
+    // Issue #38：ダイアログで知らせる挙動はスマホ側に残る（ダウン
+    // ロードしたファイルを開けない端末があるため）
+    await page.addInitScript(() => {
+      Object.defineProperty(window.navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(window.navigator, 'canShare', { value: undefined, configurable: true });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).fill('+63.5');
     let downloaded = false;
     page.once('download', () => { downloaded = true; });
     await page.locator('#btn-score-export').click();
@@ -1076,13 +1096,7 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
       option(page, 'ダウンロードする').click(),
     ]);
     expect(download.suggestedFilename()).toBe('score-sheet.csv');
-    const path = await download.path();
-    const text = fs.readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
-    const lines = text.split('\r\n');
-    expect(lines[0]).toBe(',KTN,プレイヤー2,プレイヤー3,プレイヤー4');
-    expect(lines[1]).toBe('1局目,+63.5,-39.8,,');
-    expect(lines[lines.length - 2]).toBe('合計,+63.5,-39.8,+0.0,+0.0');
-    expect(lines[lines.length - 1]).toBe('順位,1位,4位,2位,2位');
+    await expect(page.locator('#app-toast')).toHaveText('ファイルを保存しました');
   });
 });
 
