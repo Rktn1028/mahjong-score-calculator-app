@@ -2781,7 +2781,11 @@
       function exportScoreCsv() {
         try {
           var blob = new Blob([buildScoreCsv()], { type: "text/csv;charset=utf-8" });
-          shareExportFile(new File([blob], "score-sheet.csv", { type: "text/csv;charset=utf-8" }), "CSV");
+          // File の type は "text/csv" ちょうどにする。charset を付けると
+          // Chrome の canShare が共有可能な形式と判定せず、実機（PC・
+          // スマホ、ローカル・https共通）で共有シートが開かなかった。
+          // モックでは "text/csv" で実機共有に成功していた（2026-12-04）
+          shareExportFile(new File([blob], "score-sheet.csv", { type: "text/csv" }), "CSV");
         } catch (e) {
           showToast("CSVの出力に失敗しました");
         }

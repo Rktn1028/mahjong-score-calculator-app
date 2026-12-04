@@ -993,6 +993,35 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     await expect(page.locator('#sheet-dialog')).toBeHidden();
   });
 
+  test('CSVの共有に渡すFileのtypeは "text/csv" ちょうど（charsetを付けない）', async ({ page }) => {
+    // 実機で CSV 共有が常に「共有できませんでした」に倒れた件の再発防止。
+    // File の type に ";charset=utf-8" が付いていると Chrome の canShare が
+    // 共有可能な形式と判定しない疑いが強い（モックは "text/csv" で実機成功）
+    await page.addInitScript(() => {
+      window.__sharedFileType = null;
+      window.__sharedFileName = null;
+      Object.defineProperty(window.navigator, 'canShare', {
+        value: (data) => {
+          if (data && data.files && data.files[0]) {
+            window.__sharedFileType = data.files[0].type;
+            window.__sharedFileName = data.files[0].name;
+          }
+          return true;
+        },
+        configurable: true,
+      });
+      Object.defineProperty(window.navigator, 'share', { value: () => Promise.resolve(), configurable: true });
+    });
+    await page.reload();
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).fill('+63.5');
+    await page.locator('#btn-score-export').click();
+    await option(page, 'CSV').click();
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => window.__sharedFileType)).toBe('text/csv');
+    expect(await page.evaluate(() => window.__sharedFileName)).toBe('score-sheet.csv');
+  });
+
   test('CSVは共有に失敗したらダイアログで知らせ、自動ではダウンロードしない', async ({ page }) => {
     // canShare は true を返すが share がキャンセル以外の理由で失敗する
     // 環境を装う。以前の自動ダウンロードへのフォールバックは、実機で
