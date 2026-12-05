@@ -1731,9 +1731,9 @@
                 <td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td>
                 <td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td>
                 <td><span class="ron">10,600</span><span class="tsumo">(3,600)</span></td>
-                <td><span class="ron">5,300</span><span class="tsumo">(1,800)</span></td>
+                <td><span class="none">—</span></td>
                 <th class="fu-cell" scope="row">110符</th>
-                <td><span class="ron">3,600</span><span class="tsumo">(900/1,800)</span></td>
+                <td><span class="none">—</span></td>
                 <td><span class="ron">7,100</span><span class="tsumo">(1,800/3,600)</span></td>
                 <td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td>
                 <td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td>
@@ -1765,7 +1765,7 @@
                 <tr><th class="fu-cell" scope="row">80符</th><td><span class="ron">3,900</span><span class="tsumo">(1,300)</span></td><td><span class="ron">7,700</span><span class="tsumo">(2,600)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">90符</th><td><span class="ron">4,400</span><span class="tsumo">(1,500)</span></td><td><span class="ron">8,700</span><span class="tsumo">(2,900)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">100符</th><td><span class="ron">4,800</span><span class="tsumo">(1,600)</span></td><td><span class="ron">9,600</span><span class="tsumo">(3,200)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td></tr>
-                <tr><th class="fu-cell" scope="row">110符</th><td><span class="ron">5,300</span><span class="tsumo">(1,800)</span></td><td><span class="ron">10,600</span><span class="tsumo">(3,600)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td></tr>
+                <tr><th class="fu-cell" scope="row">110符</th><td><span class="none">—</span></td><td><span class="ron">10,600</span><span class="tsumo">(3,600)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(4,000)</span></td></tr>
               </tbody>
             </table>
           </div>
@@ -1790,7 +1790,7 @@
                 <tr><th class="fu-cell" scope="row">80符</th><td><span class="ron">2,600</span><span class="tsumo">(700/1,300)</span></td><td><span class="ron">5,200</span><span class="tsumo">(1,300/2,600)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">90符</th><td><span class="ron">2,900</span><span class="tsumo">(800/1,500)</span></td><td><span class="ron">5,800</span><span class="tsumo">(1,500/2,900)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td></tr>
                 <tr><th class="fu-cell" scope="row">100符</th><td><span class="ron">3,200</span><span class="tsumo">(800/1,600)</span></td><td><span class="ron">6,400</span><span class="tsumo">(1,600/3,200)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td></tr>
-                <tr><th class="fu-cell" scope="row">110符</th><td><span class="ron">3,600</span><span class="tsumo">(900/1,800)</span></td><td><span class="ron">7,100</span><span class="tsumo">(1,800/3,600)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td></tr>
+                <tr><th class="fu-cell" scope="row">110符</th><td><span class="none">—</span></td><td><span class="ron">7,100</span><span class="tsumo">(1,800/3,600)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td><td><span class="ron">満貫</span><span class="tsumo">(2,000/4,000)</span></td></tr>
               </tbody>
             </table>
           </div>
@@ -2136,8 +2136,8 @@
         btn.setAttribute("aria-pressed", "false");
         btn.addEventListener("click", function () {
           state.fu = f;
-          // 1翻を選んだまま20符・25符に変えたら、自動で2翻に寄せる
-          if ((f === 20 || f === 25) && state.han === 1) state.han = 2;
+          // 1翻を選んだまま20符・25符・110符に変えたら、自動で2翻に寄せる
+          if ((f === 20 || f === 25 || f === 110) && state.han === 1) state.han = 2;
           render();
         });
         if (f === 20) {
@@ -3630,9 +3630,10 @@
 
       // ---- 状態をもとに画面全体を描き直す ----
       function render() {
-        // ロジック制御: 20符・25符は最低2翻のため、1翻との組み合わせを作らせない
+        // ロジック制御: 20符・25符・110符は最低2翻のため、1翻との組み合わせを作らせない
+        // （110符は、届く構成が必ず2つ目の役を伴うため1翻では成立しない。Issue #40）
         // （符・翻の両方が選ばれているときだけ働く。未選択の間は働かせない）
-        var fuNeedsMin2Han = state.fu === 20 || state.fu === 25;
+        var fuNeedsMin2Han = state.fu === 20 || state.fu === 25 || state.fu === 110;
         if (fuNeedsMin2Han && state.han === 1) state.han = 2;
         // ロジック制御: 20符は平和ツモのみのため、ロンとの組み合わせを作らせない
         // （ロンへの切り替え時の30符への寄せと同じルールを、描画時にも保証する）
@@ -3675,7 +3676,7 @@
           var h = Number(btn.getAttribute("data-han"));
           btn.setAttribute("aria-pressed", String(state.han !== null && h === state.han));
           // 順番制御で翻の群がロック中は全ボタンを押せなくする。
-          // 群が有効な間は、従来のロジック制御どおり20符・25符のときだけ
+          // 群が有効な間は、従来のロジック制御どおり20符・25符・110符のときだけ
           // 「1翻」ボタンを押せなくする
           btn.disabled = !hanEnabled || (fuNeedsMin2Han && h === 1);
         });
@@ -3695,7 +3696,7 @@
         // （表示そのものは CSS のホバー規則が担う）。
         //   20符チップ: 符の群が有効で、ロンが選ばれているために
         //     20符が押せないときだけ
-        //   1翻チップ: 翻の群が有効で、20符・25符が選ばれているために
+        //   1翻チップ: 翻の群が有効で、20符・25符・110符が選ばれているために
         //     1翻が押せないときだけ（文言は選ばれている符で切り替える）
         if (fu20TipWrap) {
           fu20TipWrap.classList.toggle("tip-active", fuEnabled && state.tsumo === false);
@@ -3706,7 +3707,9 @@
           if (han1TipOn && han1TipBubble) {
             han1TipBubble.textContent = state.fu === 20
               ? "20符はピンフツモ(2翻)の場合のみ成立します。1翻は選べません。"
-              : "25符は七対子(2翻)の場合のみ成立します。1翻は選べません。";
+              : state.fu === 25
+              ? "25符は七対子(2翻)の場合のみ成立します。1翻は選べません。"
+              : "110符になる手は必ず2翻以上の役を含みます。1翻は選べません。";
           }
         }
 

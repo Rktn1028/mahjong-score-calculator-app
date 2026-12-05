@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       group:
-        description: '回すグループ（A〜J、または ALL で540通り全部）'
+        description: '回すグループ（A〜J、または ALL で536通り全部）'
         required: false
         default: ''
 jobs:
-  # 計算テスト：点数計算の540通り（グループA〜J）をデータ駆動で回す。
+  # 計算テスト：点数計算の536通り（グループA〜J）をデータ駆動で回す。
   # ロジックが一定なので、ふだんはここが壊れることはあまりない想定。
   calc:
     name: 計算テスト

@@ -3,7 +3,7 @@ import { APP_URL, select, fmt } from './helpers.js';
 import fs from 'fs';
 
 // 機能テスト（ロジック制御・表示・レイアウトの確認）。
-// 点数計算の540通りは tests/calc.spec.js に分けてある。
+// 点数計算の536通りは tests/calc.spec.js に分けてある。
 // CI では計算テストと機能テストを別ジョブで回し、どちらで
 // 失敗したかを切り分けられるようにしている。
 test.describe('ロジック制御', () => {
@@ -25,6 +25,22 @@ test.describe('ロジック制御', () => {
     await page.click('#btn-tsumo');
     await page.locator('#fu-chips button[data-fu="25"]').click();
     await expect(page.locator('#han-chips button[data-han="1"]')).toBeDisabled();
+  });
+
+  test('110符を選ぶと1翻は選べなくなり、1翻のままなら2翻に動く', async ({ page }) => {
+    // #40：110符は届く構成が必ず2つ目の役を伴うため、1翻では成立しない。
+    // 20符・25符と同じ形で、30符・1翻を選んでから符を110符に変える経路で確かめる（案A）
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 1 });
+    await page.locator('#fu-chips button[data-fu="110"]').click();
+    // 1翻ボタンが無効になり、2翻が選ばれた状態になる
+    await expect(page.locator('#han-chips button[data-han="1"]')).toBeDisabled();
+    await expect(page.locator('#han-chips button[data-han="2"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('110符・2翻は選べて計算できる（制御の対象は1翻だけ）', async ({ page }) => {
+    // #40：110符×2翻は三暗刻のみで成立するので、制御で巻き込まない
+    await select(page, { dealer: false, tsumo: false, fu: 110, han: 2 });
+    await expect(page.locator('#score-main')).toContainText('7,100');
   });
 
   test('ロンのとき20符は選べない', async ({ page }) => {
@@ -168,6 +184,20 @@ test.describe('表の表示（#16・PC）', () => {
   test('初期状態ではカード4・カード5の両方が表示される', async ({ page }) => {
     await expect(page.locator('#panel-table4')).toBeVisible();
     await expect(page.locator('#panel-table5')).toBeVisible();
+  });
+
+  test('早見表の110符×1翻セルは不成立表示（—）になる', async ({ page }) => {
+    // #40：110符×1翻は成立しないため、20符・25符の1翻セルと同じ「—」表示にする
+    // 9列版：110符の行にある「—」は親1翻・子1翻の2セルだけ
+    const wideRow = page.locator('#panel-table4 .score-wide tbody tr', { has: page.locator('th.fu-cell', { hasText: '110符' }) });
+    await expect(wideRow.locator('td .none')).toHaveText(['—', '—']);
+    // 分割版：親表・子表それぞれ、110符の行の先頭（1翻）セルが「—」
+    for (const block of await page.locator('#panel-table4 .split-block').all()) {
+      const row = block.locator('tbody tr', { has: page.locator('th.fu-cell', { hasText: '110符' }) });
+      await expect(row.locator('td').first().locator('.none')).toHaveText('—');
+    }
+    // 110符×2翻のセルは従来どおり点数が載っている（巻き込まない）
+    await expect(wideRow.locator('td').nth(2)).toContainText('10,600');
   });
 
   test('1〜4翻の結果でも両方の表が表示されたまま', async ({ page }) => {
@@ -368,6 +398,16 @@ test.describe('TIPS表示（#11の仕様）', () => {
     const tip = page.locator('#tip-han-1');
     await expect(tip).toBeVisible();
     await expect(tip).toHaveText('25符は七対子(2翻)の場合のみ成立します。1翻は選べません。');
+  });
+
+  test('110符選択中は、1翻のTIPSが110符用の文言になる', async ({ page }) => {
+    await page.click('#btn-child');
+    await page.click('#btn-tsumo');
+    await page.locator('#fu-chips button[data-fu="110"]').click();
+    await page.locator('#han-chips button[data-han="1"]').hover();
+    const tip = page.locator('#tip-han-1');
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveText('110符になる手は必ず2翻以上の役を含みます。1翻は選べません。');
   });
 
   test('1翻が選べる状態（30符）では1翻にTIPSは出ない', async ({ page }) => {

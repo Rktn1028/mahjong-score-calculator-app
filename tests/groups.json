@@ -547,15 +547,6 @@
       "name": "満貫"
     },
     {
-      "dealer": true,
-      "tsumo": true,
-      "fu": 110,
-      "han": 1,
-      "total": 5400,
-      "each": 1800,
-      "name": ""
-    },
-    {
       "dealer": false,
       "tsumo": false,
       "fu": 110,
@@ -1010,14 +1001,6 @@
       "fromChild": 2000,
       "fromDealer": 4000,
       "name": "満貫"
-    },
-    {
-      "dealer": true,
-      "tsumo": false,
-      "fu": 110,
-      "han": 1,
-      "total": 5300,
-      "name": ""
     },
     {
       "dealer": true,
@@ -3876,14 +3859,6 @@
     },
     {
       "dealer": false,
-      "tsumo": false,
-      "fu": 110,
-      "han": 1,
-      "total": 3600,
-      "name": ""
-    },
-    {
-      "dealer": false,
       "tsumo": true,
       "fu": 110,
       "han": 6,
@@ -4357,16 +4332,6 @@
       "total": 12000,
       "each": 4000,
       "name": "満貫"
-    },
-    {
-      "dealer": false,
-      "tsumo": true,
-      "fu": 110,
-      "han": 1,
-      "total": 3600,
-      "fromChild": 900,
-      "fromDealer": 1800,
-      "name": ""
     },
     {
       "dealer": true,
