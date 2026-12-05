@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { APP_URL, select, fmt } from './helpers.js';
 
 // 計算の回帰テストはデータ駆動で行う。
-// tests/groups.json に、あり得る540通りを層化ランダムで分けた
+// tests/groups.json に、あり得る536通りを層化ランダムで分けた
 // グループA〜J（各54通り）が入っている。期待値も一緒に入っている。
 // どのグループを回すかは環境変数 TEST_GROUP で選ぶ。
 //   TEST_GROUP=A   … グループAの54通りだけ回す（ふだんはこれ）
-//   TEST_GROUP=ALL … 540通り全部回す（初めての自動テストのときだけ）
+//   TEST_GROUP=ALL … 536通り全部回す（初めての自動テストのときだけ）
 // 決めていないときは A を回す。GitHub Actions では workflow の
 // TEST_GROUP を見て、回すグループを切り替える。
 const groups = JSON.parse(readFileSync(new URL('./groups.json', import.meta.url), 'utf8'));
