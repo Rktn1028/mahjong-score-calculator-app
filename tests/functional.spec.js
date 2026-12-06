@@ -656,8 +656,9 @@ test.describe('スマホ表の固定見出しの隙間（#29・2.4／2.5）', ()
     await page.goto(APP_URL);
     await page.locator('[data-mode="table"]').click();
     const m = await page.evaluate(() => {
-      const area = document.querySelector('.tables-area');
-      area.scrollTop = 500;
+      // スクロール役はカード自身（Issue #42・2.12）
+      const card = document.querySelector('.tables-card');
+      card.scrollTop = 500;
       const head = document.querySelector('#panel-table4 .score-split .split-head');
       const th = document.querySelector('#panel-table4 .score-split .full-table thead th');
       const hb = head.getBoundingClientRect();
@@ -1011,7 +1012,9 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     await expect(option(page, 'コピーする')).toBeVisible();
   });
 
-  test('CSVは共有できる環境では共有だけが呼ばれ、ダイアログもダウンロードも出ない', async ({ page }) => {
+  test('CSVは共有できる環境では、スマホでは共有だけが呼ばれ、ダイアログもダウンロードも出ない', async ({ page }) => {
+    // 共有が本線なのはスマホだけ（PCは Issue #42・2.11 で
+    // 最初からダウンロードに変更）。このテストはスマホ幅で固定する
     await page.addInitScript(() => {
       window.__shareCalls = 0;
       Object.defineProperty(window.navigator, 'canShare', { value: () => true, configurable: true });
@@ -1020,6 +1023,7 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
         configurable: true,
       });
     });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await page.locator('[data-mode="score"]').click();
     await cell(page, 0, 0).fill('+63.5');
@@ -1036,7 +1040,8 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
   test('CSVの共有に渡すFileのtypeは "text/csv" ちょうど（charsetを付けない）', async ({ page }) => {
     // 実機で CSV 共有が常に「共有できませんでした」に倒れた件の再発防止。
     // File の type に ";charset=utf-8" が付いていると Chrome の canShare が
-    // 共有可能な形式と判定しない疑いが強い（モックは "text/csv" で実機成功）
+    // 共有可能な形式と判定しない疑いが強い（モックは "text/csv" で実機成功）。
+    // 共有の経路はスマホだけになったため（Issue #42・2.11）、スマホ幅で固定
     await page.addInitScript(() => {
       window.__sharedFileType = null;
       window.__sharedFileName = null;
@@ -1052,6 +1057,7 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
       });
       Object.defineProperty(window.navigator, 'share', { value: () => Promise.resolve(), configurable: true });
     });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await page.locator('[data-mode="score"]').click();
     await cell(page, 0, 0).fill('+63.5');
@@ -1062,15 +1068,15 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     expect(await page.evaluate(() => window.__sharedFileName)).toBe('score-sheet.csv');
   });
 
-  test('CSVは共有に失敗したら、PCではダイアログを出さず直接ダウンロードする', async ({ page }) => {
-    // canShare は true を返すが share がキャンセル以外の理由で失敗する
-    // 環境を装う。スマホではダイアログで知らせるが、PC ではダウン
-    // ロードしたファイルをそのまま開けるため、ダイアログを出さず
-    // 直接ダウンロードする（Issue #38）
+  test('CSVはPCでは共有できる環境でも共有を試さず、直接ダウンロードする（#42・2.11）', async ({ page }) => {
+    // Issue #38 では「PC も共有が本線、失敗時だけ直接ダウンロード」
+    // だったが、PC の共有シートは使いづらいとの QA 評価を受け、
+    // PC では共有を試さず最初からダウンロードに改めた（Issue #42・2.11）
     await page.addInitScript(() => {
+      window.__shareCalls = 0;
       Object.defineProperty(window.navigator, 'canShare', { value: () => true, configurable: true });
       Object.defineProperty(window.navigator, 'share', {
-        value: () => Promise.reject(new Error('share failed')),
+        value: () => { window.__shareCalls++; return Promise.resolve(); },
         configurable: true,
       });
     });
@@ -1083,6 +1089,7 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
       option(page, 'CSV').click(),
     ]);
     expect(download.suggestedFilename()).toBe('score-sheet.csv');
+    expect(await page.evaluate(() => window.__shareCalls)).toBe(0);
     await expect(page.locator('#sheet-dialog')).toBeHidden();
     await expect(page.locator('#app-toast')).toHaveText('ファイルを保存しました');
   });
@@ -1217,7 +1224,8 @@ test.describe('スコアシート（#17 追加メモ）', () => {
     await page.locator('#score-rows tr').nth(1).locator('.score-row-del').click();
     await expect(page.locator('#score-rows tr')).toHaveCount(9);
     await expect(page.locator('#score-rows tr').nth(1).locator('.score-row-label')).toHaveText('2局目');
-    await expect(cell(page, 1, 0)).toHaveValue('30');
+    // 表示は小数第1位の形にそろう（Issue #42・2.8）
+    await expect(cell(page, 1, 0)).toHaveValue('30.0');
     await expect(page.locator('#score-total-0')).toHaveText('+40.0');
   });
 
@@ -1511,5 +1519,194 @@ test.describe('スコアシート（#17・スマホ）', () => {
     await page.locator('.score-cell[data-row="0"][data-player="0"]').fill('-12.5');
     await expect(page.locator('#score-total-0')).toHaveText('-12.5');
     await expect(page.locator('#score-rank-0')).toHaveText('4位');
+  });
+});
+
+// ==== UI調整メモ4（Issue #42）の仕様 ====
+test.describe('UI調整メモ4（#42・PC）', () => {
+  const cell = (page, row, player) =>
+    page.locator(`.score-cell[data-row="${row}"][data-player="${player}"]`);
+  const option = (page, label) =>
+    page.locator('.sheet-dialog-options button', { hasText: label });
+
+  test('2.2：電卓カードと右パネルの下端がそろう', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    const m = await page.evaluate(() => {
+      const calc = document.querySelector('.calculator-card').getBoundingClientRect();
+      const area = document.querySelector('.tables-area').getBoundingClientRect();
+      return { calcBottom: calc.bottom, areaBottom: area.bottom };
+    });
+    expect(Math.abs(m.calcBottom - m.areaBottom)).toBeLessThan(1);
+  });
+
+  test('2.1：結果確定で、ハイライト行が右パネルの視野に入る', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(APP_URL);
+    // 表4の一番下の行（110符）が対象になる組み合わせ
+    await select(page, { dealer: false, tsumo: false, fu: 110, han: 2 });
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.tables-area');
+      const cellEl = area.querySelector('.score-wide .full-table td.is-highlight, .score-wide .full-table th.is-highlight');
+      const areaRect = area.getBoundingClientRect();
+      const rowRect = cellEl.closest('tr').getBoundingClientRect();
+      return { areaTop: areaRect.top, areaBottom: areaRect.bottom, rowTop: rowRect.top, rowBottom: rowRect.bottom };
+    });
+    expect(m.rowTop).toBeGreaterThanOrEqual(m.areaTop - 1);
+    expect(m.rowBottom).toBeLessThanOrEqual(m.areaBottom + 1);
+  });
+
+  test('2.13：内訳の共通部は欧文優先フォントで、コロンとスペースが半角幅になる', async ({ page }) => {
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    const family = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('.bd-common')).fontFamily);
+    expect(family).toContain('Segoe UI');
+  });
+
+  test('2.14：数え役満だけ役名の文字間隔が詰まる', async ({ page }) => {
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 13 });
+    await expect(page.locator('#hand-name')).toHaveText('数え役満');
+    await expect(page.locator('#hand-name')).toHaveClass(/tight/);
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 5 });
+    await expect(page.locator('#hand-name')).toHaveText('満貫');
+    await expect(page.locator('#hand-name')).not.toHaveClass(/tight/);
+  });
+
+  test('2.9／2.15：表の罫線はセル自身が持つ形（collapseしない）に統一される', async ({ page }) => {
+    await page.goto(APP_URL);
+    const m = await page.evaluate(() => ({
+      sheet: getComputedStyle(document.querySelector('.score-sheet-table')).borderCollapse,
+      full: getComputedStyle(document.querySelector('.full-table')).borderCollapse,
+    }));
+    expect(m.sheet).toBe('separate');
+    expect(m.full).toBe('separate');
+  });
+
+  test('2.5：矢印キーでセルを移動でき、EnterとEscで入力を終える', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).click();
+    await page.keyboard.press('ArrowDown');
+    await expect(cell(page, 1, 0)).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(cell(page, 1, 1)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(cell(page, 0, 1)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(cell(page, 0, 1)).not.toBeFocused();
+    await cell(page, 2, 2).click();
+    await page.keyboard.press('Escape');
+    await expect(cell(page, 2, 2)).not.toBeFocused();
+  });
+
+  test('2.8：入力を終えたセルは小数第1位の形にそろう', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).fill('50');
+    await cell(page, 0, 1).click();
+    await expect(cell(page, 0, 0)).toHaveValue('50.0');
+    await cell(page, 0, 1).fill('-25');
+    await cell(page, 0, 2).click();
+    await expect(cell(page, 0, 1)).toHaveValue('-25.0');
+  });
+
+  test('2.10：PDF印刷ではシートの色をそのまま出す指定になる', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await page.emulateMedia({ media: 'print' });
+    const v = await page.evaluate(() => {
+      document.body.classList.add('printing-sheet');
+      const td = document.querySelector('.score-sheet-table tbody td');
+      return getComputedStyle(td).printColorAdjust;
+    });
+    expect(v).toBe('exact');
+  });
+});
+
+test.describe('UI調整メモ4（#42・スマホ）', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const option = (page, label) =>
+    page.locator('.sheet-dialog-options button', { hasText: label });
+
+  test('2.3：引っ張って更新が止まる（overscroll-behavior）', async ({ page }) => {
+    await page.goto(APP_URL);
+    const v = await page.evaluate(() => ({
+      body: getComputedStyle(document.body).overscrollBehaviorY,
+      html: getComputedStyle(document.documentElement).overscrollBehaviorY,
+    }));
+    expect(v.body).toBe('none');
+    expect(v.html).toBe('none');
+  });
+
+  test('2.7：スコア入力欄の文字は16px（iOSの自動拡大を防ぐ）', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    const size = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('.score-cell')).fontSize);
+    expect(size).toBe('16px');
+  });
+
+  test('2.12：早見表はカード全体が残り、内側だけスクロールする', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="table"]').click();
+    const before = await page.evaluate(() =>
+      document.querySelector('.tables-card').getBoundingClientRect().top);
+    const after = await page.evaluate(() => {
+      const card = document.querySelector('.tables-card');
+      card.scrollTop = 300;
+      return {
+        top: card.getBoundingClientRect().top,
+        cardScroll: card.scrollTop,
+        areaScroll: document.querySelector('.tables-area').scrollTop,
+      };
+    });
+    expect(after.cardScroll).toBeGreaterThan(0);
+    expect(after.areaScroll).toBe(0);
+    expect(Math.abs(after.top - before)).toBeLessThan(1);
+  });
+
+  test('2.10：画像出力は合計・順位が上部にあり、最大値にハイライト色が付く', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__pngFile = null;
+      Object.defineProperty(window.navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(window.navigator, 'share', {
+        value: (data) => { window.__pngFile = data.files[0]; return Promise.resolve(); },
+        configurable: true,
+      });
+    });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await page.locator('.score-cell[data-row="0"][data-player="0"]').fill('50');
+    await page.locator('.score-cell[data-row="0"][data-player="1"]').fill('10');
+    await page.locator('#btn-score-export').click();
+    await option(page, '画像出力').click();
+    await page.waitForFunction(() => window.__pngFile !== null);
+    const px = await page.evaluate(async () => {
+      const bmp = await createImageBitmap(window.__pngFile);
+      const cv = document.createElement('canvas');
+      cv.width = bmp.width;
+      cv.height = bmp.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(bmp, 0, 0);
+      // 列幅 [64,118,118,118,118]・行高34・2倍描画。行の並びは
+      // 0:名前 1:合計 2:順位 3:1局目 … のはず
+      const at = (colCenter, rowIdx) => {
+        const d = ctx.getImageData(Math.round(colCenter * 2), Math.round((34 * rowIdx + 17) * 2), 1, 1).data;
+        return [d[0], d[1], d[2]];
+      };
+      // 文字はセルの中央に描かれるため、色の確認は左端寄りで取る
+      return {
+        headRow1: at(8, 3),    // 1局目の行見出し（緑のはず）
+        labelRow1: at(8, 1),   // 合計のラベル（緑ではなく地色のはず）
+        maxCell: at(70, 3),    // 1局目・プレイヤー1（最大値→ハイライト色）
+        plainCell: at(188, 3), // 1局目・プレイヤー2（通常の白）
+      };
+    });
+    expect(px.headRow1).toEqual([8, 74, 46]);       // --felt-deep
+    expect(px.labelRow1).toEqual([244, 247, 242]);  // --surface-2
+    expect(px.maxCell).toEqual([255, 240, 179]);    // --highlight-soft
+    expect(px.plainCell).toEqual([255, 255, 255]);
   });
 });
