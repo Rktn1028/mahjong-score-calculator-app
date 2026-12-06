@@ -134,6 +134,26 @@
          上下に同居させ、間を区切り線（.tables-divider）で分ける。
          各表のセクション自体はカードも外側の余白も持たない */
       .panel-table { margin: 0; }
+      /* 早見表カードの上下の余白は、スクロールしても常にある状態に
+         保つ（Issue #42・2.16／2.17）：カード自身のパディングを
+         外し、代わりに上端に固定される帯（::before）と末尾の
+         スペーサー（::after）で余白を作る。帯はカードの地色で
+         塗られるため、スクロール中の表が余白にのぞくこともない */
+      .card.tables-card { padding-top: 0; padding-bottom: 0; }
+      .card.tables-card::before {
+        content: "";
+        display: block;
+        position: sticky;
+        top: 0;
+        height: 18px;
+        background: var(--surface);
+        z-index: 8;
+      }
+      .card.tables-card::after {
+        content: "";
+        display: block;
+        height: 18px;
+      }
       .tables-divider {
         border-top: 1px solid var(--line);
         margin: 18px 0;
@@ -179,6 +199,20 @@
           overflow-y: auto;
           overscroll-behavior: contain;
           margin-bottom: 0;
+        }
+        /* PC でも早見表の見出し2行を固定する（Issue #42・2.17）。
+           1行目の高さは行高（1rem×1.6）とパディング（8px×2）で
+           決まる 2.6rem で、2行目はその分だけ下げて1px潜らせる。
+           余白の帯（::before）の下に固定される点はスマホと同じ */
+        .tables-card .score-wide .full-table thead tr:first-child th {
+          position: sticky;
+          top: 18px;
+          z-index: 6;
+        }
+        .tables-card .score-wide .full-table thead tr:nth-child(2) th {
+          position: sticky;
+          top: calc(2.6rem + 17px);
+          z-index: 5;
         }
       }
 
@@ -661,15 +695,11 @@
         border-left: 1px solid var(--line);
         table-layout: fixed;
       }
-      /* 表の上辺の線は、固定表示される見出し1行目（名前の行）の
-         セル自身が持つ（Issue #42・2.9 の QA 差し戻し）：表自身に
-         持たせると、スクロールで表の上端と一緒に流れていって
-         一番上の線だけ消えてしまう。骨格の線は固定行に持たせて、
-         スクロールしても常に見えるようにする */
-      .score-sheet-table thead .score-head-names th,
-      .score-sheet-table thead .score-head-names td {
-        border-top: 1px solid var(--line);
-      }
+      /* 表の上辺の線はツールバーの下辺が担う（Issue #42・2.9 の
+         再QA差し戻し）：見出し1行目のセルに持たせると、固定時に
+         ツールバーの裏へ1px潜る継ぎ目で線が隠れてしまった。
+         ツールバーは常に最上部に固定されるため、その下辺の線が
+         そのまま表の上辺として常に見える */
       .score-sheet-table th, .score-sheet-table td {
         border: none;
         border-right: 1px solid var(--line);
@@ -830,6 +860,8 @@
         background: var(--surface);
         margin: -19px 0 0;
         padding: 19px 0 10px;
+        /* 下辺の線がスコアシートの上辺を担う（Issue #42・2.9） */
+        border-bottom: 1px solid var(--line);
       }
       .score-tool-btn {
         min-height: 2.2rem;
@@ -969,6 +1001,13 @@
         body.printing-sheet .score-sheet-table td {
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
+        }
+        /* 印刷では見出しの固定表示を解除する（Issue #42・2.18）：
+           sticky のまま印刷すると、固定見出しが1局目の行に
+           重なって出力されてしまうため */
+        body.printing-sheet .score-sheet-table thead th,
+        body.printing-sheet .score-sheet-table thead td {
+          position: static !important;
         }
       }
       /* ===== モード切替による表示の出し分け（Issue #15） =====
@@ -1243,23 +1282,42 @@
          太さが違って見え、ガタガタした印象になることがある */
       .full-table {
         width: 100%;
-        border-collapse: separate;
-        border-spacing: 0;
-        border-left: 1px solid var(--line);
+        border-collapse: collapse;
         table-layout: fixed;
       }
-      /* 早見表も上辺の線は見出し1行目のセルが持つ（Issue #42・2.9 と
-         同じ考え方：スクロールしても骨格の線が消えないように） */
-      .full-table thead tr:first-child th {
-        border-top: 1px solid var(--line);
-      }
+      /* 早見表の線は collapse の格子に戻す（Issue #42・2.15 の再QA
+         差し戻し）：セル個別の線（separate 方式）は端数の位置で
+         太さが揺れて全体ががたついて見えたため、線は表の格子に
+         そろえる。ただし固定表示する見出し行だけは、固定時に
+         collapse の線が描かれないことがあるため、線をセルの
+         内側の影で持つ（下辺と右辺、1行目は上辺、左端は左辺も） */
       .full-table th, .full-table td {
-        border: none;
-        border-right: 1px solid var(--line);
-        border-bottom: 1px solid var(--line);
+        border: 1px solid var(--line);
         padding: 7px 4px;
         text-align: center;
         vertical-align: middle;
+      }
+      /* 見出し行の線は影で持つ（上のコメント参照）。本体の先頭行は
+         上辺の線を持たない（見出しの下辺の影が継ぎ目の線になる） */
+      .full-table thead th {
+        border: none;
+        box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line);
+      }
+      .full-table thead tr:first-child th {
+        box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line),
+          inset 0 1px 0 var(--line);
+      }
+      .full-table thead th:first-child {
+        box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line),
+          inset 1px 0 0 var(--line);
+      }
+      .full-table thead tr:first-child th:first-child {
+        box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line),
+          inset 0 1px 0 var(--line), inset 1px 0 0 var(--line);
+      }
+      .full-table tbody tr:first-child th,
+      .full-table tbody tr:first-child td {
+        border-top: none;
       }
       .full-table thead th.side-head {
         background: var(--felt);
@@ -1392,11 +1450,10 @@
       }
       /* スマホでは親・子の2表に分けて表示する（横スクロール回避） */
       .score-split { display: none; }
-      /* 分割表の外周に、見出しバンドと同じ緑の細枠を付ける
-         （Issue #29・2.13）：幅そのものは見出しと完全に同じだが、
-         表の外周の線が淡くて、実機では見出しの方がわずかに広く
-         見えることがあるため、輪郭をバンドとそろえて一体に見せる */
-      .score-split .full-table { box-shadow: inset 0 0 0 1px var(--felt); }
+      /* 分割表の外周の緑の細枠（Issue #29・2.13）は廃止した
+         （Issue #42・2.15 の再QA差し戻し）：格子の線と二重に
+         なり、表の外周だけ線が重なって見えたため。線は格子に
+         統一し、外周も本体と同じ線でそろえる */
       .split-head {
         margin: 0;
         background: var(--felt);
@@ -1541,15 +1598,13 @@
            端数ピクセルの隙間から背後の文字がチラ見えしないようにする。
            あわせてバンド行の角丸は、角の隙間から背後が見えるため
            固定表示の間は外す（Issue #29・2.5） */
-        /* 固定位置はカードの内側上端に密着させる（Issue #42・2.12 の
-           QA 差し戻し）：sticky の top はカードの内容領域の上端が
-           基準になるため、そのままだとカードの上パディング（18px）
-           の帯にスクロール中の表がチラ見えする。パディングの分だけ
-           負のオフセットを付け、バンドがカードの上端までせり上がって
-           帯を覆うようにする */
+        /* 固定位置はカード上部の余白（18px）の下に置く
+           （Issue #42・2.16）：余白そのものはカードの ::before の
+           帯が地色で覆って守るため、バンドは当初の余白位置のまま
+           固定され、余白に表がのぞくこともない */
         .score-split .split-head {
           position: sticky;
-          top: -18px;
+          top: 18px;
           z-index: 6;
           height: 2.3rem;
           display: flex;
@@ -1559,17 +1614,17 @@
         }
         .score-split .full-table thead th {
           position: sticky;
-          top: calc(2.3rem - 19px);
+          top: calc(2.3rem + 17px);
           z-index: 5;
         }
         .score-wide .full-table thead tr:first-child th {
           position: sticky;
-          top: -18px;
+          top: 18px;
           z-index: 6;
         }
         .score-wide .full-table thead tr:nth-child(2) th {
           position: sticky;
-          top: calc(2.6rem - 19px);
+          top: calc(2.6rem + 17px);
           z-index: 5;
         }
         /* ===== 早見表のロン／ツモ表示制御（Issue #16決定） =====
@@ -3624,8 +3679,11 @@
           var pcAreaRect = pcScroller.getBoundingClientRect();
           if (pcAreaRect.height === 0) return;
           var pcRowRect = row.getBoundingClientRect();
-          if (pcRowRect.top < pcAreaRect.top) {
-            pcScroller.scrollTop -= pcAreaRect.top - pcRowRect.top;
+          // 固定見出し（2行）と上部の余白の帯のぶんは、行が隠れない
+          // 位置までで止める（Issue #42・2.17）
+          var pcHeaderH = (table.tHead ? table.tHead.offsetHeight : 0) + 18;
+          if (pcRowRect.top < pcAreaRect.top + pcHeaderH) {
+            pcScroller.scrollTop -= pcAreaRect.top + pcHeaderH - pcRowRect.top;
           } else if (pcRowRect.bottom > pcAreaRect.bottom) {
             pcScroller.scrollTop += pcRowRect.bottom - pcAreaRect.bottom;
           }
@@ -3643,7 +3701,9 @@
         }
         var areaRect = scroller.getBoundingClientRect();
         var rowRect = row.getBoundingClientRect();
-        scroller.scrollTop += rowRect.top - areaRect.top - headerH;
+        // 上部の余白の帯（18px）のぶんも見出しの高さに含める
+        // （Issue #42・2.16）
+        scroller.scrollTop += rowRect.top - areaRect.top - headerH - 18;
       }
 
       // ---- 結果行のはみ出し対策（Issue #25・2.6） ----
