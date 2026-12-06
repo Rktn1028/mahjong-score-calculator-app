@@ -149,7 +149,11 @@
           align-items: start;
           position: relative;
         }
-        .calculator-card { margin-bottom: 0; }
+        /* 特異度を基本ルール（.card.calculator-card）にそろえて、
+           PCでは下マージンを確実に消す（Issue #42・2.2：基本ルールの
+           margin-bottom:16px が特異度で勝ち、右パネルだけ16px
+           背が高く見える不具合があった） */
+        .card.calculator-card { margin-bottom: 0; }
         .tables-area, .score-area {
           position: absolute;
           top: 0;
@@ -631,9 +635,22 @@
          列幅は colgroup で固定し（table-layout: fixed）、入力した
          文字の量で列幅や行の高さが動かないようにする（§5の原則）。
          構成はPC・スマホ共通で、スマホではサイズと密度だけ詰める */
-      .score-sheet-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      /* 罫線は collapse にせず、各セルが自分の線を持つ形にする
+         （Issue #42・2.9）：border-collapse の表では、sticky で固定した
+         見出し行の線は表側が描くため、スクロール中に線が消えて見える
+         ことがある。右と下だけセルに持たせ、外周は表の上と左で受ける */
+      .score-sheet-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        border-top: 1px solid var(--line);
+        border-left: 1px solid var(--line);
+        table-layout: fixed;
+      }
       .score-sheet-table th, .score-sheet-table td {
-        border: 1px solid var(--line);
+        border: none;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
         padding: 4px;
         text-align: center;
         vertical-align: middle;
@@ -922,6 +939,14 @@
         body.printing-sheet .score-toolbar,
         body.printing-sheet .score-row-del { display: none !important; }
         body.printing-sheet .score-area { display: block !important; }
+        /* PDFでも画面どおりの色を出す（Issue #42・2.10）：背景色は
+           印刷の既定で落ちるため、シートの色をそのまま出すよう指定する */
+        body.printing-sheet .score-area,
+        body.printing-sheet .score-sheet-table th,
+        body.printing-sheet .score-sheet-table td {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
       }
       /* ===== モード切替による表示の出し分け（Issue #15） =====
          1024px未満：パッド部分（計算パネルB＋符・翻パッド／早見表／
@@ -1065,6 +1090,10 @@
         text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 22px rgba(242, 201, 76, 0.35);
         white-space: nowrap;
       }
+      /* 数え役満だけ文字間隔を詰める（Issue #42・2.14）：4文字で
+         一番長く、結果行の横縮小（fitResultRow）が一番強く効いて
+         字が縦に細く見えるため、間隔を詰めて縮小率を下げる */
+      .result .hand-name.tight { letter-spacing: -0.02em; }
       .result .score-main {
         font-size: 2.55rem;
         font-weight: 900;
@@ -1103,6 +1132,11 @@
         height: 1.55rem;
         display: flex;
         align-items: center;
+        /* 半角文字（コロン・スペース・数字）は欧文フォントから取る
+           （Issue #42・2.13）：全体のフォント（Noto Sans JP）のままだと
+           半角のはずのコロンとスペースが全角に近い幅で描かれ、
+           「基本点: 」の後が広く見える端末があるため、欧文を優先する */
+        font-family: "Segoe UI", Roboto, Arial, "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
         font-size: 0.86rem;
         line-height: 1.5;
         white-space: nowrap;
@@ -1181,9 +1215,21 @@
       .panel-fulltable { margin-top: 0; margin-bottom: 0; }
       /* 列幅は colgroup で固定する：親の4列と子の4列を同じ幅にそろえ、符の列だけ少し細くする。
          table-layout: fixed にすると、中身の文字数に引きずられず colgroup の幅どおりになる */
-      .full-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      /* 罫線はスコアシートと同じく、各セルが自分の線を持つ形に
+         統一する（Issue #42・2.15）：collapse の境界は端数の位置で
+         太さが違って見え、ガタガタした印象になることがある */
+      .full-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        border-top: 1px solid var(--line);
+        border-left: 1px solid var(--line);
+        table-layout: fixed;
+      }
       .full-table th, .full-table td {
-        border: 1px solid var(--line);
+        border: none;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
         padding: 7px 4px;
         text-align: center;
         vertical-align: middle;
@@ -1391,6 +1437,17 @@
          エリア内部のスクロールで従来通り */
       @media (max-width: 1023px) {
         body { height: 100dvh; }
+        /* 引っ張って更新を止める（Issue #42・2.3）：入力中の状態は
+           保存されないため、誤って再読み込みされると入力もスコア
+           シートも消えてしまう。画面の端まで引っ張っても更新に
+           入らないようにする */
+        html, body { overscroll-behavior: none; }
+        /* 入力欄の文字は16px以上にする（Issue #42・2.7）：iOSは
+           16px未満の入力欄にフォーカスすると自動で拡大し、入力を
+           終えても拡大したまま戻らないことがあるため。あわせて
+           行高を固定し、文字が大きくなっても入力欄の高さ（＝固定
+           見出し行の高さ）が変わらないようにする */
+        .score-sheet-table input { font-size: 16px; line-height: 1.15; }
         .wrap {
           height: 100dvh;
           display: flex;
@@ -1429,7 +1486,17 @@
           overflow-y: auto;
           overscroll-behavior: contain;
         }
-        .layout-main[data-mode="table"] .tables-card { min-height: 100%; margin-bottom: 0; }
+        /* 早見表モードではカード自体をスクロール役にする
+           （Issue #42・2.12）：カードごとスクロールすると上部の角や
+           余白が見切れてしまうため、カードは常に全体を表示し、
+           スクロールはカードの内側だけで起きるようにする */
+        .layout-main[data-mode="table"] .tables-area { overflow: hidden; }
+        .layout-main[data-mode="table"] .tables-card {
+          height: 100%;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          margin-bottom: 0;
+        }
         .score-area {
           flex: 1 1 auto;
           min-height: 0;
@@ -2556,6 +2623,71 @@
           if (cleaned !== input.value) input.value = cleaned;
           updateScoreSheet();
         });
+        // 確定したセルは小数第1位の形にそろえる（Issue #42・2.8）：
+        // 「50」のままではなく「50.0」と表示し、合計の表記とそろえる
+        scoreRowsEl.addEventListener("focusout", function (e) {
+          var input = e.target;
+          if (!input.classList || !input.classList.contains("score-cell")) return;
+          if (!/[0-9]/.test(input.value)) return;
+          var t = parseScoreTenths(input.value);
+          var abs = Math.abs(t);
+          // 明示的に打たれた「+」は落とさない（合計の表記とCSVの
+          // 中身が、入力した形と食い違わないようにするため）
+          var sign = t < 0 ? "-" : (input.value.charAt(0) === "+" ? "+" : "");
+          var formatted = sign + Math.floor(abs / 10) + "." + (abs % 10);
+          if (formatted !== input.value) {
+            input.value = formatted;
+            updateScoreSheet();
+          }
+        });
+        // PCのキーボード操作（Issue #42・2.5）：EnterとEscで入力を
+        // 終え、矢印キーで押した方向のセルへ入力モードのまま移る
+        // （左右は行をまたいで前後のセルへ。表計算ソフトの感覚）
+        scoreRowsEl.addEventListener("keydown", function (e) {
+          var input = e.target;
+          if (!input.classList || !input.classList.contains("score-cell")) return;
+          if (e.key === "Enter") {
+            e.preventDefault();
+            input.blur();
+            return;
+          }
+          if (e.key === "Escape") {
+            input.blur();
+            return;
+          }
+          var dirs = {
+            ArrowUp: [-1, 0], ArrowDown: [1, 0],
+            ArrowLeft: [0, -1], ArrowRight: [0, 1]
+          };
+          var d = dirs[e.key];
+          if (!d) return;
+          for (var r = 0; r < scoreCellInputs.length; r++) {
+            var c = scoreCellInputs[r].indexOf(input);
+            if (c === -1) continue;
+            e.preventDefault();
+            if (d[0] === 0) {
+              var flat = [];
+              scoreCellInputs.forEach(function (rowInputs) {
+                rowInputs.forEach(function (cellInput) { flat.push(cellInput); });
+              });
+              var idx = flat.indexOf(input) + d[1];
+              if (idx >= 0 && idx < flat.length) {
+                flat[idx].focus();
+                flat[idx].select();
+              }
+            } else {
+              var nr = r + d[0];
+              if (nr >= 0 && nr < scoreCellInputs.length) {
+                var next = scoreCellInputs[nr][c];
+                if (next) {
+                  next.focus();
+                  next.select();
+                }
+              }
+            }
+            return;
+          }
+        });
         updateScoreSheet();
       }
 
@@ -2702,34 +2834,31 @@
         a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       }
-      // ファイルの受け渡しは共有シートが本線（Issue #17 で決定）。
-      // ダウンロードしたファイルは端末の関連付けの都合で開けない
-      // 場合がある（2026-12-01に実機で確認）。
+      // ファイルの受け渡しは、スマホでは共有シートが本線（Issue #17
+      // で決定）。ダウンロードしたファイルは端末の関連付けの都合で
+      // 開けない場合がある（2026-12-01に実機で確認）。
       // 前回の堅牢化では「共有できなければ自動でダウンロード」に
       // 落としていたが、KTNの実機ではその自動ダウンロード側に倒れ、
       // 開けないファイルを落とす結果になった（2026-12-02 QA・2件目）。
       // そのためスマホでは自動ダウンロードを廃止する。共有が使え
       // ない／失敗した（利用者のキャンセルを除く）ときは、ダイア
       // ログで状況を知らせ、ダウンロードは本人がそのダイアログで
-      // 明示的に選んだ場合だけ実行する。PC のみ、ダウンロードした
-      // ファイルをそのまま開けるため、ダイアログを出さず直接ダウ
-      // ンロードする（Issue #38）
+      // 明示的に選んだ場合だけ実行する。
+      // PC では共有シート自体が使いづらいとの QA 評価を受け、
+      // 共有を試さず最初からダウンロードにする（Issue #42・2.11。
+      // Issue #38 の「PC も共有が本線、失敗時だけ直接ダウンロード」
+      // から改めた）。判定は Export ダイアログと同じ 1024px の境界
       function shareExportFile(file, kindLabel) {
-        var offerDownload = function () {
-          // PC ではダイアログを出さず、そのままダウンロードする
-          // （Issue #38、KTN の調整依頼）。ダイアログの存在理由は
-          // 「スマホではダウンロードしたファイルを開けない場合が
-          // ある」ためで、PC ではそのまま開けるので確認を挟まない。
-          // 判定は Export ダイアログと同じ 1024px の境界を使う
-          if (window.matchMedia("(min-width: 1024px)").matches) {
-            try {
-              downloadBlob(file, file.name);
-              showToast("ファイルを保存しました");
-            } catch (e) {
-              showToast("保存に失敗しました");
-            }
-            return;
+        if (window.matchMedia("(min-width: 1024px)").matches) {
+          try {
+            downloadBlob(file, file.name);
+            showToast("ファイルを保存しました");
+          } catch (e) {
+            showToast("保存に失敗しました");
           }
+          return;
+        }
+        var offerDownload = function () {
           openSheetDialog({
             title: kindLabel + "を共有できませんでした",
             text: "この環境では共有シートが使えないため、ファイルはまだ渡せていません。\nダウンロードする場合は下のボタンを押してください（端末によっては、ダウンロードしたファイルを開けないことがあります）。",
@@ -2850,7 +2979,10 @@
           }]
         }, document.getElementById("btn-score-export"));
       }
-      // 画像出力（スマホ）：表をデータからキャンバスに描いて PNG にする
+      // 画像出力（スマホ）：表をデータからキャンバスに描いて PNG にする。
+      // 並びは実際のシートと同じにする（Issue #42・2.10）：合計と順位は
+      // 名前のすぐ下（表の上部）に出し、各局の最大値には1位ハイライトの
+      // 色を付け、総合1位の合計・順位は太字にする
       function exportScoreImage() {
         var names = scoreNames();
         var totals = scoreTotals();
@@ -2861,7 +2993,7 @@
           return row;
         });
         var hasAnyImg = scoreHasAnyValue();
-        var footRows = [
+        var headRows = [
           ["合計"].concat(totals.map(formatScoreTenths)),
           ["順位"].concat(totals.map(function (_, p) { return scoreRankLabel(totals, p, hasAnyImg); }))
         ];
@@ -2869,7 +3001,7 @@
         var colW = [64, 118, 118, 118, 118];
         var rowH = 34;
         var width = colW.reduce(function (a, b) { return a + b; }, 0);
-        var height = rowH * (1 + bodyRows.length + footRows.length);
+        var height = rowH * (1 + headRows.length + bodyRows.length);
         var canvas = document.createElement("canvas");
         canvas.width = width * scale;
         canvas.height = height * scale;
@@ -2883,6 +3015,7 @@
         var feltDeep = (style.getPropertyValue("--felt-deep") || "#084a2e").trim() || "#084a2e";
         var surface2 = (style.getPropertyValue("--surface-2") || "#f4f7f2").trim() || "#f4f7f2";
         var line = (style.getPropertyValue("--line") || "#d3ddd2").trim() || "#d3ddd2";
+        var highlightSoft = (style.getPropertyValue("--highlight-soft") || "#fdf3c9").trim() || "#fdf3c9";
         function drawRow(cells, y, opt) {
           var x = 0;
           cells.forEach(function (cellText, c) {
@@ -2891,7 +3024,7 @@
             ctx.strokeStyle = line;
             ctx.strokeRect(x + 0.5, y + 0.5, colW[c] - 1, rowH - 1);
             ctx.fillStyle = opt.fg(c);
-            ctx.font = opt.font;
+            ctx.font = typeof opt.font === "function" ? opt.font(c) : opt.font;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.fillText(String(cellText), x + colW[c] / 2, y + rowH / 2 + 1, colW[c] - 8);
@@ -2905,18 +3038,30 @@
           fg: function () { return "#1c2a21"; },
           font: "700 14px sans-serif"
         });
-        bodyRows.forEach(function (row, r) {
-          drawRow(row, rowH * (1 + r), {
-            bg: function (c) { return c === 0 ? feltDeep : "#ffffff"; },
-            fg: function (c) { return c === 0 ? "#ffffff" : "#1c2a21"; },
-            font: "13px sans-serif"
-          });
-        });
-        footRows.forEach(function (row, i) {
-          drawRow(row, rowH * (1 + bodyRows.length + i), {
+        headRows.forEach(function (row, i) {
+          drawRow(row, rowH * (1 + i), {
             bg: function () { return surface2; },
             fg: function () { return "#1c2a21"; },
-            font: "700 13px sans-serif"
+            font: function (c) {
+              var isFirst = c > 0 && hasAnyImg && scoreRankOf(totals, c - 1) === 1;
+              return (isFirst ? "900" : "700") + " 13px sans-serif";
+            }
+          });
+        });
+        bodyRows.forEach(function (row, r) {
+          var vals = scoreCellInputs[r].map(function (input) { return parseScoreTenths(input.value); });
+          var rowHas = scoreCellInputs[r].some(function (input) { return /[0-9]/.test(input.value); });
+          var max = Math.max.apply(null, vals);
+          drawRow(row, rowH * (1 + headRows.length + r), {
+            bg: function (c) {
+              if (c === 0) return feltDeep;
+              return rowHas && vals[c - 1] === max ? highlightSoft : "#ffffff";
+            },
+            fg: function (c) { return c === 0 ? "#ffffff" : "#1c2a21"; },
+            font: function (c) {
+              var isFirst = c > 0 && rowHas && vals[c - 1] === max;
+              return (isFirst ? "900 " : "") + "13px sans-serif";
+            }
           });
         });
         if (canvas.toBlob) {
@@ -3017,6 +3162,21 @@
             comfortPad = needPad;
           }
           if (delta > 0) scoreAreaEl.scrollTop = target;
+          // 持ち上げの上限（Issue #42・2.4）：上の方の行を選んだとき、
+          // ブラウザ側の自動スクロールと重なって、選んだセルが固定
+          // 見出し（ツールバーの帯＋名前行）の裏に隠れることがある。
+          // スクロール後に実測し、セルの上端が見出しの下端より上に
+          // 出ていたら、その分だけスクロールを戻して必ず見える
+          // 位置に収める
+          var nameTh = scoreAreaEl.querySelector(".score-head-names th");
+          var toolbar = scoreAreaEl.querySelector(".score-toolbar");
+          var headBottom = 0;
+          if (nameTh) headBottom = Math.max(headBottom, nameTh.getBoundingClientRect().bottom);
+          if (toolbar) headBottom = Math.max(headBottom, toolbar.getBoundingClientRect().bottom);
+          var cellRect = el.getBoundingClientRect();
+          if (headBottom && cellRect.top < headBottom + 2) {
+            scoreAreaEl.scrollTop -= headBottom + 2 - cellRect.top;
+          }
         };
         var scheduleScoreComfortScroll = function () {
           var token = ++comfortScrollToken;
@@ -3030,7 +3190,14 @@
             // キーボードが閉じた状態の高さを最大値として覚え直す
             if (h > baseViewportHeight) baseViewportHeight = h;
             // ビューポートが 150px 以上縮んでいたらキーボード表示中とみなす
+            var wasKeyboardOpen = keyboardOpen;
             keyboardOpen = baseViewportHeight - h > 150;
+            // キーボードが閉じたら入力モードも終える（Issue #42・2.6）：
+            // 端末によってはキーボードを閉じてもフォーカスが欄に残り、
+            // 入力中扱いが終わらないため、閉じた瞬間にフォーカスを外す
+            if (wasKeyboardOpen && !keyboardOpen && isSheetField(document.activeElement)) {
+              document.activeElement.blur();
+            }
             syncSheetEditing();
             // キーボードが開いたら、入力中セルの余裕も合わせ直す
             if (keyboardOpen) scheduleScoreComfortScroll();
@@ -3390,10 +3557,13 @@
       // ---- 早見表の自動スクロール（Issue #27・2.1、スマホ） ----
       // 結果が確定している状態で早見表モードを表示したら、ハイライトの
       // 行が固定見出しのすぐ下（ファーストビュー）に来るよう、表エリアの
-      // 内側をスクロールする。PC（両表常時表示）では行わない
+      // 内側をスクロールする。
+      // PC（Issue #42・2.1）：両表は常時表示だが、右パネルの内側で
+      // ハイライトが見切れていることがあるため、見えていないときだけ
+      // 最小限スクロールして視野に入れる（見えているときは動かさない）。
+      // スマホではスクロール役はカード自身（Issue #42・2.12）
       function scrollHighlightIntoView() {
-        if (!el.tablesArea || pcWidthQuery.matches) return;
-        if (state.mode !== "table") return;
+        if (!el.tablesArea) return;
         var isComplete =
           state.dealer !== null && state.tsumo !== null &&
           state.han !== null && state.fu !== null;
@@ -3408,6 +3578,21 @@
         var row = cell.closest("tr");
         var table = cell.closest("table");
         if (!row || !table) return;
+        if (pcWidthQuery.matches) {
+          // PC：スコアシート表示中は表が見えていないので何もしない
+          if (state.mode === "score") return;
+          var pcAreaRect = el.tablesArea.getBoundingClientRect();
+          if (pcAreaRect.height === 0) return;
+          var pcRowRect = row.getBoundingClientRect();
+          if (pcRowRect.top < pcAreaRect.top) {
+            el.tablesArea.scrollTop -= pcAreaRect.top - pcRowRect.top;
+          } else if (pcRowRect.bottom > pcAreaRect.bottom) {
+            el.tablesArea.scrollTop += pcRowRect.bottom - pcAreaRect.bottom;
+          }
+          return;
+        }
+        if (state.mode !== "table") return;
+        var scroller = el.tablesArea.querySelector(".tables-card") || el.tablesArea;
         // 固定見出しの高さ：分割表はバンド（.split-head）＋見出し行、
         // 広い表は見出し2段（thead の高さそのまま）
         var headerH = table.tHead ? table.tHead.offsetHeight : 0;
@@ -3416,9 +3601,9 @@
           var head = block.querySelector(".split-head");
           if (head) headerH += head.offsetHeight;
         }
-        var areaRect = el.tablesArea.getBoundingClientRect();
+        var areaRect = scroller.getBoundingClientRect();
         var rowRect = row.getBoundingClientRect();
-        el.tablesArea.scrollTop += rowRect.top - areaRect.top - headerH;
+        scroller.scrollTop += rowRect.top - areaRect.top - headerH;
       }
 
       // ---- 結果行のはみ出し対策（Issue #25・2.6） ----
@@ -3730,6 +3915,7 @@
           // （ヒントは 親/子 → ロン/ツモ → 符 → 翻 の順に進捗で変わる）
           el.scoreMain.textContent = "―";
           el.handName.textContent = "";
+          el.handName.classList.remove("tight");
           // 入力途中も内訳は随時反映する（Issue #29・2.8）：内訳が
           // ONの間は、決まった項目から値の入った内訳を真ん中に出し、
           // ヒントは内訳がOFFのときだけ出す（出す場所は従来通り固定）
@@ -3771,6 +3957,8 @@
 
         // 結果パネル（役名は親子とも表示する。切り上げで満貫になる場合も同じ）
         el.handName.textContent = b.name;
+        // 数え役満だけ文字間隔を詰める（Issue #42・2.14）
+        el.handName.classList.toggle("tight", b.name === "数え役満");
         // 点数は結果行の右端に置く（ツモの支払い内訳表記は廃止・Issue #25・2.4。
         // 合計点数の計算自体は従来通り）
         el.scoreMain.innerHTML = fmt(r.total) + '<span class="unit">点</span>';
