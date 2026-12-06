@@ -741,7 +741,7 @@ test.describe('内訳の枠の位置（#29・2.12）', () => {
 test.describe('見出しバンドと表の幅（#29・2.13）', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('親子見出しの幅と表の幅が一致し、表に緑の外周枠が付く', async ({ page }) => {
+  test('親子見出しの幅と表の幅が一致する（緑の外周枠は #42・2.15 で廃止）', async ({ page }) => {
     await page.goto(APP_URL);
     await page.locator('[data-mode="table"]').click();
     const m = await page.evaluate(() => {
@@ -754,7 +754,8 @@ test.describe('見出しバンドと表の幅（#29・2.13）', () => {
       };
     });
     expect(Math.abs(m.headW - m.tableW)).toBeLessThan(0.5);
-    expect(m.shadow).not.toBe('none');
+    // 外周の緑枠は格子の線と二重になるため廃止（Issue #42・2.15）
+    expect(m.shadow).toBe('none');
   });
 });
 
@@ -1553,18 +1554,55 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     expect(Math.abs(m.cardBottom - m.calcBottom)).toBeLessThan(1);
   });
 
-  test('2.9差し戻し：表の上辺の線は見出し行のセルが持つ（スクロールで消えない）', async ({ page }) => {
+  test('2.9再差し戻し：シートの上辺の線はツールバーの下辺が担う', async ({ page }) => {
     await page.goto(APP_URL);
     const m = await page.evaluate(() => ({
       sheetTable: getComputedStyle(document.querySelector('.score-sheet-table')).borderTopWidth,
       sheetHead: getComputedStyle(document.querySelector('.score-head-names th')).borderTopWidth,
-      fullTable: getComputedStyle(document.querySelector('.full-table')).borderTopWidth,
-      fullHead: getComputedStyle(document.querySelector('.full-table thead tr:first-child th')).borderTopWidth,
+      toolbar: getComputedStyle(document.querySelector('.score-toolbar')).borderBottomWidth,
     }));
     expect(m.sheetTable).toBe('0px');
-    expect(m.sheetHead).toBe('1px');
-    expect(m.fullTable).toBe('0px');
-    expect(m.fullHead).toBe('1px');
+    expect(m.sheetHead).toBe('0px');
+    expect(m.toolbar).toBe('1px');
+  });
+
+  test('2.17：PCでも早見表の見出し2行が余白の下に固定される', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    const m = await page.evaluate(() => {
+      const card = document.querySelector('.tables-card');
+      card.scrollTop = 300;
+      const cardTop = card.getBoundingClientRect().top;
+      const tr1 = document.querySelector('#panel-table4 .score-wide .full-table thead tr:first-child th');
+      const tr2 = document.querySelector('#panel-table4 .score-wide .full-table thead tr:nth-child(2) th');
+      const r1 = tr1.getBoundingClientRect();
+      const r2 = tr2.getBoundingClientRect();
+      return { gap1: r1.top - cardTop, overlap: r1.bottom - r2.top };
+    });
+    // 1行目は余白（18px＋枠1px）の下に固定され、2行目は1px潜って続く
+    expect(m.gap1).toBeGreaterThanOrEqual(17);
+    expect(m.gap1).toBeLessThanOrEqual(21);
+    expect(m.overlap).toBeGreaterThanOrEqual(0.5);
+    expect(m.overlap).toBeLessThanOrEqual(2);
+  });
+
+  test('2.18：PDF印刷では見出しの固定が解除され、1局目の行に重ならない', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await page.emulateMedia({ media: 'print' });
+    const m = await page.evaluate(() => {
+      document.body.classList.add('printing-sheet');
+      const head = document.querySelector('.score-sheet-table thead');
+      const firstRow = document.querySelector('#score-rows tr');
+      const th = document.querySelector('.score-sheet-table thead th');
+      return {
+        pos: getComputedStyle(th).position,
+        headBottom: head.getBoundingClientRect().bottom,
+        rowTop: firstRow.getBoundingClientRect().top,
+      };
+    });
+    expect(m.pos).toBe('static');
+    expect(m.rowTop).toBeGreaterThanOrEqual(m.headBottom - 0.5);
   });
 
   test('2.1：結果確定で、ハイライト行が右パネルの視野に入る', async ({ page }) => {
@@ -1574,13 +1612,20 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     await select(page, { dealer: false, tsumo: false, fu: 110, han: 2 });
     const m = await page.evaluate(() => {
       const area = document.querySelector('.tables-area');
-      const cellEl = area.querySelector('.score-wide .full-table td.is-highlight, .score-wide .full-table th.is-highlight');
+      const cellEl = area.querySelector('.score-wide .full-table tbody td.is-highlight');
       const areaRect = area.getBoundingClientRect();
       const rowRect = cellEl.closest('tr').getBoundingClientRect();
-      return { areaTop: areaRect.top, areaBottom: areaRect.bottom, rowTop: rowRect.top, rowBottom: rowRect.bottom };
+      const head = area.querySelector('.score-wide .full-table thead');
+      return {
+        areaTop: areaRect.top, areaBottom: areaRect.bottom,
+        rowTop: rowRect.top, rowBottom: rowRect.bottom,
+        headBottom: head.getBoundingClientRect().bottom,
+      };
     });
     expect(m.rowTop).toBeGreaterThanOrEqual(m.areaTop - 1);
     expect(m.rowBottom).toBeLessThanOrEqual(m.areaBottom + 1);
+    // 固定見出し（2.17）の裏に隠れていないこと
+    expect(m.rowTop).toBeGreaterThanOrEqual(m.headBottom - 1);
   });
 
   test('2.13：内訳の共通部は欧文優先フォントで、コロンとスペースが半角幅になる', async ({ page }) => {
@@ -1601,14 +1646,26 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     await expect(page.locator('#hand-name')).not.toHaveClass(/tight/);
   });
 
-  test('2.9／2.15：表の罫線はセル自身が持つ形（collapseしない）に統一される', async ({ page }) => {
+  test('2.15再差し戻し：早見表の線は格子（collapse）にそろい、見出し行だけ影で線を持つ', async ({ page }) => {
     await page.goto(APP_URL);
-    const m = await page.evaluate(() => ({
-      sheet: getComputedStyle(document.querySelector('.score-sheet-table')).borderCollapse,
-      full: getComputedStyle(document.querySelector('.full-table')).borderCollapse,
-    }));
+    const m = await page.evaluate(() => {
+      const head = document.querySelector('.full-table thead th');
+      const body = document.querySelector('.full-table tbody tr:nth-child(2) td');
+      return {
+        sheet: getComputedStyle(document.querySelector('.score-sheet-table')).borderCollapse,
+        full: getComputedStyle(document.querySelector('.full-table')).borderCollapse,
+        headBorder: getComputedStyle(head).borderTopWidth,
+        headShadow: getComputedStyle(head).boxShadow,
+        bodyBorder: getComputedStyle(body).borderTopWidth,
+        splitShadow: getComputedStyle(document.querySelector('.score-split .full-table')).boxShadow,
+      };
+    });
     expect(m.sheet).toBe('separate');
-    expect(m.full).toBe('separate');
+    expect(m.full).toBe('collapse');
+    expect(m.headBorder).toBe('0px');
+    expect(m.headShadow).not.toBe('none');
+    expect(m.bodyBorder).toBe('1px');
+    expect(m.splitShadow).toBe('none');
   });
 
   test('2.5：矢印キーでセルを移動でき、EnterとEscで入力を終える', async ({ page }) => {
@@ -1694,19 +1751,26 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
     expect(Math.abs(after.top - before)).toBeLessThan(1);
   });
 
-  test('2.12差し戻し：固定バンドはカードの上端に密着し、上の帯に表がチラ見えしない', async ({ page }) => {
+  test('2.16：カード上部の余白はスクロールしても残り、余白に表がのぞかない', async ({ page }) => {
     await page.goto(APP_URL);
     await page.locator('[data-mode="table"]').click();
-    const gap = await page.evaluate(() => {
+    const m = await page.evaluate(() => {
       const card = document.querySelector('.tables-card');
       card.scrollTop = 400;
-      const cardTop = card.getBoundingClientRect().top;
+      const cardR = card.getBoundingClientRect();
       const head = document.querySelector('#panel-table4 .split-head');
-      return head.getBoundingClientRect().top - cardTop;
+      const el = document.elementFromPoint(
+        cardR.left + cardR.width / 2, cardR.top + 9);
+      return {
+        gap: head.getBoundingClientRect().top - cardR.top,
+        stripHit: el ? String(el.className) : '',
+      };
     });
-    // バンドの上端＝カードの上端（枠の1px分だけ内側）
-    expect(gap).toBeGreaterThanOrEqual(0);
-    expect(gap).toBeLessThanOrEqual(2);
+    // バンドは余白（18px＋枠1px）の下に固定される
+    expect(m.gap).toBeGreaterThanOrEqual(17);
+    expect(m.gap).toBeLessThanOrEqual(21);
+    // 余白の帯のヒット先はカード自身（＝地色の帯が覆っている）
+    expect(m.stripHit).toContain('tables-card');
   });
 
   test('2.10：画像出力は合計・順位が上部にあり、最大値にハイライト色が付く', async ({ page }) => {
