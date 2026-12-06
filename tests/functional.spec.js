@@ -1529,15 +1529,42 @@ test.describe('UI調整メモ4（#42・PC）', () => {
   const option = (page, label) =>
     page.locator('.sheet-dialog-options button', { hasText: label });
 
-  test('2.2：電卓カードと右パネルの下端がそろう', async ({ page }) => {
+  test('2.2：カードの枠は固定で、最下部までスクロールしても下端が電卓とそろう', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(APP_URL);
     const m = await page.evaluate(() => {
+      const card = document.querySelector('.tables-card');
+      card.scrollTop = card.scrollHeight;
+      const cardR = card.getBoundingClientRect();
       const calc = document.querySelector('.calculator-card').getBoundingClientRect();
       const area = document.querySelector('.tables-area').getBoundingClientRect();
-      return { calcBottom: calc.bottom, areaBottom: area.bottom };
+      return {
+        cardTop: cardR.top, cardBottom: cardR.bottom,
+        calcBottom: calc.bottom, areaTop: area.top, areaBottom: area.bottom,
+        cardScroll: card.scrollTop,
+        areaScroll: document.querySelector('.tables-area').scrollTop,
+      };
     });
-    expect(Math.abs(m.calcBottom - m.areaBottom)).toBeLessThan(1);
+    // スクロール役はカードの内側だけ。枠（カードの上下）は動かない
+    expect(m.cardScroll).toBeGreaterThan(0);
+    expect(m.areaScroll).toBe(0);
+    expect(Math.abs(m.cardTop - m.areaTop)).toBeLessThan(1);
+    expect(Math.abs(m.cardBottom - m.areaBottom)).toBeLessThan(1);
+    expect(Math.abs(m.cardBottom - m.calcBottom)).toBeLessThan(1);
+  });
+
+  test('2.9差し戻し：表の上辺の線は見出し行のセルが持つ（スクロールで消えない）', async ({ page }) => {
+    await page.goto(APP_URL);
+    const m = await page.evaluate(() => ({
+      sheetTable: getComputedStyle(document.querySelector('.score-sheet-table')).borderTopWidth,
+      sheetHead: getComputedStyle(document.querySelector('.score-head-names th')).borderTopWidth,
+      fullTable: getComputedStyle(document.querySelector('.full-table')).borderTopWidth,
+      fullHead: getComputedStyle(document.querySelector('.full-table thead tr:first-child th')).borderTopWidth,
+    }));
+    expect(m.sheetTable).toBe('0px');
+    expect(m.sheetHead).toBe('1px');
+    expect(m.fullTable).toBe('0px');
+    expect(m.fullHead).toBe('1px');
   });
 
   test('2.1：結果確定で、ハイライト行が右パネルの視野に入る', async ({ page }) => {
@@ -1667,6 +1694,21 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
     expect(Math.abs(after.top - before)).toBeLessThan(1);
   });
 
+  test('2.12差し戻し：固定バンドはカードの上端に密着し、上の帯に表がチラ見えしない', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="table"]').click();
+    const gap = await page.evaluate(() => {
+      const card = document.querySelector('.tables-card');
+      card.scrollTop = 400;
+      const cardTop = card.getBoundingClientRect().top;
+      const head = document.querySelector('#panel-table4 .split-head');
+      return head.getBoundingClientRect().top - cardTop;
+    });
+    // バンドの上端＝カードの上端（枠の1px分だけ内側）
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(2);
+  });
+
   test('2.10：画像出力は合計・順位が上部にあり、最大値にハイライト色が付く', async ({ page }) => {
     await page.addInitScript(() => {
       window.__pngFile = null;
@@ -1702,11 +1744,17 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
         labelRow1: at(8, 1),   // 合計のラベル（緑ではなく地色のはず）
         maxCell: at(70, 3),    // 1局目・プレイヤー1（最大値→ハイライト色）
         plainCell: at(188, 3), // 1局目・プレイヤー2（通常の白）
+        totalTop: at(70, 1),   // 合計・プレイヤー1（総合1位→ハイライト色）
+        rankTop: at(70, 2),    // 順位・プレイヤー1（総合1位→ハイライト色）
+        totalOther: at(188, 1), // 合計・プレイヤー2（地色のまま）
       };
     });
     expect(px.headRow1).toEqual([8, 74, 46]);       // --felt-deep
     expect(px.labelRow1).toEqual([244, 247, 242]);  // --surface-2
     expect(px.maxCell).toEqual([255, 240, 179]);    // --highlight-soft
     expect(px.plainCell).toEqual([255, 255, 255]);
+    expect(px.totalTop).toEqual([255, 240, 179]);   // --highlight-soft
+    expect(px.rankTop).toEqual([255, 240, 179]);    // --highlight-soft
+    expect(px.totalOther).toEqual([244, 247, 242]); // --surface-2
   });
 });
