@@ -120,6 +120,8 @@
       }
       @media print {
         .tables-area, .score-area { max-height: none; overflow: visible; position: static; width: auto; }
+        /* 印刷では内側スクロールのカードも全量出す（Issue #42・2.2） */
+        .tables-card { height: auto; overflow: visible; }
       }
 
       /* ===== レイアウト：電卓カード（左）＋早見表パネル（右） ===== */
@@ -160,9 +162,22 @@
           right: 0;
           bottom: 0;
           width: calc(100% - 27rem - 16px);
+          margin-bottom: 0;
+        }
+        .score-area {
           overflow-y: auto;
           overscroll-behavior: contain;
           padding-right: 2px;
+        }
+        /* PC でもカードの枠は固定し、スクロールはカードの内側だけ
+           （Issue #42・2.2 の QA 差し戻し）：エリア側をスクロール役に
+           すると、カードの下マージンの分だけ最下部でカードの下端が
+           電卓の下端より上に浮く。スマホ（2.12）と同じ構造にそろえる */
+        .tables-area { overflow: hidden; }
+        .tables-card {
+          height: 100%;
+          overflow-y: auto;
+          overscroll-behavior: contain;
           margin-bottom: 0;
         }
       }
@@ -643,9 +658,17 @@
         width: 100%;
         border-collapse: separate;
         border-spacing: 0;
-        border-top: 1px solid var(--line);
         border-left: 1px solid var(--line);
         table-layout: fixed;
+      }
+      /* 表の上辺の線は、固定表示される見出し1行目（名前の行）の
+         セル自身が持つ（Issue #42・2.9 の QA 差し戻し）：表自身に
+         持たせると、スクロールで表の上端と一緒に流れていって
+         一番上の線だけ消えてしまう。骨格の線は固定行に持たせて、
+         スクロールしても常に見えるようにする */
+      .score-sheet-table thead .score-head-names th,
+      .score-sheet-table thead .score-head-names td {
+        border-top: 1px solid var(--line);
       }
       .score-sheet-table th, .score-sheet-table td {
         border: none;
@@ -1222,9 +1245,13 @@
         width: 100%;
         border-collapse: separate;
         border-spacing: 0;
-        border-top: 1px solid var(--line);
         border-left: 1px solid var(--line);
         table-layout: fixed;
+      }
+      /* 早見表も上辺の線は見出し1行目のセルが持つ（Issue #42・2.9 と
+         同じ考え方：スクロールしても骨格の線が消えないように） */
+      .full-table thead tr:first-child th {
+        border-top: 1px solid var(--line);
       }
       .full-table th, .full-table td {
         border: none;
@@ -1514,9 +1541,15 @@
            端数ピクセルの隙間から背後の文字がチラ見えしないようにする。
            あわせてバンド行の角丸は、角の隙間から背後が見えるため
            固定表示の間は外す（Issue #29・2.5） */
+        /* 固定位置はカードの内側上端に密着させる（Issue #42・2.12 の
+           QA 差し戻し）：sticky の top はカードの内容領域の上端が
+           基準になるため、そのままだとカードの上パディング（18px）
+           の帯にスクロール中の表がチラ見えする。パディングの分だけ
+           負のオフセットを付け、バンドがカードの上端までせり上がって
+           帯を覆うようにする */
         .score-split .split-head {
           position: sticky;
-          top: 0;
+          top: -18px;
           z-index: 6;
           height: 2.3rem;
           display: flex;
@@ -1526,17 +1559,17 @@
         }
         .score-split .full-table thead th {
           position: sticky;
-          top: calc(2.3rem - 1px);
+          top: calc(2.3rem - 19px);
           z-index: 5;
         }
         .score-wide .full-table thead tr:first-child th {
           position: sticky;
-          top: 0;
+          top: -18px;
           z-index: 6;
         }
         .score-wide .full-table thead tr:nth-child(2) th {
           position: sticky;
-          top: calc(2.6rem - 1px);
+          top: calc(2.6rem - 19px);
           z-index: 5;
         }
         /* ===== 早見表のロン／ツモ表示制御（Issue #16決定） =====
@@ -3040,7 +3073,12 @@
         });
         headRows.forEach(function (row, i) {
           drawRow(row, rowH * (1 + i), {
-            bg: function () { return surface2; },
+            // 実際のシートと同じく、総合1位の合計・順位セルには
+            // ハイライト色を付ける（Issue #42・2.10 の QA 差し戻し）
+            bg: function (c) {
+              var isFirst = c > 0 && hasAnyImg && scoreRankOf(totals, c - 1) === 1;
+              return isFirst ? highlightSoft : surface2;
+            },
             fg: function () { return "#1c2a21"; },
             font: function (c) {
               var isFirst = c > 0 && hasAnyImg && scoreRankOf(totals, c - 1) === 1;
@@ -3579,15 +3617,17 @@
         var table = cell.closest("table");
         if (!row || !table) return;
         if (pcWidthQuery.matches) {
-          // PC：スコアシート表示中は表が見えていないので何もしない
+          // PC：スコアシート表示中は表が見えていないので何もしない。
+          // スクロール役はエリアではなくカード自身（Issue #42・2.2）
           if (state.mode === "score") return;
-          var pcAreaRect = el.tablesArea.getBoundingClientRect();
+          var pcScroller = el.tablesArea.querySelector(".tables-card") || el.tablesArea;
+          var pcAreaRect = pcScroller.getBoundingClientRect();
           if (pcAreaRect.height === 0) return;
           var pcRowRect = row.getBoundingClientRect();
           if (pcRowRect.top < pcAreaRect.top) {
-            el.tablesArea.scrollTop -= pcAreaRect.top - pcRowRect.top;
+            pcScroller.scrollTop -= pcAreaRect.top - pcRowRect.top;
           } else if (pcRowRect.bottom > pcAreaRect.bottom) {
-            el.tablesArea.scrollTop += pcRowRect.bottom - pcAreaRect.bottom;
+            pcScroller.scrollTop += pcRowRect.bottom - pcAreaRect.bottom;
           }
           return;
         }
