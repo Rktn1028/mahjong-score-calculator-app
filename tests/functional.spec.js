@@ -1282,14 +1282,11 @@ test.describe('スコアシート（#17 追加メモ）', () => {
     // ツールバーがスクロール領域の上端に張り付き、その下に名前行が
     // 継ぎ目なく続き、合計・順位が続く（Issue #17 再確認・2件目）
     expect(Math.abs(m.toolbarTop - m.areaTop)).toBeLessThan(2);
-    expect(m.toolbarBottom - m.namesTop).toBeGreaterThanOrEqual(0.5);
-    expect(m.toolbarBottom - m.namesTop).toBeLessThanOrEqual(2);
-    // 継ぎ目は隙間ではなく、下の行が上の行の裏に1px潜る重なり
-    // （端末側の丸めで隙間が開いて緑がチラつく事故の再発防止）
-    expect(m.namesBottom - m.totalTop).toBeGreaterThanOrEqual(0.5);
-    expect(m.namesBottom - m.totalTop).toBeLessThanOrEqual(2);
-    expect(m.totalBottom - m.rankTop).toBeGreaterThanOrEqual(0.5);
-    expect(m.totalBottom - m.rankTop).toBeLessThanOrEqual(2);
+    // 継ぎ目は隙間でも重なりでもなく、静止時の積み上げと一致する
+    // （潜らせは固定時の寸法変化の原因として Issue #42・2.19 で廃止）
+    expect(Math.abs(m.toolbarBottom - m.namesTop)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(m.namesBottom - m.totalTop)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(m.totalBottom - m.rankTop)).toBeLessThanOrEqual(0.6);
     // 見出しの上の帯に、スクロール中の入力セルがのぞいていないこと
     const band = await page.evaluate(() => {
       const area = document.querySelector('.score-area');
@@ -1389,14 +1386,10 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     expect(m.scrollTop).toBeGreaterThan(0);
     // ツールバーが上端に固定され、その下に見出し3行が続く
     expect(Math.abs(m.toolbarTop - m.areaTop)).toBeLessThan(2);
-    expect(m.toolbarBottom - m.namesTop).toBeGreaterThanOrEqual(0.5);
-    expect(m.toolbarBottom - m.namesTop).toBeLessThanOrEqual(2);
-    // 継ぎ目は隙間ではなく、下の行が上の行の裏に1px潜る重なり
-    // （端末側の丸めで隙間が開いて緑がチラつく事故の再発防止）
-    expect(m.namesBottom - m.totalTop).toBeGreaterThanOrEqual(0.5);
-    expect(m.namesBottom - m.totalTop).toBeLessThanOrEqual(2);
-    expect(m.totalBottom - m.rankTop).toBeGreaterThanOrEqual(0.5);
-    expect(m.totalBottom - m.rankTop).toBeLessThanOrEqual(2);
+    // 継ぎ目は静止時の積み上げと一致する（Issue #42・2.19）
+    expect(Math.abs(m.toolbarBottom - m.namesTop)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(m.namesBottom - m.totalTop)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(m.totalBottom - m.rankTop)).toBeLessThanOrEqual(0.6);
   });
 
   test('Exportダイアログの先頭は画像出力（スマホ）', async ({ page }) => {
@@ -1577,13 +1570,13 @@ test.describe('UI調整メモ4（#42・PC）', () => {
       const tr2 = document.querySelector('#panel-table4 .score-wide .full-table thead tr:nth-child(2) th');
       const r1 = tr1.getBoundingClientRect();
       const r2 = tr2.getBoundingClientRect();
-      return { gap1: r1.top - cardTop, overlap: r1.bottom - r2.top };
+      return { gap1: r1.top - cardTop, seam: r2.top - r1.bottom };
     });
-    // 1行目は余白（18px＋枠1px）の下に固定され、2行目は1px潜って続く
+    // 1行目は余白（18px＋枠1px）の下に固定され、2行目は隙間も
+    // 重なりもなく続く（潜らせは Issue #42・2.19 で廃止）
     expect(m.gap1).toBeGreaterThanOrEqual(17);
     expect(m.gap1).toBeLessThanOrEqual(21);
-    expect(m.overlap).toBeGreaterThanOrEqual(0.5);
-    expect(m.overlap).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.seam)).toBeLessThanOrEqual(0.6);
   });
 
   test('2.18：PDF印刷では見出しの固定が解除され、1局目の行に重ならない', async ({ page }) => {
@@ -1646,7 +1639,7 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     await expect(page.locator('#hand-name')).not.toHaveClass(/tight/);
   });
 
-  test('2.15再差し戻し：早見表の線は格子（collapse）にそろい、見出し行だけ影で線を持つ', async ({ page }) => {
+  test('2.15再々差し戻し：早見表の線はセル個別の実線に統一され、見出しも本体も同じ描かれ方をする', async ({ page }) => {
     await page.goto(APP_URL);
     const m = await page.evaluate(() => {
       const head = document.querySelector('.full-table thead th');
@@ -1654,18 +1647,56 @@ test.describe('UI調整メモ4（#42・PC）', () => {
       return {
         sheet: getComputedStyle(document.querySelector('.score-sheet-table')).borderCollapse,
         full: getComputedStyle(document.querySelector('.full-table')).borderCollapse,
-        headBorder: getComputedStyle(head).borderTopWidth,
+        headBorder: getComputedStyle(head).borderBottomWidth,
         headShadow: getComputedStyle(head).boxShadow,
-        bodyBorder: getComputedStyle(body).borderTopWidth,
+        bodyBorder: getComputedStyle(body).borderBottomWidth,
         splitShadow: getComputedStyle(document.querySelector('.score-split .full-table')).boxShadow,
       };
     });
     expect(m.sheet).toBe('separate');
-    expect(m.full).toBe('collapse');
-    expect(m.headBorder).toBe('0px');
-    expect(m.headShadow).not.toBe('none');
+    expect(m.full).toBe('separate');
+    expect(m.headBorder).toBe('1px');
+    expect(m.headShadow).toBe('none');
     expect(m.bodyBorder).toBe('1px');
     expect(m.splitShadow).toBe('none');
+  });
+
+  test('2.19：固定見出しは、固定された瞬間もスクロール中も静止時と同じ寸法を保つ', async ({ page }) => {
+    // スコアシート（PC）：見出し3行の合計高が静止時＝固定時で一致する
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '行追加' }).click();
+    const sheet = await page.evaluate(async () => {
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      const area = document.querySelector('.score-area');
+      const nameTh = document.querySelector('.score-head-names th');
+      const rankTd = document.querySelector('.score-head-rank td');
+      const span = () => rankTd.getBoundingClientRect().bottom - nameTh.getBoundingClientRect().top;
+      area.scrollTop = 0; await sleep(60);
+      const rest = span();
+      const stuck = [];
+      for (const y of [40, 120, 240]) { area.scrollTop = y; await sleep(60); stuck.push(span()); }
+      area.scrollTop = 0;
+      return { rest, stuck };
+    });
+    for (const s of sheet.stuck) expect(Math.abs(s - sheet.rest)).toBeLessThanOrEqual(0.6);
+    // 早見表（PC）：見出し2行の合計高も同じく一致する
+    await page.goto(APP_URL);
+    const wide = await page.evaluate(async () => {
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      const card = document.querySelector('.tables-card');
+      const tr1 = document.querySelector('#panel-table4 .score-wide .full-table thead tr:first-child th');
+      const tr2 = document.querySelector('#panel-table4 .score-wide .full-table thead tr:nth-child(2) th');
+      const span = () => tr2.getBoundingClientRect().bottom - tr1.getBoundingClientRect().top;
+      card.scrollTop = 0; await sleep(60);
+      const rest = span();
+      const stuck = [];
+      for (const y of [60, 300]) { card.scrollTop = y; await sleep(60); stuck.push(span()); }
+      card.scrollTop = 0;
+      return { rest, stuck };
+    });
+    for (const s of wide.stuck) expect(Math.abs(s - wide.rest)).toBeLessThanOrEqual(0.6);
   });
 
   test('2.5：矢印キーでセルを移動でき、EnterとEscで入力を終える', async ({ page }) => {
