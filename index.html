@@ -201,8 +201,6 @@
           margin-bottom: 0;
         }
         /* PC でも早見表の見出し2行を固定する（Issue #42・2.17）。
-           1行目の高さは行高（1rem×1.6）とパディング（8px×2）で
-           決まる 2.6rem で、2行目はその分だけ下げて1px潜らせる。
            余白の帯（::before）の下に固定される点はスマホと同じ */
         .tables-card .score-wide .full-table thead tr:first-child th {
           position: sticky;
@@ -211,7 +209,11 @@
         }
         .tables-card .score-wide .full-table thead tr:nth-child(2) th {
           position: sticky;
-          top: calc(2.6rem + 17px);
+          /* 2行目の位置は1行目の実高（行高1.6rem＋パディング16px
+             ＋線2px＝1.6rem＋18px）と一致させる（Issue #42・2.19）：
+             潜らせる従来値は、固定された瞬間に見出しが縮んで
+             見える原因だった */
+          top: calc(1.6rem + 36px);
           z-index: 5;
         }
       }
@@ -723,6 +725,11 @@
         font-weight: 700;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
+        /* 行の高さは宣言値（2.15rem）に固定する（Issue #42・2.19）：
+           既定の行間だと中身の高さが宣言値をわずかに上回り、行が
+           伸びて固定位置の積み上げとずれるため、行間を詰めて
+           中身を宣言値の内側に収める */
+        line-height: 1.45;
       }
       /* 見出し3行（名前・合計・順位）はスクロールしても固定する
          （Issue #17 追加メモ12）。行の高さは固定値でそろえ、
@@ -733,10 +740,10 @@
         position: sticky;
         z-index: 5;
       }
-      /* 継ぎ目対策（Issue #17 QA・3件目）：下の行を上の行の裏に
-         1pxずつ潜らせて重ねるため、重なり順も行ごとに段を付ける
-         （名前行が一番上、順位行が一番下）。潜らせ量は下の
-         sticky オフセット側で調整する */
+      /* 重なり順は行ごとに段を付ける（名前行が一番上、順位行が
+         一番下）。継ぎ目の潜らせは Issue #42・2.19 で廃止し、
+         固定位置は静止時の積み上げと一致させている（下の
+         sticky オフセット側のコメント参照） */
       .score-sheet-table thead .score-head-names th { z-index: 7; }
       .score-sheet-table thead .score-head-total th,
       .score-sheet-table thead .score-head-total td { z-index: 6; }
@@ -818,26 +825,28 @@
          ＝19px下）になるため、そのぶんを差し引いて見出しをカードの
          上端にそろえる。差し引かないと、見出しの上の帯にスクロール
          中の行がのぞいて見える。
-         あわせて、行同士の継ぎ目では下の行を上の行の裏に1pxずつ
-         潜らせる（合計行は-1px、順位行は-2px）。行の高さ（rem）を
-         そのまま積み上げるだけだと、端末側の丸めで継ぎ目に髪の毛
-         ほどの隙間が開き、スクロール中の緑の行見出しがチラッと
-         覗く（Issue #17 QA・3件目。Issue #29・2.4 と同じ考え方）。
          ツールバーも固定表示にしたため（Issue #17 再確認・2件目）、
-         見出し3行はツールバーの帯（19px＋2.2rem＋10px）の分だけ
-         下へずらし、帯との継ぎ目も同じく1px潜らせる */
-      .score-sheet-table thead .score-head-names th { top: calc(2.2rem + 9px); }
+         見出し3行はツールバーの帯の分だけ下へずらす。帯の実高は
+         「上パディング19px−負マージン19px＋ボタン2.2rem＋下
+         パディング10px＋下辺の線1px」＝2.2rem＋11px で、固定位置は
+         静止時の積み上がりと正確に一致させる（Issue #42・2.19）。
+         従来の「1pxずつ潜らせる」継ぎ目は、固定された瞬間に見出し
+         全体が数px縮んで見える（実測で最大約4.2px）原因だったため
+         廃止し、各行の高さが宣言値どおりに確定する形（合計・順位
+         行の行間調整）に変えた。継ぎ目の隙間は、積み上げが実寸と
+         一致することで髪の毛以下（0.02px未満）に収まる */
+      .score-sheet-table thead .score-head-names th { top: calc(2.2rem + 11px); }
       .score-sheet-table thead .score-head-total th,
-      .score-sheet-table thead .score-head-total td { top: calc(4.8rem + 8px); }
+      .score-sheet-table thead .score-head-total td { top: calc(4.8rem + 11px); }
       .score-sheet-table thead .score-head-rank th,
-      .score-sheet-table thead .score-head-rank td { top: calc(6.95rem + 7px); }
+      .score-sheet-table thead .score-head-rank td { top: calc(6.95rem + 11px); }
       @media (max-width: 760px) {
         /* スマホは見出し行の高さが詰まるぶん、ずらし量も詰めた値で
-           同じ19px補正と1pxずつの潜らせをする（ツールバーの帯は共通） */
+           同じ帯補正（+11px）をする（ツールバーの帯は共通） */
         .score-sheet-table thead .score-head-total th,
-        .score-sheet-table thead .score-head-total td { top: calc(4.45rem + 8px); }
+        .score-sheet-table thead .score-head-total td { top: calc(4.45rem + 11px); }
         .score-sheet-table thead .score-head-rank th,
-        .score-sheet-table thead .score-head-rank td { top: calc(6.25rem + 7px); }
+        .score-sheet-table thead .score-head-rank td { top: calc(6.25rem + 11px); }
       }
       /* ===== スコアシートのツールバーとダイアログ（Issue #17 ブラッシュアップ） =====
          行追加／Export／Clear をシートの右上に置く。シートの Clear は
@@ -1282,42 +1291,31 @@
          太さが違って見え、ガタガタした印象になることがある */
       .full-table {
         width: 100%;
-        border-collapse: collapse;
+        border-collapse: separate;
+        border-spacing: 0;
         table-layout: fixed;
       }
-      /* 早見表の線は collapse の格子に戻す（Issue #42・2.15 の再QA
-         差し戻し）：セル個別の線（separate 方式）は端数の位置で
-         太さが揺れて全体ががたついて見えたため、線は表の格子に
-         そろえる。ただし固定表示する見出し行だけは、固定時に
-         collapse の線が描かれないことがあるため、線をセルの
-         内側の影で持つ（下辺と右辺、1行目は上辺、左端は左辺も） */
+      /* 早見表の線はセル個別の線（separate 方式）に統一する
+         （Issue #42・2.15 の再々QA差し戻し）：collapse の格子＋
+         見出し行だけ影の線、では線の描かれ方（格子の中央に乗る線と
+         セル内側の影の線）が見出しと本体で食い違い、全体の統一感が
+         出なかった。スコアシートと同じく、全セルが右辺と下辺に
+         実線を持ち、外周の上辺・左辺は先頭行・先頭列が持つ形に
+         そろえる。固定表示する見出し行も、線がセルと一緒に動く
+         ため固定時に線が外れない */
       .full-table th, .full-table td {
-        border: 1px solid var(--line);
+        border: none;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
         padding: 7px 4px;
         text-align: center;
         vertical-align: middle;
       }
-      /* 見出し行の線は影で持つ（上のコメント参照）。本体の先頭行は
-         上辺の線を持たない（見出しの下辺の影が継ぎ目の線になる） */
-      .full-table thead th {
-        border: none;
-        box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line);
-      }
       .full-table thead tr:first-child th {
-        box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line),
-          inset 0 1px 0 var(--line);
+        border-top: 1px solid var(--line);
       }
-      .full-table thead th:first-child {
-        box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line),
-          inset 1px 0 0 var(--line);
-      }
-      .full-table thead tr:first-child th:first-child {
-        box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line),
-          inset 0 1px 0 var(--line), inset 1px 0 0 var(--line);
-      }
-      .full-table tbody tr:first-child th,
-      .full-table tbody tr:first-child td {
-        border-top: none;
+      .full-table th:first-child, .full-table td:first-child {
+        border-left: 1px solid var(--line);
       }
       .full-table thead th.side-head {
         background: var(--felt);
@@ -1614,7 +1612,8 @@
         }
         .score-split .full-table thead th {
           position: sticky;
-          top: calc(2.3rem + 17px);
+          /* 静止時の積み上がりと一致させる（Issue #42・2.19） */
+          top: calc(2.3rem + 18px);
           z-index: 5;
         }
         .score-wide .full-table thead tr:first-child th {
@@ -1624,7 +1623,9 @@
         }
         .score-wide .full-table thead tr:nth-child(2) th {
           position: sticky;
-          top: calc(2.6rem + 17px);
+          /* 1行目の実高（1.6rem＋18px）と一致させる
+             （Issue #42・2.19） */
+          top: calc(1.6rem + 36px);
           z-index: 5;
         }
         /* ===== 早見表のロン／ツモ表示制御（Issue #16決定） =====
