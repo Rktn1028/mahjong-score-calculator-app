@@ -28,6 +28,11 @@
         --ink: #1d2b23;
         --muted: #5c6f63;
         --line: #d3ddd2;
+        /* 表のレギュレーション（Issue #49）：枠線はほぼ黒の濃緑、
+           見出しの地色は薄い緑（帯／符・局名）にする */
+        --frame: #03170c;
+        --head: #c8e2cd;
+        --head-deep: #a5cba9;
         --felt: #0d5c39;
         --felt-deep: #084a2e;
         --felt-ink: #f5f1e3;
@@ -64,6 +69,11 @@
         --ink: #e9f1ea;
         --muted: #9db3a4;
         --line: #2c3f33;
+        /* ダークでは枠線・見出し地色も暗い地で読める値にする
+           （役割はライトと同じ：枠は地色より一段際立つ色） */
+        --frame: #b9cfbe;
+        --head: #17452c;
+        --head-deep: #1d5a39;
         --felt: #0e6b41;
         --felt-deep: #093d26;
         --felt-ink: #f5f1e3;
@@ -140,12 +150,15 @@
          スペーサー（::after）で余白を作る。帯はカードの地色で
          塗られるため、スクロール中の表が余白にのぞくこともない */
       .card.tables-card { padding-top: 0; padding-bottom: 0; }
+      /* カード上端の余白帯の高さは変数で一元管理する（Issue #49）：
+         早見表の固定見出しの位置はすべてこの帯の下に積み上げる */
+      .card.tables-card { --strip-h: 18px; }
       .card.tables-card::before {
         content: "";
         display: block;
         position: sticky;
         top: 0;
-        height: 18px;
+        height: var(--strip-h);
         background: var(--surface);
         z-index: 8;
       }
@@ -204,16 +217,16 @@
            余白の帯（::before）の下に固定される点はスマホと同じ */
         .tables-card .score-wide .full-table thead tr:first-child th {
           position: sticky;
-          top: 18px;
+          top: var(--strip-h);
+          height: var(--wide-h-band);
           z-index: 6;
         }
         .tables-card .score-wide .full-table thead tr:nth-child(2) th {
           position: sticky;
-          /* 2行目の位置は1行目の実高（行高1.6rem＋パディング16px
-             ＋線2px＝1.6rem＋18px）と一致させる（Issue #42・2.19）：
-             潜らせる従来値は、固定された瞬間に見出しが縮んで
-             見える原因だった */
-          top: calc(1.6rem + 36px);
+          /* 2行目の位置は、帯＋1行目の高さ（どちらも変数）から
+             導く（Issue #49：高さと固定位置の単一の情報源）。
+             静止時の積み上げと一致させる点は Issue #42・2.19 と同じ */
+          top: calc(var(--strip-h) + var(--wide-h-band));
           z-index: 5;
         }
       }
@@ -686,22 +699,30 @@
          列幅は colgroup で固定し（table-layout: fixed）、入力した
          文字の量で列幅や行の高さが動かないようにする（§5の原則）。
          構成はPC・スマホ共通で、スマホではサイズと密度だけ詰める */
-      /* 罫線は collapse にせず、各セルが自分の線を持つ形にする
-         （Issue #42・2.9）：border-collapse の表では、sticky で固定した
-         見出し行の線は表側が描くため、スクロール中に線が消えて見える
-         ことがある。右と下だけセルに持たせ、外周は表の上と左で受ける */
+      /* 罫線の作法は表のレギュレーション（Issue #49）に従う：
+         collapse にせず、各セルが右辺・下辺の実線を持つ。
+         外枠（左・右・下）はセルに分担させず、表自身の border で
+         1本で引く（セル分担だと横線が角を塗り、縦線がぶつ切りに
+         なる）。上の線だけは、固定時に表の輪郭が流れ去るため
+         見出し1行目のセルが持つ */
       .score-sheet-table {
         width: 100%;
         border-collapse: separate;
         border-spacing: 0;
-        border-left: 1px solid var(--line);
+        border-left: 1px solid var(--frame);
+        border-right: 1px solid var(--frame);
+        border-bottom: 1px solid var(--frame);
         table-layout: fixed;
+        /* 固定見出しの寸法は変数で一元管理する（Issue #49）：
+           ツールバーの帯の高さと見出し3行の高さをここに置き、
+           固定位置はすべてこの変数から導く */
+        --sheet-band: calc(2.2rem + 10px);
+        /* 名前行は上辺の線（1px）を新たに持つため、その分を
+           高さに含める（中身の入力欄が宣言高さに収まる値） */
+        --sheet-h-names: calc(2.6rem + 1px);
+        --sheet-h-total: 2.15rem;
+        --sheet-h-rank: 2.15rem;
       }
-      /* 表の上辺の線はツールバーの下辺が担う（Issue #42・2.9 の
-         再QA差し戻し）：見出し1行目のセルに持たせると、固定時に
-         ツールバーの裏へ1px潜る継ぎ目で線が隠れてしまった。
-         ツールバーは常に最上部に固定されるため、その下辺の線が
-         そのまま表の上辺として常に見える */
       .score-sheet-table th, .score-sheet-table td {
         border: none;
         border-right: 1px solid var(--line);
@@ -709,6 +730,13 @@
         padding: 4px;
         text-align: center;
         vertical-align: middle;
+      }
+      /* 表の上辺の線は見出し1行目のセルが枠色で持つ（Issue #49）。
+         Issue #42・2.9 でツールバーの下辺に担わせた方式は、表の外の
+         要素に線を依存させる形だったため改める（ツールバーは線を
+         持たない） */
+      .score-sheet-table thead .score-head-names th {
+        border-top: 1px solid var(--frame);
       }
       .score-sheet-table thead th { background: var(--surface-2); }
       /* 合計・順位はプレイヤー名のすぐ下（表の上部）に置く
@@ -739,6 +767,23 @@
       .score-sheet-table thead td {
         position: sticky;
         z-index: 5;
+        /* 継ぎ目の塗り（Issue #49）：固定見出しと流れる本体の
+           境目にだけ、真下のセルの地色で1pxの塗りを足す。
+           見出し同士の境目は位置がロックされるため塗らない
+           （--seal の既定は透明） */
+        box-shadow: 0 1px 0 var(--seal, transparent);
+      }
+      /* 見出しブロックの下端（順位行の下辺）は枠色で引く
+         （Issue #49：地色が変わる境目と見出しブロックの下端） */
+      .score-sheet-table thead .score-head-rank th,
+      .score-sheet-table thead .score-head-rank td {
+        border-bottom-color: var(--frame);
+        --seal: var(--surface);
+      }
+      /* 順位行の先頭セル（局の列）の真下は本体の行見出し
+         （薄緑）なので、塗りの色も列に合わせて薄緑にする */
+      .score-sheet-table thead .score-head-rank th:first-child {
+        --seal: var(--head-deep);
       }
       /* 重なり順は行ごとに段を付ける（名前行が一番上、順位行が
          一番下）。継ぎ目の潜らせは Issue #42・2.19 で廃止し、
@@ -747,14 +792,14 @@
       .score-sheet-table thead .score-head-names th { z-index: 7; }
       .score-sheet-table thead .score-head-total th,
       .score-sheet-table thead .score-head-total td { z-index: 6; }
-      .score-sheet-table thead .score-head-names th { top: 0; height: 2.6rem; }
+      .score-sheet-table thead .score-head-names th { top: var(--sheet-band); height: var(--sheet-h-names); }
       .score-sheet-table thead .score-head-total th,
-      .score-sheet-table thead .score-head-total td { top: 2.6rem; height: 2.15rem; }
+      .score-sheet-table thead .score-head-total td { top: calc(var(--sheet-band) + var(--sheet-h-names)); height: var(--sheet-h-total); }
       .score-sheet-table thead .score-head-rank th,
-      .score-sheet-table thead .score-head-rank td { top: 4.75rem; height: 2.15rem; }
+      .score-sheet-table thead .score-head-rank td { top: calc(var(--sheet-band) + var(--sheet-h-names) + var(--sheet-h-total)); height: var(--sheet-h-rank); }
       .score-sheet-table .score-row-head {
-        background: var(--felt-deep);
-        color: #ffffff;
+        background: var(--head-deep);
+        color: var(--ink);
         font-weight: 900;
         font-size: 0.82rem;
         white-space: nowrap;
@@ -769,8 +814,8 @@
         padding: 0;
         font-size: 0.62rem;
         line-height: 1;
-        color: #ffffff;
-        background: rgba(255, 255, 255, 0.2);
+        color: inherit;
+        background: rgba(128, 128, 128, 0.28);
         border: none;
         border-radius: 4px;
       }
@@ -812,12 +857,14 @@
            収まる文字サイズにする（はみ出すと sticky の継ぎ目がずれる） */
         .score-sheet-table thead .score-total,
         .score-sheet-table thead .score-rank { font-size: 0.8rem; }
-        /* 固定見出しの高さもスマホの密度に合わせて詰める */
-        .score-sheet-table thead .score-head-names th { height: 2.25rem; }
-        .score-sheet-table thead .score-head-total th,
-        .score-sheet-table thead .score-head-total td { top: 2.25rem; height: 1.8rem; }
-        .score-sheet-table thead .score-head-rank th,
-        .score-sheet-table thead .score-head-rank td { top: 4.05rem; height: 1.8rem; }
+        /* 固定見出しの高さもスマホの密度に合わせて詰める
+           （高さの変数を差し替えるだけ。固定位置は変数から
+           自動で導かれる。Issue #49） */
+        .score-sheet-table {
+          --sheet-h-names: calc(2.25rem + 1px);
+          --sheet-h-total: 1.8rem;
+          --sheet-h-rank: 1.8rem;
+        }
         .score-row-del { width: 0.95rem; height: 0.95rem; font-size: 0.58rem; }
       }
       /* シートはカード（.score-area）内部でスクロールする（PC・スマホ共通）。
@@ -825,29 +872,17 @@
          ＝19px下）になるため、そのぶんを差し引いて見出しをカードの
          上端にそろえる。差し引かないと、見出しの上の帯にスクロール
          中の行がのぞいて見える。
-         ツールバーも固定表示にしたため（Issue #17 再確認・2件目）、
-         見出し3行はツールバーの帯の分だけ下へずらす。帯の実高は
-         「上パディング19px−負マージン19px＋ボタン2.2rem＋下
-         パディング10px＋下辺の線1px」＝2.2rem＋11px で、固定位置は
-         静止時の積み上がりと正確に一致させる（Issue #42・2.19）。
-         従来の「1pxずつ潜らせる」継ぎ目は、固定された瞬間に見出し
-         全体が数px縮んで見える（実測で最大約4.2px）原因だったため
-         廃止し、各行の高さが宣言値どおりに確定する形（合計・順位
-         行の行間調整）に変えた。継ぎ目の隙間は、積み上げが実寸と
-         一致することで髪の毛以下（0.02px未満）に収まる */
-      .score-sheet-table thead .score-head-names th { top: calc(2.2rem + 11px); }
-      .score-sheet-table thead .score-head-total th,
-      .score-sheet-table thead .score-head-total td { top: calc(4.8rem + 11px); }
-      .score-sheet-table thead .score-head-rank th,
-      .score-sheet-table thead .score-head-rank td { top: calc(6.95rem + 11px); }
-      @media (max-width: 760px) {
-        /* スマホは見出し行の高さが詰まるぶん、ずらし量も詰めた値で
-           同じ帯補正（+11px）をする（ツールバーの帯は共通） */
-        .score-sheet-table thead .score-head-total th,
-        .score-sheet-table thead .score-head-total td { top: calc(4.45rem + 11px); }
-        .score-sheet-table thead .score-head-rank th,
-        .score-sheet-table thead .score-head-rank td { top: calc(6.25rem + 11px); }
-      }
+         見出し3行の固定位置は、ツールバーの帯（--sheet-band）と
+         各行の高さ（--sheet-h-*）から導く形に一本化した
+         （Issue #49：高さと固定位置の単一の情報源。手計算の
+         定数の複製は廃止）。帯の実高は「上パディング19px−負
+         マージン19px＋ボタン2.2rem＋下パディング10px」＝
+         2.2rem＋10px（Issue #49 でツールバーの下辺の線を外した
+         ぶん、従来の +11px から 1px 減る）。
+         固定位置を静止時の積み上がりと正確に一致させる点、
+         「1pxずつ潜らせる」継ぎ目を廃止した点は Issue #42・2.19
+         の到達点を引き継ぐ（継ぎ目の守りは、寸法の一致に加えて
+         順位行の塗りが担う。Issue #49） */
       /* ===== スコアシートのツールバーとダイアログ（Issue #17 ブラッシュアップ） =====
          行追加／Export／Clear をシートの右上に置く。シートの Clear は
          破壊的操作なので、電卓側の Clr と同じテラコッタ系で区別する */
@@ -869,8 +904,8 @@
         background: var(--surface);
         margin: -19px 0 0;
         padding: 19px 0 10px;
-        /* 下辺の線がスコアシートの上辺を担う（Issue #42・2.9） */
-        border-bottom: 1px solid var(--line);
+        /* 下辺に線は持たない（Issue #49）：シートの上辺の線は
+           表自身（見出し1行目のセルの上辺）が担う */
       }
       .score-tool-btn {
         min-height: 2.2rem;
@@ -1294,15 +1329,23 @@
         border-collapse: separate;
         border-spacing: 0;
         table-layout: fixed;
+        /* 外枠（左・右・下）は表自身の border で1本で引く
+           （Issue #49 のレギュレーション。セルに分担させると
+           横線が角を塗り、縦線がぶつ切りになる） */
+        border-left: 1px solid var(--frame);
+        border-right: 1px solid var(--frame);
+        border-bottom: 1px solid var(--frame);
+        /* 固定見出しの寸法は変数で一元管理する（Issue #49）：
+           広い表のバンド行の高さと、分割表のバンド行の高さ。
+           固定位置はすべてこの変数と帯（--strip-h）から導く */
+        --wide-h-band: calc(1.6rem + 18px);
+        --split-h-band: 2.3rem;
       }
       /* 早見表の線はセル個別の線（separate 方式）に統一する
-         （Issue #42・2.15 の再々QA差し戻し）：collapse の格子＋
-         見出し行だけ影の線、では線の描かれ方（格子の中央に乗る線と
-         セル内側の影の線）が見出しと本体で食い違い、全体の統一感が
-         出なかった。スコアシートと同じく、全セルが右辺と下辺に
-         実線を持ち、外周の上辺・左辺は先頭行・先頭列が持つ形に
-         そろえる。固定表示する見出し行も、線がセルと一緒に動く
-         ため固定時に線が外れない */
+         （Issue #42・2.15 の再々QA差し戻し）。全セルが右辺と
+         下辺に実線を持ち、外周は表自身の border（左・右・下）と
+         先頭行の上辺で受ける（Issue #49 で外枠の持ち主と色を
+         改めた：外枠はほぼ黒の濃緑＝--frame） */
       .full-table th, .full-table td {
         border: none;
         border-right: 1px solid var(--line);
@@ -1312,14 +1355,24 @@
         vertical-align: middle;
       }
       .full-table thead tr:first-child th {
-        border-top: 1px solid var(--line);
+        border-top: 1px solid var(--frame);
       }
-      .full-table th:first-child, .full-table td:first-child {
-        border-left: 1px solid var(--line);
+      /* 地色が変わる境目（バンド行の下辺）と見出しブロックの
+         下端（見出し最終行の下辺）は、枠色で引く（Issue #49）。
+         同じ地色同士の区切りは薄線のまま */
+      .full-table thead tr:first-child th,
+      .full-table thead tr:nth-child(2) th {
+        border-bottom-color: var(--frame);
+      }
+      /* 継ぎ目の塗り（Issue #49）：固定見出しの最終行だけが、
+         真下のセルの地色で1pxの塗りを足す。バンド行など
+         固定要素同士の境目には付けない（既定は透明） */
+      .full-table thead th {
+        box-shadow: 0 1px 0 var(--seal, transparent);
       }
       .full-table thead th.side-head {
-        background: var(--felt);
-        color: #ffffff;
+        background: var(--head);
+        color: var(--ink);
         font-size: 1rem;
         font-weight: 900;
         padding: 8px 4px;
@@ -1329,19 +1382,31 @@
         color: var(--ink);
         font-size: 0.82rem;
         font-weight: 700;
+        --seal: var(--surface);
       }
       .full-table thead th.fu-head {
-        background: var(--felt-deep);
-        color: #ffffff;
+        background: var(--head-deep);
+        color: var(--ink);
         font-size: 0.95rem;
         font-weight: 900;
+        --seal: var(--head-deep);
       }
       .full-table .fu-cell {
-        background: var(--felt-deep);
-        color: #ffffff;
+        background: var(--head-deep);
+        color: var(--ink);
         font-weight: 900;
         font-size: 0.95rem;
         white-space: nowrap;
+      }
+      /* 分割表のバンド行（Issue #49 で .split-head の div を廃し、
+         表の見出し1行目に取り込んだ） */
+      .full-table thead th.band-head {
+        background: var(--head);
+        color: var(--ink);
+        font-size: 0.95rem;
+        font-weight: 900;
+        line-height: 1.4;
+        padding: 6px 4px;
       }
       /* カード5：役名（満貫など）を少し大きく表示する */
       #panel-table5 .full-table .fu-cell {
@@ -1405,10 +1470,9 @@
         background: var(--highlight-soft);
         color: var(--ink);
       }
-      .split-head.is-highlight-soft {
-        background: var(--highlight-ring);
-        color: #ffffff;
-      }
+      /* 分割表のバンド行の弱いハイライトは、見出し共通の
+         th.is-highlight-soft（淡い金＋輪郭）がそのまま効く
+         （Issue #49 でバンドが表の行になったため） */
       /* ===== 早見表のガイド線（該当セルまでの行と列を線で囲む） =====
          列の線は見出しから該当行まで、行の線は符（役）の列から該当列まで引く。
          線は各セルの内側に描く（inset shadow）ので、セルが並ぶと1本につながる。
@@ -1452,16 +1516,6 @@
          （Issue #42・2.15 の再QA差し戻し）：格子の線と二重に
          なり、表の外周だけ線が重なって見えたため。線は格子に
          統一し、外周も本体と同じ線でそろえる */
-      .split-head {
-        margin: 0;
-        background: var(--felt);
-        color: #ffffff;
-        text-align: center;
-        font-size: 0.95rem;
-        font-weight: 900;
-        padding: 6px;
-        border-radius: 8px 8px 0 0;
-      }
       .split-block + .split-block { margin-top: 16px; }
       @media (max-width: 760px) {
         .score-wide { display: none; }
@@ -1588,44 +1642,34 @@
         /* ===== 早見表の上2行固定（Issue #27・2.1、スマホ） =====
            表エリア内のスクロールで、親/子バンド行と符・翻数の
            見出し行を上部に固定し、長い表でも見出しを見失わない
-           ようにする。分割表（760px以下で表示）はバンド
-           （.split-head、高さを 2.3rem に固定）と見出し行を、
-           広い表（761〜1023px）は見出しの2段を固定する */
-        /* 固定した見出し同士の間に隙間を作らない（Issue #29・2.4）：
-           下段の見出しは上段の見出しの下端より 1px だけ上に潜らせ、
-           端数ピクセルの隙間から背後の文字がチラ見えしないようにする。
-           あわせてバンド行の角丸は、角の隙間から背後が見えるため
-           固定表示の間は外す（Issue #29・2.5） */
-        /* 固定位置はカード上部の余白（18px）の下に置く
-           （Issue #42・2.16）：余白そのものはカードの ::before の
-           帯が地色で覆って守るため、バンドは当初の余白位置のまま
-           固定され、余白に表がのぞくこともない */
-        .score-split .split-head {
+           ようにする。分割表（760px以下で表示）も広い表
+           （761〜1023px）も、見出しの2段を固定する */
+        /* 固定位置はカード上部の余白帯（--strip-h）の下に置き、
+           2段目は「帯＋1段目の高さ」から導く（Issue #49：
+           高さと固定位置の単一の情報源。静止時の積み上げと
+           一致させる点は Issue #42・2.19 の到達点を引き継ぐ）。
+           余白そのものはカードの ::before の帯が地色で覆って
+           守るため、余白に表がのぞくこともない */
+        .score-split .full-table thead tr:first-child th {
           position: sticky;
-          top: 18px;
+          top: var(--strip-h);
+          height: var(--split-h-band);
           z-index: 6;
-          height: 2.3rem;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: 0;
         }
-        .score-split .full-table thead th {
+        .score-split .full-table thead tr:nth-child(2) th {
           position: sticky;
-          /* 静止時の積み上がりと一致させる（Issue #42・2.19） */
-          top: calc(2.3rem + 18px);
+          top: calc(var(--strip-h) + var(--split-h-band));
           z-index: 5;
         }
         .score-wide .full-table thead tr:first-child th {
           position: sticky;
-          top: 18px;
+          top: var(--strip-h);
+          height: var(--wide-h-band);
           z-index: 6;
         }
         .score-wide .full-table thead tr:nth-child(2) th {
           position: sticky;
-          /* 1行目の実高（1.6rem＋18px）と一致させる
-             （Issue #42・2.19） */
-          top: calc(1.6rem + 36px);
+          top: calc(var(--strip-h) + var(--wide-h-band));
           z-index: 5;
         }
         /* ===== 早見表のロン／ツモ表示制御（Issue #16決定） =====
@@ -1901,13 +1945,13 @@
         <!-- 狭い画面：親・子を分けた5列の表（中身は9列版と同じ） -->
         <div class="score-split">
           <div class="split-block">
-            <h3 class="split-head">親</h3>
             <table class="full-table">
               <!-- 符の列は少し細く（18%）、1〜4翻の4列は同じ幅（20.5%）にそろえる -->
               <colgroup>
                 <col style="width:18%" /><col style="width:20.5%" /><col style="width:20.5%" /><col style="width:20.5%" /><col style="width:20.5%" />
               </colgroup>
               <thead>
+                <tr class="band-row"><th class="band-head" colspan="5" scope="col">親</th></tr>
                 <tr><th class="fu-head" scope="col">符</th><th class="han-head" scope="col">1翻</th><th class="han-head" scope="col">2翻</th><th class="han-head" scope="col">3翻</th><th class="han-head" scope="col">4翻</th></tr>
               </thead>
               <tbody>
@@ -1926,13 +1970,13 @@
             </table>
           </div>
           <div class="split-block">
-            <h3 class="split-head">子</h3>
             <table class="full-table">
               <!-- 符の列は少し細く（18%）、1〜4翻の4列は同じ幅（20.5%）にそろえる -->
               <colgroup>
                 <col style="width:18%" /><col style="width:20.5%" /><col style="width:20.5%" /><col style="width:20.5%" /><col style="width:20.5%" />
               </colgroup>
               <thead>
+                <tr class="band-row"><th class="band-head" colspan="5" scope="col">子</th></tr>
                 <tr><th class="fu-head" scope="col">符</th><th class="han-head" scope="col">1翻</th><th class="han-head" scope="col">2翻</th><th class="han-head" scope="col">3翻</th><th class="han-head" scope="col">4翻</th></tr>
               </thead>
               <tbody>
@@ -2004,12 +2048,12 @@
         <!-- 狭い画面：4と同じく親・子を分けた表（中身は広い画面版と同じ） -->
         <div class="score-split">
           <div class="split-block">
-            <h3 class="split-head">親</h3>
             <table class="full-table">
               <colgroup>
                 <col style="width:34%" /><col style="width:33%" /><col style="width:33%" />
               </colgroup>
               <thead>
+                <tr class="band-row"><th class="band-head" colspan="3" scope="col">親</th></tr>
                 <tr><th class="fu-head" scope="col">役</th><th class="han-head" scope="col">ロン</th><th class="han-head" scope="col">ツモ</th></tr>
               </thead>
               <tbody>
@@ -2022,12 +2066,12 @@
             </table>
           </div>
           <div class="split-block">
-            <h3 class="split-head">子</h3>
             <table class="full-table">
               <colgroup>
                 <col style="width:34%" /><col style="width:33%" /><col style="width:33%" />
               </colgroup>
               <thead>
+                <tr class="band-row"><th class="band-head" colspan="3" scope="col">子</th></tr>
                 <tr><th class="fu-head" scope="col">役</th><th class="han-head" scope="col">ロン</th><th class="han-head" scope="col">ツモ</th></tr>
               </thead>
               <tbody>
@@ -3101,7 +3145,8 @@
         }
         ctx.scale(scale, scale);
         var style = getComputedStyle(document.documentElement);
-        var feltDeep = (style.getPropertyValue("--felt-deep") || "#084a2e").trim() || "#084a2e";
+        /* 行見出しの地色は実際のシートと同じ薄緑（Issue #49） */
+        var headDeep = (style.getPropertyValue("--head-deep") || "#a5cba9").trim() || "#a5cba9";
         var surface2 = (style.getPropertyValue("--surface-2") || "#f4f7f2").trim() || "#f4f7f2";
         var line = (style.getPropertyValue("--line") || "#d3ddd2").trim() || "#d3ddd2";
         var highlightSoft = (style.getPropertyValue("--highlight-soft") || "#fdf3c9").trim() || "#fdf3c9";
@@ -3148,10 +3193,10 @@
           var max = Math.max.apply(null, vals);
           drawRow(row, rowH * (1 + headRows.length + r), {
             bg: function (c) {
-              if (c === 0) return feltDeep;
+              if (c === 0) return headDeep;
               return rowHas && vals[c - 1] === max ? highlightSoft : "#ffffff";
             },
-            fg: function (c) { return c === 0 ? "#ffffff" : "#1c2a21"; },
+            fg: function () { return "#1c2a21"; },
             font: function (c) {
               var isFirst = c > 0 && rowHas && vals[c - 1] === max;
               return (isFirst ? "900 " : "") + "13px sans-serif";
@@ -3329,7 +3374,7 @@
       // ============================================================
       function clearTableHighlights() {
         var marked = document.querySelectorAll(
-          ".full-table .is-highlight, .full-table .is-highlight-soft, .split-head.is-highlight-soft, " +
+          ".full-table .is-highlight, .full-table .is-highlight-soft, .full-table .band-head.is-highlight-soft, " +
           ".full-table .guide-v, .full-table .guide-vt, .full-table .guide-h, " +
           ".full-table .guide-hl, .full-table .guide-hr, .full-table .guide-cross"
         );
@@ -3475,14 +3520,12 @@
             // ガイド線：広い画面版と同じく、見出しから該当セルまで列を、符セルから該当セルまで行を囲む
             guideColumn(tableSplit4.tBodies[0], state.han, fuIndex);
             guideRow(rowSplit4, 0, state.han, 0, state.han);
-            if (tableSplit4.tHead && tableSplit4.tHead.rows[0] && tableSplit4.tHead.rows[0].children[state.han]) {
-              tableSplit4.tHead.rows[0].children[state.han].classList.add("is-highlight", "guide-vt");
+            // 見出し行はバンド行（Issue #49 で thead 1行目に移行）の次の行
+            if (tableSplit4.tHead && tableSplit4.tHead.rows[1] && tableSplit4.tHead.rows[1].children[state.han]) {
+              tableSplit4.tHead.rows[1].children[state.han].classList.add("is-highlight", "guide-vt");
             }
-            var block4 = tableSplit4.closest(".split-block");
-            if (block4) {
-              var head4 = block4.querySelector(".split-head");
-              if (head4) head4.classList.add("is-highlight-soft");
-            }
+            var head4 = tableSplit4.querySelector(".band-head");
+            if (head4) head4.classList.add("is-highlight-soft");
           }
         }
 
@@ -3534,14 +3577,11 @@
               // ガイド線：見出しから該当セルまで列を、役セルから該当セルまで行を囲む
               guideColumn(tableSplit5.tBodies[0], payCol, yakuIndex);
               guideRow(rowSplit5, 0, payCol, 0, payCol);
-              if (tableSplit5.tHead && tableSplit5.tHead.rows[0] && tableSplit5.tHead.rows[0].children[payCol]) {
-                tableSplit5.tHead.rows[0].children[payCol].classList.add("is-highlight", "guide-vt");
+              if (tableSplit5.tHead && tableSplit5.tHead.rows[1] && tableSplit5.tHead.rows[1].children[payCol]) {
+                tableSplit5.tHead.rows[1].children[payCol].classList.add("is-highlight", "guide-vt");
               }
-              var block5 = tableSplit5.closest(".split-block");
-              if (block5) {
-                var head5 = block5.querySelector(".split-head");
-                if (head5) head5.classList.add("is-highlight-soft");
-              }
+              var head5 = tableSplit5.querySelector(".band-head");
+              if (head5) head5.classList.add("is-highlight-soft");
             }
           }
         }
@@ -3625,10 +3665,10 @@
           // 対象が確定しているときは、対象でない表全体を隠す
           panel.style.display = target !== null && !isTarget ? "none" : "";
           // 対象の表内では、選択した親/子と一致しない側の表を隠す
-          // （親/子の判別は見出し .split-head のテキストで行う）
+          // （親/子の判別はバンド行 .band-head のテキストで行う）
           var seenVisible = false;
           panel.querySelectorAll(".score-split .split-block").forEach(function (block) {
-            var head = block.querySelector(".split-head");
+            var head = block.querySelector(".band-head");
             var blockIsDealer = !!head && head.textContent.trim() === "親";
             var hideBlock = isTarget && blockIsDealer !== state.dealer;
             block.style.display = hideBlock ? "none" : "";
@@ -3692,14 +3732,9 @@
         }
         if (state.mode !== "table") return;
         var scroller = el.tablesArea.querySelector(".tables-card") || el.tablesArea;
-        // 固定見出しの高さ：分割表はバンド（.split-head）＋見出し行、
-        // 広い表は見出し2段（thead の高さそのまま）
+        // 固定見出しの高さ：バンド行も thead に取り込んだため
+        // （Issue #49）、分割表・広い表とも thead の高さそのまま
         var headerH = table.tHead ? table.tHead.offsetHeight : 0;
-        var block = cell.closest(".split-block");
-        if (block) {
-          var head = block.querySelector(".split-head");
-          if (head) headerH += head.offsetHeight;
-        }
         var areaRect = scroller.getBoundingClientRect();
         var rowRect = row.getBoundingClientRect();
         // 上部の余白の帯（18px）のぶんも見出しの高さに含める

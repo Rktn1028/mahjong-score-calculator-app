@@ -259,8 +259,8 @@ test.describe('表の表示/非表示（スマホ・#5の仕様を#16で継続�
   test('子の結果ではカード4の子表だけが残り、親表とカード5が消える', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
     await page.locator('[data-mode="table"]').click();
-    const koBlock = page.locator('#panel-table4 .split-block', { has: page.locator('.split-head', { hasText: '子' }) });
-    const oyaBlock = page.locator('#panel-table4 .split-block', { has: page.locator('.split-head', { hasText: '親' }) });
+    const koBlock = page.locator('#panel-table4 .split-block', { has: page.locator('.band-head', { hasText: '子' }) });
+    const oyaBlock = page.locator('#panel-table4 .split-block', { has: page.locator('.band-head', { hasText: '親' }) });
     await expect(koBlock).toBeVisible();
     await expect(oyaBlock).toBeHidden();
     await expect(page.locator('#panel-table5')).toBeHidden();
@@ -269,8 +269,8 @@ test.describe('表の表示/非表示（スマホ・#5の仕様を#16で継続�
   test('親の5翻ではカード5の親表だけが残り、子表とカード4が消える', async ({ page }) => {
     await select(page, { dealer: true, tsumo: false, fu: 30, han: 5 });
     await page.locator('[data-mode="table"]').click();
-    const oyaBlock = page.locator('#panel-table5 .split-block', { has: page.locator('.split-head', { hasText: '親' }) });
-    const koBlock = page.locator('#panel-table5 .split-block', { has: page.locator('.split-head', { hasText: '子' }) });
+    const oyaBlock = page.locator('#panel-table5 .split-block', { has: page.locator('.band-head', { hasText: '親' }) });
+    const koBlock = page.locator('#panel-table5 .split-block', { has: page.locator('.band-head', { hasText: '子' }) });
     await expect(oyaBlock).toBeVisible();
     await expect(koBlock).toBeHidden();
     await expect(page.locator('#panel-table4')).toBeHidden();
@@ -652,21 +652,21 @@ test.describe('スマホ：内訳切替でモードUIが伸縮しない（#29・
 test.describe('スマホ表の固定見出しの隙間（#29・2.4／2.5）', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('バンド行の角丸が無く、見出し行がバンド行に潜って隙間が無い', async ({ page }) => {
+  test('バンド行と見出し行の間に隙間が無い（バンドは表の見出し行。#49で移行）', async ({ page }) => {
     await page.goto(APP_URL);
     await page.locator('[data-mode="table"]').click();
     const m = await page.evaluate(() => {
       // スクロール役はカード自身（Issue #42・2.12）
       const card = document.querySelector('.tables-card');
       card.scrollTop = 500;
-      const head = document.querySelector('#panel-table4 .score-split .split-head');
-      const th = document.querySelector('#panel-table4 .score-split .full-table thead th');
+      const band = document.querySelector('#panel-table4 .score-split .full-table thead tr:first-child th');
+      const head = document.querySelector('#panel-table4 .score-split .full-table thead tr:nth-child(2) th');
+      const bb = band.getBoundingClientRect();
       const hb = head.getBoundingClientRect();
-      const tb = th.getBoundingClientRect();
-      return { radius: getComputedStyle(head).borderTopLeftRadius, gap: tb.top - hb.bottom };
+      return { gap: hb.top - bb.bottom };
     });
-    expect(m.radius).toBe('0px');
-    expect(m.gap).toBeLessThan(0.5);
+    // 固定時も静止時の積み上げと一致し、隙間も重なりもない
+    expect(Math.abs(m.gap)).toBeLessThanOrEqual(0.6);
   });
 });
 
@@ -741,20 +741,21 @@ test.describe('内訳の枠の位置（#29・2.12）', () => {
 test.describe('見出しバンドと表の幅（#29・2.13）', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('親子見出しの幅と表の幅が一致する（緑の外周枠は #42・2.15 で廃止）', async ({ page }) => {
+  test('バンド行は表の見出し行で、幅は表と一致する（#49で表に取り込み）', async ({ page }) => {
     await page.goto(APP_URL);
     await page.locator('[data-mode="table"]').click();
     const m = await page.evaluate(() => {
-      const head = [...document.querySelectorAll('.score-split .split-head')].find((x) => x.offsetParent);
-      const table = head.parentElement.querySelector('.full-table');
+      const head = [...document.querySelectorAll('.score-split .band-head')].find((x) => x.offsetParent);
+      const table = head.closest('table');
       return {
         headW: head.getBoundingClientRect().width,
         tableW: table.getBoundingClientRect().width,
         shadow: getComputedStyle(table).boxShadow
       };
     });
-    expect(Math.abs(m.headW - m.tableW)).toBeLessThan(0.5);
-    // 外周の緑枠は格子の線と二重になるため廃止（Issue #42・2.15）
+    // バンドのセルは表の内側にあるため、表の幅から外れない。
+    // 外周は影ではなく表自身の border で引く（Issue #49）
+    expect(m.headW).toBeLessThanOrEqual(m.tableW + 0.5);
     expect(m.shadow).toBe('none');
   });
 });
@@ -1547,16 +1548,18 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     expect(Math.abs(m.cardBottom - m.calcBottom)).toBeLessThan(1);
   });
 
-  test('2.9再差し戻し：シートの上辺の線はツールバーの下辺が担う', async ({ page }) => {
+  test('2.9改訂（#49）：シートの上辺の線は表自身（見出し1行目）が担い、ツールバーは線を持たない', async ({ page }) => {
     await page.goto(APP_URL);
     const m = await page.evaluate(() => ({
       sheetTable: getComputedStyle(document.querySelector('.score-sheet-table')).borderTopWidth,
       sheetHead: getComputedStyle(document.querySelector('.score-head-names th')).borderTopWidth,
+      sheetHeadColor: getComputedStyle(document.querySelector('.score-head-names th')).borderTopColor,
       toolbar: getComputedStyle(document.querySelector('.score-toolbar')).borderBottomWidth,
     }));
     expect(m.sheetTable).toBe('0px');
-    expect(m.sheetHead).toBe('0px');
-    expect(m.toolbar).toBe('1px');
+    expect(m.sheetHead).toBe('1px');
+    expect(m.sheetHeadColor).toBe('rgb(3, 23, 12)');
+    expect(m.toolbar).toBe('0px');
   });
 
   test('2.17：PCでも早見表の見出し2行が余白の下に固定される', async ({ page }) => {
@@ -1639,7 +1642,7 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     await expect(page.locator('#hand-name')).not.toHaveClass(/tight/);
   });
 
-  test('2.15再々差し戻し：早見表の線はセル個別の実線に統一され、見出しも本体も同じ描かれ方をする', async ({ page }) => {
+  test('2.15改訂（#49）：早見表の線はセル個別の実線に統一され、外枠は表自身が持つ', async ({ page }) => {
     await page.goto(APP_URL);
     const m = await page.evaluate(() => {
       const head = document.querySelector('.full-table thead th');
@@ -1648,6 +1651,7 @@ test.describe('UI調整メモ4（#42・PC）', () => {
         sheet: getComputedStyle(document.querySelector('.score-sheet-table')).borderCollapse,
         full: getComputedStyle(document.querySelector('.full-table')).borderCollapse,
         headBorder: getComputedStyle(head).borderBottomWidth,
+        // バンド行（先頭行）の塗りは透明＝塗らない（#49のレギュレーション）
         headShadow: getComputedStyle(head).boxShadow,
         bodyBorder: getComputedStyle(body).borderBottomWidth,
         splitShadow: getComputedStyle(document.querySelector('.score-split .full-table')).boxShadow,
@@ -1656,7 +1660,7 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     expect(m.sheet).toBe('separate');
     expect(m.full).toBe('separate');
     expect(m.headBorder).toBe('1px');
-    expect(m.headShadow).toBe('none');
+    expect(m.headShadow).toBe('rgba(0, 0, 0, 0) 0px 1px 0px 0px');
     expect(m.bodyBorder).toBe('1px');
     expect(m.splitShadow).toBe('none');
   });
@@ -1789,7 +1793,7 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
       const card = document.querySelector('.tables-card');
       card.scrollTop = 400;
       const cardR = card.getBoundingClientRect();
-      const head = document.querySelector('#panel-table4 .split-head');
+      const head = document.querySelector('#panel-table4 .band-head');
       const el = document.elementFromPoint(
         cardR.left + cardR.width / 2, cardR.top + 9);
       return {
@@ -1844,12 +1848,273 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
         totalOther: at(188, 1), // 合計・プレイヤー2（地色のまま）
       };
     });
-    expect(px.headRow1).toEqual([8, 74, 46]);       // --felt-deep
+    expect(px.headRow1).toEqual([165, 203, 169]);  // --head-deep（#49で薄緑に）
     expect(px.labelRow1).toEqual([244, 247, 242]);  // --surface-2
     expect(px.maxCell).toEqual([255, 240, 179]);    // --highlight-soft
     expect(px.plainCell).toEqual([255, 255, 255]);
     expect(px.totalTop).toEqual([255, 240, 179]);   // --highlight-soft
     expect(px.rankTop).toEqual([255, 240, 179]);    // --highlight-soft
     expect(px.totalOther).toEqual([244, 247, 242]); // --surface-2
+  });
+});
+
+// ==== 表の根幹設計（Issue #49）のレギュレーション ====
+// 設計の正は docs の表レギュレーション（spec-000 §6）と
+// files/table-regulation-2026-12-07.md。ここでは仕組みとして
+// 符号化できる条項を computed style と描画ピクセルで守る。
+// 知覚の最終判定は実機の目視（条項8）が正であり、これはその補助。
+test.describe('表レギュレーション（#49）', () => {
+  const FRAME = 'rgb(3, 23, 12)';       // --frame #03170c
+  const LINE = 'rgb(211, 221, 210)';    // --line #d3ddd2
+  const HEAD = 'rgb(200, 226, 205)';    // --head #c8e2cd
+  const HEAD_DEEP = 'rgb(165, 203, 169)'; // --head-deep #a5cba9
+  const SURFACE = 'rgb(255, 255, 255)';
+  const SURFACE2 = 'rgb(244, 247, 242)';
+  const NO_SEAL = 'rgba(0, 0, 0, 0) 0px 1px 0px 0px';
+
+  test('作法と外枠の持ち主（広い早見表A・B／スコアシート）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    const m = await page.evaluate(() => {
+      const cs = (el) => getComputedStyle(el);
+      const pick = (t) => ({
+        collapse: cs(t).borderCollapse,
+        spacing: cs(t).borderSpacing,
+        top: cs(t).borderTopWidth,
+        leftW: cs(t).borderLeftWidth, leftC: cs(t).borderLeftColor,
+        rightW: cs(t).borderRightWidth, rightC: cs(t).borderRightColor,
+        bottomW: cs(t).borderBottomWidth, bottomC: cs(t).borderBottomColor,
+      });
+      const wide4 = document.querySelector('#panel-table4 .score-wide .full-table');
+      const wide5 = document.querySelector('#panel-table5 .score-wide .full-table');
+      const sheet = document.querySelector('.score-sheet-table');
+      // セルは外枠を持たない（先頭行の上辺だけはセルが持つ）
+      const bodyCell = wide4.querySelector('tbody td');
+      const firstColCell = wide4.querySelector('tbody th');
+      const headCell = wide4.querySelector('thead tr:first-child th');
+      return {
+        wide4: pick(wide4), wide5: pick(wide5), sheet: pick(sheet),
+        bodyCellLeft: cs(bodyCell).borderLeftWidth,
+        firstColLeft: cs(firstColCell).borderLeftWidth,
+        headTopW: cs(headCell).borderTopWidth,
+        headTopC: cs(headCell).borderTopColor,
+      };
+    });
+    for (const t of [m.wide4, m.wide5, m.sheet]) {
+      expect(t.collapse).toBe('separate');
+      expect(t.spacing).toBe('0px');
+      expect(t.top).toBe('0px');
+      expect([t.leftW, t.leftC]).toEqual(['1px', FRAME]);
+      expect([t.rightW, t.rightC]).toEqual(['1px', FRAME]);
+      expect([t.bottomW, t.bottomC]).toEqual(['1px', FRAME]);
+    }
+    expect(m.bodyCellLeft).toBe('0px');
+    expect(m.firstColLeft).toBe('0px');
+    expect(m.headTopW).toBe('1px');
+    expect(m.headTopC).toBe(FRAME);
+  });
+
+  test('線の色の役割と見出しの地色（広い表）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    const m = await page.evaluate(() => {
+      const cs = (el) => getComputedStyle(el);
+      const t4 = document.querySelector('#panel-table4 .score-wide .full-table');
+      const band = t4.querySelector('thead tr:first-child th.side-head');
+      const fuHead = t4.querySelector('thead th.fu-head');
+      const han = t4.querySelector('thead tr:nth-child(2) th.han-head');
+      const body = t4.querySelector('tbody td');
+      const fuCell = t4.querySelector('tbody th.fu-cell');
+      return {
+        bandBottom: cs(band).borderBottomColor, bandBg: cs(band).backgroundColor,
+        fuHeadBottom: cs(fuHead).borderBottomColor, fuHeadBg: cs(fuHead).backgroundColor,
+        hanBottom: cs(han).borderBottomColor, hanBg: cs(han).backgroundColor,
+        bodyBottom: cs(body).borderBottomColor,
+        fuCellBg: cs(fuCell).backgroundColor,
+      };
+    });
+    // 地色が変わる境目（バンド下辺）と見出しブロック下端は枠色
+    expect(m.bandBottom).toBe(FRAME);
+    expect(m.fuHeadBottom).toBe(FRAME);
+    expect(m.hanBottom).toBe(FRAME);
+    // 同じ地色同士の区切りは薄線
+    expect(m.bodyBottom).toBe(LINE);
+    // 見出しの地色は薄い緑
+    expect(m.bandBg).toBe(HEAD);
+    expect(m.fuHeadBg).toBe(HEAD_DEEP);
+    expect(m.fuCellBg).toBe(HEAD_DEEP);
+    expect(m.hanBg).toBe(SURFACE2);
+  });
+
+  test('線の色の役割（スコアシート：順位行の下端だけ枠色）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    const m = await page.evaluate(() => {
+      const cs = (el) => getComputedStyle(el);
+      const total = document.querySelector('.score-head-total th');
+      const rank = document.querySelector('.score-head-rank th');
+      const rowHead = document.querySelector('.score-row-head');
+      return {
+        totalBottom: cs(total).borderBottomColor,
+        rankBottom: cs(rank).borderBottomColor,
+        rowHeadBg: cs(rowHead).backgroundColor,
+      };
+    });
+    expect(m.totalBottom).toBe(LINE);
+    expect(m.rankBottom).toBe(FRAME);
+    expect(m.rowHeadBg).toBe(HEAD_DEEP);
+  });
+
+  test('塗りシールは見出し最終行だけ・列ごとの色（広い表とシート）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    const m = await page.evaluate(() => {
+      const cs = (el) => getComputedStyle(el).boxShadow;
+      const t4 = document.querySelector('#panel-table4 .score-wide .full-table');
+      return {
+        band: cs(t4.querySelector('thead tr:first-child th.side-head')),
+        fuHead: cs(t4.querySelector('thead th.fu-head')),
+        han: cs(t4.querySelector('thead tr:nth-child(2) th.han-head')),
+        names: cs(document.querySelector('.score-head-names th')),
+        total: cs(document.querySelector('.score-head-total th')),
+        rankLabel: cs(document.querySelector('.score-head-rank th')),
+        rankCell: cs(document.querySelector('.score-head-rank td')),
+        toolbar: getComputedStyle(document.querySelector('.score-toolbar')).boxShadow,
+      };
+    });
+    // 固定要素同士の境目には塗らない
+    expect(m.band).toBe(NO_SEAL);
+    expect(m.names).toBe(NO_SEAL);
+    expect(m.total).toBe(NO_SEAL);
+    expect(m.toolbar).toBe('none');
+    // 見出し最終行だけが、真下のセルの地色で塗る
+    expect(m.han).toBe(`${SURFACE} 0px 1px 0px 0px`);
+    expect(m.fuHead).toBe(`${HEAD_DEEP} 0px 1px 0px 0px`);
+    expect(m.rankCell).toBe(`${SURFACE} 0px 1px 0px 0px`);
+    expect(m.rankLabel).toBe(`${HEAD_DEEP} 0px 1px 0px 0px`);
+  });
+
+  test('分割表：バンドは thead の1行目で、地色と塗りが規則どおり', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="table"]').click();
+    const m = await page.evaluate(() => {
+      const cs = (el) => getComputedStyle(el);
+      const tables = [...document.querySelectorAll('.score-split .full-table')];
+      return {
+        oldHeads: document.querySelectorAll('.split-head').length,
+        bands: tables.map((t) => {
+          const band = t.querySelector('thead tr:first-child th');
+          const han = t.querySelector('thead tr:nth-child(2) th.han-head');
+          const fuHead = t.querySelector('thead tr:nth-child(2) th.fu-head');
+          return {
+            text: band.textContent.trim(),
+            isBand: band.classList.contains('band-head'),
+            colspan: band.colSpan,
+            cols: t.querySelectorAll('colgroup col').length || t.tHead.rows[1].cells.length,
+            bg: cs(band).backgroundColor,
+            bottom: cs(band).borderBottomColor,
+            seal: cs(band).boxShadow,
+            hanSeal: cs(han).boxShadow,
+            fuSeal: cs(fuHead).boxShadow,
+          };
+        }),
+      };
+    });
+    expect(m.oldHeads).toBe(0);
+    expect(m.bands).toHaveLength(4);
+    for (const b of m.bands) {
+      expect(['親', '子']).toContain(b.text);
+      expect(b.isBand).toBe(true);
+      expect(b.colspan).toBe(b.cols);
+      expect(b.bg).toBe(HEAD);
+      expect(b.bottom).toBe(FRAME);
+      expect(b.seal).toBe(NO_SEAL);
+      expect(b.hanSeal).toBe(`${SURFACE} 0px 1px 0px 0px`);
+      expect(b.fuSeal).toBe(`${HEAD_DEEP} 0px 1px 0px 0px`);
+    }
+  });
+
+  // 描画ピクセルの検査（条項8の補助）：DSF は 1 に固定する
+  test.use({ deviceScaleFactor: 1 });
+
+  test('画素：スクロール中も左枠の縦線に欠けが無い（広い表）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    const geo = await page.evaluate(() => {
+      const card = document.querySelector('.tables-card');
+      card.scrollTop = 350;
+      const cardR = card.getBoundingClientRect();
+      const t = document.querySelector('#panel-table4 .score-wide .full-table');
+      const tr = t.getBoundingClientRect();
+      return { x: tr.left, y: cardR.top + 19, w: 24, h: 320 };
+    });
+    const shot = await page.screenshot({
+      clip: { x: Math.floor(geo.x) - 2, y: Math.floor(geo.y), width: geo.w, height: geo.h },
+    });
+    const paleRows = await page.evaluate(async (b64) => {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      const lum = (x, y) => {
+        const i = (y * cv.width + x) * 4;
+        return 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      };
+      // 左枠の列（切り抜き内の x=1〜3）で、各行の最小輝度を取る。
+      // 枠色はほぼ黒なので、線が続く行は必ず暗い画素がある
+      let pale = 0;
+      for (let y = 0; y < cv.height; y++) {
+        let min = 255;
+        for (let x = 1; x <= 3; x++) min = Math.min(min, lum(x, y));
+        if (min > 100) pale++;
+      }
+      return pale;
+    }, shot.toString('base64'));
+    expect(paleRows).toBe(0);
+  });
+
+  test('画素：順位行と本体の継ぎ目に白い線が無い（スコアシート）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '行追加' }).click();
+    const geo = await page.evaluate(() => {
+      const area = document.querySelector('.score-area');
+      area.scrollTop = 200;
+      const rank = document.querySelector('.score-head-rank th').getBoundingClientRect();
+      const head = document.querySelector('#score-rows .score-row-head').getBoundingClientRect();
+      return {
+        x: head.left + 4, y: rank.bottom - 2, w: Math.min(40, head.width - 8), h: 6,
+        rankBottom: rank.bottom, headLeft: head.left,
+      };
+    });
+    const shot = await page.screenshot({
+      clip: { x: Math.floor(geo.x), y: Math.floor(geo.y), width: Math.floor(geo.w), height: geo.h },
+    });
+    const colors = await page.evaluate(async (b64) => {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      // 継ぎ目の直下（下半分）の画素の平均色を取る
+      const d = ctx.getImageData(0, Math.floor(cv.height / 2), cv.width, Math.ceil(cv.height / 2)).data;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+      return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+    }, shot.toString('base64'));
+    // 継ぎ目の直下は行見出しの薄緑（165,203,169）付近のはず。
+    // 白い隙間や白線があれば平均は白に寄る
+    expect(Math.abs(colors[0] - 165)).toBeLessThanOrEqual(25);
+    expect(Math.abs(colors[1] - 203)).toBeLessThanOrEqual(25);
+    expect(Math.abs(colors[2] - 169)).toBeLessThanOrEqual(25);
   });
 });
