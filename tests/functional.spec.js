@@ -2690,6 +2690,300 @@ test.describe('表レギュレーション（#49）', () => {
     });
   });
 
+  // ==== 外枠の保護と見出し同士の重なり順（#49 追加フィードバック第3弾） ====
+  // 実機QAで見つかった2件を守る：
+  // (1) ハイライトの金の帯が表の外枠（左辺・上辺）を金で塗り
+  //     替える → その辺に接するセルの ::after の基点を内側へ
+  //     1pxずらし、帯を外枠の内側に引く。右辺・下辺は表自身の
+  //     border がセルの外側にあって帯が届かないため、ずらさない
+  //     （ずらすとセルの薄い罫線が帯と枠の間に顔を出す）
+  // (2) ワイド表で、符・役見出し（rowspan、固定1行目の層
+  //     z-index:6）の右罫線が、隣のハイライト中の翻見出し
+  //     （2行目の層 z-index:5）の金の縦帯を上塗りし、帯が
+  //     細って白っぽい筋に見える → ハイライト中の翻見出しを
+  //     同じ層（z-index:6）へ上げ、金の帯を本来の4px幅にする
+  test('重なり順：ワイド表のハイライト中の翻見出しは符・役見出しと同じ層（z-index:6）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    const m = await page.evaluate(() => {
+      const t = document.querySelector('#panel-table4 .score-wide .full-table');
+      const han = t.querySelector('thead th.han-head.is-highlight');
+      const hanPlain = [...t.querySelectorAll('thead th.han-head')].find((x) => !x.classList.contains('is-highlight'));
+      const sideFirst = t.querySelector('thead tr:first-child th');
+      const sideChild = t.querySelector('thead th.side-head.is-highlight-soft');
+      const cross = t.querySelector('tbody td.guide-cross');
+      const after = (el) => getComputedStyle(el, '::after');
+      return {
+        hanZ: getComputedStyle(han).zIndex,
+        hanPlainZ: getComputedStyle(hanPlain).zIndex,
+        firstLeft: after(sideFirst).left, firstTop: after(sideFirst).top,
+        childSideTop: after(sideChild).top, childSideLeft: after(sideChild).left,
+        hanTop: after(han).top,
+        crossRight: after(cross).right,
+      };
+    });
+    // ハイライト中の翻見出しだけが1行目と同じ層へ上がる
+    expect(m.hanZ).toBe('6');
+    expect(m.hanPlainZ).toBe('5');
+    // 外枠の保護：先頭列のセルの帯は左へはみ出さず、先頭行の
+    // セルの帯は上へはみ出さない（基点が内側へ1pxずれる）
+    expect(m.firstLeft).toBe('0px');
+    expect(m.firstTop).toBe('0px');
+    expect(m.childSideTop).toBe('0px');
+    // 対象外の辺は従来どおり（子の側見出しの左辺は内部の境界、
+    // 2行目の翻見出しの上辺、先頭列でないセルの右辺）
+    expect(m.childSideLeft).toBe('-1px');
+    expect(m.hanTop).toBe('-1px');
+    expect(m.crossRight).toBe('-1px');
+  });
+
+  test('帯の基点（スマホ分割表）：バンドと符セルの帯は外枠の内側、右辺・下辺は従来どおり', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 110, han: 4 });
+    await page.locator('[data-mode="table"]').click();
+    const m = await page.evaluate(() => {
+      const t = [...document.querySelectorAll('#panel-table4 .score-split .full-table')]
+        .find((x) => x.querySelector('.band-head').textContent.trim() === '子');
+      const band = t.querySelector('.band-head');
+      const fu = t.querySelector('tbody th.fu-cell.is-highlight');
+      const cross = t.querySelector('tbody td.guide-cross');
+      const after = (el) => getComputedStyle(el, '::after');
+      return {
+        bandLeft: after(band).left, bandTop: after(band).top,
+        fuLeft: after(fu).left,
+        crossRight: after(cross).right, crossBottom: after(cross).bottom,
+        fuBottom: after(fu).bottom,
+      };
+    });
+    // 左辺・上辺に接するセルの帯は内側へ1pxずれる
+    expect(m.bandLeft).toBe('0px');
+    expect(m.bandTop).toBe('0px');
+    expect(m.fuLeft).toBe('0px');
+    // 右辺・下辺は表自身の枠がセルの外側にあるため、ずらさない
+    expect(m.crossRight).toBe('-1px');
+    expect(m.crossBottom).toBe('-1px');
+    expect(m.fuBottom).toBe('-1px');
+  });
+
+  // 画素の確認（条項8の補助）：DSF=2 で、外枠の列・行が枠色の
+  // まま残り、金の帯がその内側に来ること。あわせて (2) の境界
+  // では、符・役の地色と金の帯の間に薄線の筋が入らず、帯が
+  // 4 CSS px の幅で地色に直接接すること
+  test.describe('画素(DSF2)：外枠の保護と白い筋の解消（#49 第3弾）', () => {
+    test.use({ deviceScaleFactor: 2 });
+
+    // 画素分類：G=金、Y=ハイライトの黄色、D=符・役見出しの
+    // 地色（--head-deep）、L=薄線色、F=枠色、その他=.
+    const scanClip = async (page, shot, geo) => page.evaluate(async ({ b64, geo }) => {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      const cls = (x, y) => {
+        const i = (y * cv.width + x) * 4;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) return 'G';
+        if (r >= 245 && Math.abs(g - 217) <= 18 && Math.abs(b - 77) <= 24) return 'Y';
+        if (Math.abs(r - 165) <= 18 && Math.abs(g - 203) <= 18 && Math.abs(b - 169) <= 18) return 'D';
+        if (Math.abs(r - 211) <= 16 && Math.abs(g - 221) <= 16 && Math.abs(b - 210) <= 16) return 'L';
+        if (r <= 60 && g <= 90 && b <= 70) return 'F';
+        return '.';
+      };
+      const rows = [];
+      for (let y = 0; y < cv.height; y++) {
+        let s = '';
+        for (let x = 0; x < cv.width; x++) s += cls(x, y);
+        rows.push(s);
+      }
+      return { w: cv.width, h: cv.height, rows };
+    }, { b64: shot.toString('base64'), geo });
+    const at = (res, x, y) => res.rows[y][x];
+    const rowAt = (res, y, x0, x1) => res.rows[y].slice(x0, x1 + 1);
+
+    test('分割表：バンドと符セルの左・上の外枠は枠色のまま、金の帯はその内側', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(APP_URL);
+      await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+      await page.locator('[data-mode="table"]').click();
+      await page.waitForTimeout(200);
+      const g = await page.evaluate(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const card = document.querySelector('.tables-card');
+        // アプリの自動スクロール（スムーズ）が落ち着くのを待って
+        // から先頭に戻し、見出しが自然な位置にある状態で測る
+        // （PR #55 の分割表フェンスと同じ手順）
+        let prev = -1;
+        for (let i = 0; i < 15 && card.scrollTop !== prev; i++) {
+          prev = card.scrollTop;
+          await sleep(150);
+        }
+        card.scrollTop = 0;
+        await sleep(120);
+        const t = [...document.querySelectorAll('#panel-table4 .score-split .full-table')]
+          .find((x) => x.querySelector('.band-head').textContent.trim() === '子');
+        const band = t.querySelector('.band-head').getBoundingClientRect();
+        const cross = t.querySelector('tbody td.is-highlight').getBoundingClientRect();
+        const row = t.querySelector('tbody td.is-highlight').closest('tr').getBoundingClientRect();
+        const clip = {
+          x: Math.floor(band.left) - 4, y: Math.floor(band.top) - 4,
+          width: Math.ceil(cross.right) + 4 - (Math.floor(band.left) - 4),
+          height: Math.ceil(row.bottom) + 4 - (Math.floor(band.top) - 4),
+        };
+        const dev = (v) => Math.round(v * 2);
+        return {
+          clip,
+          fx: dev(band.left - clip.x) - 2, // 左の外枠はセルの外側（2 device px）
+          fy: dev(band.top - clip.y), // 上の外枠は先頭行セル自身の上辺（2 device px）
+          bandMidY: dev((band.top + band.bottom) / 2 - clip.y),
+          rowMidY: dev((row.top + row.bottom) / 2 - clip.y),
+          topScanX: dev(band.left + 30 - clip.x),
+        };
+      });
+      const shot = await page.screenshot({ clip: g.clip });
+      const res = await scanClip(page, shot, g);
+      expect(res.h).toBe(g.clip.height * 2); // DSF=2 で撮れていること
+      // 左の外枠（バンド区間・該当行区間とも枠色で、金は内側）
+      for (const y of [g.bandMidY, g.rowMidY]) {
+        expect(at(res, g.fx, y)).toBe('F');
+        expect(at(res, g.fx + 1, y)).toBe('F');
+        expect(at(res, g.fx + 2, y)).toBe('G');
+      }
+      // 上の外枠（枠色で、金はその下）
+      expect(at(res, g.topScanX, g.fy)).toBe('F');
+      expect(at(res, g.topScanX, g.fy + 1)).toBe('F');
+      expect(at(res, g.topScanX, g.fy + 2)).toBe('G');
+    });
+
+    // 符・役見出しとハイライト中の翻見出しの境界（(2) の現場）を
+    // 横に走査する共通の確認：地色 D → 金 G（4px）→ 黄色 Y の順で、
+    // 間に薄線 L の筋が入らないこと
+    const expectBoundary = async (page, panelSelector, scrollPanel) => {
+      const g = await page.evaluate(async ({ panelSelector, scrollPanel }) => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const card = document.querySelector('.tables-card');
+        // 自動スクロールが落ち着いてから測る（行き先のずらしも同様）
+        let prev = -1;
+        for (let i = 0; i < 15 && card.scrollTop !== prev; i++) {
+          prev = card.scrollTop;
+          await sleep(150);
+        }
+        const t = document.querySelector(panelSelector);
+        if (scrollPanel) {
+          card.scrollTop += t.getBoundingClientRect().top - card.getBoundingClientRect().top - 16;
+          await sleep(120);
+        }
+        const fu = t.querySelector('thead th.fu-head').getBoundingClientRect();
+        const han = t.querySelector('thead th.han-head.is-highlight').getBoundingClientRect();
+        const clip = {
+          x: Math.floor(fu.left) + 10, y: Math.floor(han.top) + 2,
+          width: Math.ceil(han.right) - 10 - (Math.floor(fu.left) + 10),
+          height: Math.ceil(han.bottom) - 2 - (Math.floor(han.top) + 2),
+        };
+        const dev = (v) => Math.round(v * 2);
+        return {
+          clip,
+          midY: dev((han.top + han.bottom) / 2 - clip.y),
+          b0: dev(fu.right - clip.x) - 30, b1: dev(fu.right - clip.x) + 30,
+        };
+      }, { panelSelector, scrollPanel });
+      const shot = await page.screenshot({ clip: g.clip });
+      const res = await scanClip(page, shot, g);
+      const s = rowAt(res, g.midY, g.b0, g.b1);
+      // 境界の前後に薄線の筋が無い
+      expect(s).not.toContain('L');
+      // 地色 → 金 → 黄色 の順に並ぶ
+      const dIdx = s.lastIndexOf('D');
+      const yIdx = s.indexOf('Y', dIdx);
+      expect(dIdx).toBeGreaterThanOrEqual(0);
+      expect(yIdx).toBeGreaterThan(dIdx);
+      // 金の帯は本来の幅（4 CSS px = 8 device px）
+      const between = s.slice(dIdx + 1, yIdx);
+      expect([...between].every((c) => c === 'G')).toBe(true);
+      expect(between.length).toBeGreaterThanOrEqual(8);
+    };
+
+    test('表5ワイド：役見出しと子のロン見出しの境界に白い筋が無く、金の帯が4px', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(APP_URL);
+      await select(page, { dealer: false, tsumo: false, fu: 30, han: 5 });
+      await page.waitForTimeout(200);
+      await expectBoundary(page, '#panel-table5 .score-wide .full-table', true);
+    });
+
+    test('表4ワイド：符見出しと子の1翻見出しの境界に白い筋が無く、金の帯が4px', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(APP_URL);
+      await select(page, { dealer: false, tsumo: true, fu: 30, han: 1 });
+      await page.waitForTimeout(200);
+      await expectBoundary(page, '#panel-table4 .score-wide .full-table', false);
+    });
+
+    test('分割表（最終行）：右・下の外枠も枠色のまま、金の帯がセルの罫線までで止まる', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(APP_URL);
+      await select(page, { dealer: false, tsumo: true, fu: 110, han: 4 });
+      await page.locator('[data-mode="table"]').click();
+      await page.waitForTimeout(200);
+      const g = await page.evaluate(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const card = document.querySelector('.tables-card');
+        // 自動スクロールが落ち着いてから最下部へ寄せて測る
+        let prev = -1;
+        for (let i = 0; i < 15 && card.scrollTop !== prev; i++) {
+          prev = card.scrollTop;
+          await sleep(150);
+        }
+        card.scrollTop = card.scrollHeight;
+        await sleep(150);
+        const t = [...document.querySelectorAll('#panel-table4 .score-split .full-table')]
+          .find((x) => x.querySelector('.band-head').textContent.trim() === '子');
+        const cross = t.querySelector('tbody td.is-highlight').getBoundingClientRect();
+        const fu = t.querySelector('tbody th.fu-cell.is-highlight').getBoundingClientRect();
+        const clip = {
+          x: Math.floor(fu.left) - 4, y: Math.floor(cross.top) - 4,
+          width: Math.ceil(cross.right) + 6 - (Math.floor(fu.left) - 4),
+          height: Math.ceil(cross.bottom) + 6 - (Math.floor(cross.top) - 4),
+        };
+        const dev = (v) => Math.round(v * 2);
+        return {
+          clip,
+          rx: dev(cross.right - clip.x), by: dev(cross.bottom - clip.y),
+          midY: dev((cross.top + cross.bottom) / 2 - clip.y),
+          midX: dev((cross.left + cross.right) / 2 - clip.x),
+          fuMidX: dev((fu.left + fu.right) / 2 - clip.x),
+        };
+      });
+      const shot = await page.screenshot({ clip: g.clip });
+      const res = await scanClip(page, shot, g);
+      expect(res.h).toBe(g.clip.height * 2);
+      // 右の外枠：金の帯の直後に枠色が続く（間に薄線は入らない。
+      // 端数の寄りで境界の device 行が前後するため、帯→枠の
+      // 並び順と連続性で判定する）
+      const rowSeg = [...Array(13)].map((_, i) => at(res, g.rx - 8 + i, g.midY)).join('');
+      const rGi = rowSeg.lastIndexOf('G');
+      const rFi = rowSeg.indexOf('F', rGi);
+      expect(rGi).toBeGreaterThanOrEqual(0);
+      expect(rFi).toBe(rGi + 1);
+      expect(rowSeg[rFi + 1]).toBe('F');
+      expect(rowSeg).not.toContain('L');
+      // 下の外枠：該当セル・符セルとも、金の帯の直下が枠色
+      for (const x of [g.midX, g.fuMidX]) {
+        const colSeg = [...Array(13)].map((_, i) => at(res, x, g.by - 8 + i)).join('');
+        const gi = colSeg.lastIndexOf('G');
+        const fi = colSeg.indexOf('F', gi);
+        expect(gi).toBeGreaterThanOrEqual(0);
+        expect(fi).toBe(gi + 1);
+        expect(colSeg[fi + 1]).toBe('F');
+        expect(colSeg).not.toContain('L');
+      }
+    });
+  });
+
   // ==== ハイライトの輪郭とガイド線の描画方式（#49 追加フィードバック） ====
   // 線はセルの ::after の背景の帯で罫線より上の層に描き、隣同士で
   // 重ねて1本につなぐ。inset shadow（罫線の下の層）には残さない。

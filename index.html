@@ -1672,6 +1672,36 @@
       .full-table tbody th.is-highlight.guide-hr::after {
         --gl: transparent;
       }
+      /* ===== 外枠の保護と見出し同士の重なり順（Issue #49
+         追加フィードバック第3弾。モックで KTN 承認済み） =====
+         ハイライトの金の帯は、表の外枠を塗り替えない。外枠の
+         うち左辺は表自身の border、上辺は先頭行セルの border が
+         担っていて、どちらも ::after の帯（inset: -1px でセルの
+         外周にまたがる）が上から覆ってしまうため、その辺に
+         接するセルだけ帯の基点を内側へ1pxずらす。右辺・下辺は
+         表自身の border がセルの外側にあり、帯はそこまで届か
+         ない（実測で枠色が残ることを確認済み）ため、ずらさない
+         ――ずらすとセルの薄い罫線が帯と枠の間に顔を出す */
+      .full-table th:first-child::after,
+      .full-table td:first-child::after {
+        left: 0;
+      }
+      .full-table thead tr:first-child th::after {
+        top: 0;
+      }
+      /* ワイド表では、符・役の見出し（rowspan=2）が固定見出しの
+         1行目の層（z-index: 6）に描かれる一方、2行目の翻見出し
+         は下の層（z-index: 5）にいるため、符・役見出しの右罫線
+         （薄線）が隣のハイライト中の翻見出しの金の縦帯の左端を
+         上塗りし、帯が細って白っぽい筋に見えた（表5の役×子の
+         ロン、表4の符×子の1翻）。ハイライト中の翻見出しを
+         同じ層へ上げると、DOM順で金の帯が罫線より上に描かれ、
+         帯が本来の4px幅で符・役の地色に直接接する。分割表は
+         符・役見出しが2行目に同居して起きないため、ワイド表
+         （.score-wide）だけに効かせる */
+      .score-wide .full-table thead tr:nth-child(2) th.han-head.is-highlight {
+        z-index: 6;
+      }
       /* スマホでは親・子の2表に分けて表示する（横スクロール回避） */
       .score-split { display: none; }
       /* 分割表の外周の緑の細枠（Issue #29・2.13）は廃止した
