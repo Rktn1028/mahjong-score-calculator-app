@@ -2122,7 +2122,8 @@ test.describe('表レギュレーション（#49）', () => {
   // 線はセルの ::after の背景の帯で罫線より上の層に描き、隣同士で
   // 重ねて1本につなぐ。inset shadow（罫線の下の層）には残さない。
   // 帯の色は辺ごとのカスタムプロパティ（--gt/--gb/--gl/--gr）、
-  // 太さは --gw で持ち、背景サイズにも 4px（弱い方は 2px）で出る。
+  // 太さは --gw で持ち、背景サイズにも 4px で出る（弱いハイライトの
+  // 輪郭も 4px に統一。#49 実機QAフィードバック）。
   test('ガイド線と輪郭は ::after の背景の帯（4px）で、box-shadow に残っていない', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(APP_URL);
@@ -2158,7 +2159,7 @@ test.describe('表レギュレーション（#49）', () => {
         gv: { after: after(gv), shadow: getComputedStyle(gv).boxShadow },
         gh: { after: after(gh), shadow: getComputedStyle(gh).boxShadow },
         vt: { after: after(vt), shadow: getComputedStyle(vt).boxShadow, pos: getComputedStyle(vt).position },
-        soft: { after: after(soft), shadow: getComputedStyle(soft).boxShadow },
+        soft: { after: after(soft), shadow: getComputedStyle(soft).boxShadow, bg: getComputedStyle(soft).backgroundColor },
         plainAfter,
       };
     });
@@ -2184,12 +2185,14 @@ test.describe('表レギュレーション（#49）', () => {
     expect(m.vt.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
     expect(m.vt.shadow).toBe(`${SURFACE} 0px 1px 0px 0px`);
     expect(m.vt.pos).toBe('sticky');
-    // 弱いハイライト（バンド／側見出し）：輪郭は2pxのまま
+    // 弱いハイライト（広型の側見出し）：輪郭は他とそろえて4px。
+    // 背景も --highlight-soft に変わる（従来からの挙動の確認）
     expect(m.soft.after).toEqual({
-      gw: '2px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX,
-      size: '100% 2px, 100% 2px, 2px 100%, 2px 100%',
+      gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX,
+      size: SIZE4,
     });
     expect(m.soft.shadow).toBe(NO_SEAL);
+    expect(m.soft.bg).toBe('rgb(255, 240, 179)'); // --highlight-soft
     // 素の is-highlight の輪郭も ::after の4px
     expect(m.plainAfter).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
   });
@@ -2209,12 +2212,19 @@ test.describe('表レギュレーション（#49）', () => {
         vtGw: getComputedStyle(vt, '::after').getPropertyValue('--gw').trim(),
         crossPos: getComputedStyle(cross).position,
         bandGw: getComputedStyle(band, '::after').getPropertyValue('--gw').trim(),
+        bandBg: getComputedStyle(band).backgroundColor,
+        bandSoft: band.classList.contains('is-highlight-soft'),
       };
     });
     expect(m.vtPos).toBe('sticky');
     expect(m.vtGw).toBe('4px');
     expect(m.crossPos).toBe('relative');
-    expect(m.bandGw).toBe('2px');
+    // バンド見出し：弱いハイライトの輪郭は4pxに統一（#49 実機QA）
+    expect(m.bandGw).toBe('4px');
+    // バンド見出しにも弱いハイライトの背景が効く（#49 実機QA：
+    // .band-head の背景指定が詳細度で勝ち、ハイライトしなかった）
+    expect(m.bandSoft).toBe(true);
+    expect(m.bandBg).toBe('rgb(255, 240, 179)'); // --highlight-soft
   });
 
   test('画素：ガイド線が格子の交点を金色のまま通る（広い表）', async ({ page }) => {
