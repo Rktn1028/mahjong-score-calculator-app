@@ -2117,4 +2117,154 @@ test.describe('表レギュレーション（#49）', () => {
     expect(Math.abs(colors[1] - 203)).toBeLessThanOrEqual(25);
     expect(Math.abs(colors[2] - 169)).toBeLessThanOrEqual(25);
   });
+
+  // ==== ハイライトの輪郭とガイド線の描画方式（#49 追加フィードバック） ====
+  // 線はセルの ::after の背景の帯で罫線より上の層に描き、隣同士で
+  // 重ねて1本につなぐ。inset shadow（罫線の下の層）には残さない。
+  // 帯の色は辺ごとのカスタムプロパティ（--gt/--gb/--gl/--gr）、
+  // 太さは --gw で持ち、背景サイズにも 4px（弱い方は 2px）で出る。
+  test('ガイド線と輪郭は ::after の背景の帯（4px）で、box-shadow に残っていない', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    // モックで確認した組み合わせ（子・ツモ・30符・4翻）
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    const m = await page.evaluate(() => {
+      const after = (el) => {
+        const s = getComputedStyle(el, '::after');
+        return {
+          gw: s.getPropertyValue('--gw').trim(),
+          top: s.getPropertyValue('--gt').trim(),
+          bottom: s.getPropertyValue('--gb').trim(),
+          left: s.getPropertyValue('--gl').trim(),
+          right: s.getPropertyValue('--gr').trim(),
+          size: s.backgroundSize,
+        };
+      };
+      const t4 = document.querySelector('#panel-table4 .score-wide .full-table');
+      const cross = t4.querySelector('tbody td.guide-cross');
+      const hl = t4.querySelector('tbody .guide-hl');
+      const gv = t4.querySelector('tbody td.guide-v');
+      const gh = t4.querySelector('tbody td.guide-h');
+      const vt = t4.querySelector('thead th.guide-vt');
+      const soft = t4.querySelector('thead th.is-highlight-soft');
+      // 輪郭だけの規則（ガイドと重ならない素の is-highlight）も単体で守る
+      const plain = document.querySelector('#panel-table5 .score-wide .full-table tbody td');
+      plain.classList.add('is-highlight');
+      const plainAfter = after(plain);
+      plain.classList.remove('is-highlight');
+      return {
+        cross: { after: after(cross), shadow: getComputedStyle(cross).boxShadow, pos: getComputedStyle(cross).position },
+        hl: { after: after(hl), shadow: getComputedStyle(hl).boxShadow, pos: getComputedStyle(hl).position },
+        gv: { after: after(gv), shadow: getComputedStyle(gv).boxShadow },
+        gh: { after: after(gh), shadow: getComputedStyle(gh).boxShadow },
+        vt: { after: after(vt), shadow: getComputedStyle(vt).boxShadow, pos: getComputedStyle(vt).position },
+        soft: { after: after(soft), shadow: getComputedStyle(soft).boxShadow },
+        plainAfter,
+      };
+    });
+    const GHEX = '#b8860b'; // --guide-line / --highlight-ring（同値）
+    const SIZE4 = '100% 4px, 100% 4px, 4px 100%, 4px 100%';
+    // 該当セル（guide-cross が is-highlight の輪郭に勝つ）：四方4pxの金
+    expect(m.cross.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
+    expect(m.cross.shadow).toBe('none');
+    expect(m.cross.pos).toBe('relative');
+    // 符セル（guide-hl）：四辺とも金。右辺は輪郭色で受けるが、
+    // --guide-line と --highlight-ring は同値のため色は同じ金になる
+    expect(m.hl.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
+    expect(m.hl.shadow).toBe('none');
+    expect(m.hl.pos).toBe('relative');
+    // 列の途中（guide-v）：左右だけ金、上下は透明（線を引かない）
+    expect(m.gv.after).toEqual({ gw: '4px', top: 'transparent', bottom: 'transparent', left: GHEX, right: GHEX, size: SIZE4 });
+    expect(m.gv.shadow).toBe('none');
+    // 行の途中（guide-h）：上下だけ金、左右は透明
+    expect(m.gh.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: 'transparent', right: 'transparent', size: SIZE4 });
+    expect(m.gh.shadow).toBe('none');
+    // 見出し（guide-vt）：四方4pxの金。box-shadow は輪郭ではなく
+    // 継ぎ目の塗り（シール）だけが残る。基点は sticky のまま
+    expect(m.vt.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
+    expect(m.vt.shadow).toBe(`${SURFACE} 0px 1px 0px 0px`);
+    expect(m.vt.pos).toBe('sticky');
+    // 弱いハイライト（バンド／側見出し）：輪郭は2pxのまま
+    expect(m.soft.after).toEqual({
+      gw: '2px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX,
+      size: '100% 2px, 100% 2px, 2px 100%, 2px 100%',
+    });
+    expect(m.soft.shadow).toBe(NO_SEAL);
+    // 素の is-highlight の輪郭も ::after の4px
+    expect(m.plainAfter).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
+  });
+
+  test('スマホ分割表でも見出しは sticky のまま、本文セルが ::after の基点になる', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    await page.locator('[data-mode="table"]').click();
+    const m = await page.evaluate(() => {
+      const t = document.querySelectorAll('#panel-table4 .score-split .full-table')[1]; // 子の表
+      const vt = t.querySelector('thead th.guide-vt');
+      const cross = t.querySelector('tbody td.guide-cross');
+      const band = t.querySelector('.band-head');
+      return {
+        vtPos: getComputedStyle(vt).position,
+        vtGw: getComputedStyle(vt, '::after').getPropertyValue('--gw').trim(),
+        crossPos: getComputedStyle(cross).position,
+        bandGw: getComputedStyle(band, '::after').getPropertyValue('--gw').trim(),
+      };
+    });
+    expect(m.vtPos).toBe('sticky');
+    expect(m.vtGw).toBe('4px');
+    expect(m.crossPos).toBe('relative');
+    expect(m.bandGw).toBe('2px');
+  });
+
+  test('画素：ガイド線が格子の交点を金色のまま通る（広い表）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    await page.waitForTimeout(200);
+    const geo = await page.evaluate(() => {
+      const t4 = document.querySelector('#panel-table4 .score-wide .full-table');
+      const gv = t4.querySelectorAll('tbody td.guide-v');
+      const gh = t4.querySelector('tbody td.guide-h');
+      const r0 = gv[0].getBoundingClientRect();
+      const rh = gh.getBoundingClientRect();
+      // 縦線×横の格子線の交点：guide-v の左の帯のまま、上の行の下辺
+      // （薄い横線が通る画素行）を金が塗り切っているか
+      const pV = { x: Math.floor(r0.left) + 1, y: Math.floor(r0.bottom) - 1 };
+      // 横線×縦の格子線の交点：guide-h の上の帯のまま、左隣セルの
+      // 右辺（薄い縦線が通る画素列）を金が塗り切っているか
+      const pH = { x: Math.floor(rh.right) - 1, y: Math.floor(rh.top) + 1 };
+      // 見出しと本体の境目：guide-v の列のまま、見出し行の下辺
+      // （枠色の横線が通る画素行）でも金がつながっているか
+      const pT = { x: Math.floor(r0.left) + 1, y: Math.floor(r0.top) - 1 };
+      const pts = [pV, pH, pT];
+      const x = Math.min(...pts.map((p) => p.x)) - 6, y = Math.min(...pts.map((p) => p.y)) - 6;
+      const w = Math.max(...pts.map((p) => p.x)) + 6 - x, h = Math.max(...pts.map((p) => p.y)) + 6 - y;
+      return {
+        clip: { x, y, width: w, height: h },
+        pV: { x: pV.x - x, y: pV.y - y }, pH: { x: pH.x - x, y: pH.y - y }, pT: { x: pT.x - x, y: pT.y - y },
+      };
+    });
+    const shot = await page.screenshot({ clip: geo.clip });
+    const px = await page.evaluate(async ({ b64, pV, pH, pT }) => {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const at = (p) => {
+        const d = ctx.getImageData(p.x, p.y, 1, 1).data;
+        return [d[0], d[1], d[2]];
+      };
+      return { v: at(pV), h: at(pH), t: at(pT) };
+    }, { b64: shot.toString('base64'), pV: geo.pV, pH: geo.pH, pT: geo.pT });
+    // 交点の画素は金（184,134,11）付近のはず。罫線に負けていれば
+    // 薄線（211,221,210）や枠色、地色に寄る
+    for (const p of [px.v, px.h, px.t]) {
+      expect(Math.abs(p[0] - 184)).toBeLessThanOrEqual(25);
+      expect(Math.abs(p[1] - 134)).toBeLessThanOrEqual(25);
+      expect(Math.abs(p[2] - 11)).toBeLessThanOrEqual(30);
+    }
+  });
 });
