@@ -1976,7 +1976,7 @@ test.describe('表レギュレーション（#49）', () => {
     expect(m.rowHeadBg).toBe(HEAD_DEEP);
   });
 
-  test('塗りシールは見出し最終行だけ・色は枠色（広い表とシート）', async ({ page }) => {
+  test('塗りシールは見出し最終行だけ（早見表は薄線色・シートは枠色）', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(APP_URL);
     await page.locator('[data-mode="score"]').click();
@@ -1999,11 +1999,12 @@ test.describe('表レギュレーション（#49）', () => {
     expect(m.names).toBe(NO_SEAL);
     expect(m.total).toBe(NO_SEAL);
     expect(m.toolbar).toBe('none');
-    // 見出し最終行だけが、枠色で塗る（罫線の延長。下を通る
-    // 行の色に依存しない。2026-12-08 改定：当初は真下のセル
-    // の地色だったが、ハイライト行が下を通ると色が浮いた）
-    expect(m.han).toBe(`${FRAME} 0px 1px 0px 0px`);
-    expect(m.fuHead).toBe(`${FRAME} 0px 1px 0px 0px`);
+    // 見出し最終行だけが塗る。色は、早見表では表の中の線と
+    // 同じ色（--line。2026-12-08 追加フィードバック第2弾で
+    // 枠色から変更。KTN決定）、スコアシートでは枠色のまま
+    // （罫線の延長。下を通る行の色に依存しない）
+    expect(m.han).toBe(`${LINE} 0px 1px 0px 0px`);
+    expect(m.fuHead).toBe(`${LINE} 0px 1px 0px 0px`);
     expect(m.rankCell).toBe(`${FRAME} 0px 1px 0px 0px`);
     expect(m.rankLabel).toBe(`${FRAME} 0px 1px 0px 0px`);
   });
@@ -2046,8 +2047,8 @@ test.describe('表レギュレーション（#49）', () => {
       expect(b.bg).toBe(HEAD);
       expect(b.bottom).toBe(FRAME);
       expect(b.seal).toBe(NO_SEAL);
-      expect(b.hanSeal).toBe(`${FRAME} 0px 1px 0px 0px`);
-      expect(b.fuSeal).toBe(`${FRAME} 0px 1px 0px 0px`);
+      expect(b.hanSeal).toBe(`${LINE} 0px 1px 0px 0px`);
+      expect(b.fuSeal).toBe(`${LINE} 0px 1px 0px 0px`);
       // 見出し最終行の下辺は地色（線はシールが担う。広い表と同じ）
       expect(b.hanBottom).toBe(SURFACE2);
       expect(b.fuBottom).toBe(HEAD_DEEP);
@@ -2155,14 +2156,16 @@ test.describe('表レギュレーション（#49）', () => {
   // 実機QA項目2（2026-12-08）：早見表をスクロールして黄色い
   // ハイライト行が固定見出しの下に潜ると、黒い下端線の下に
   // 白い1px線が浮いた。原因は継ぎ目の塗り（シール）の色が
-  // 「真下のセルの地色」前提で白だったこと。シールを枠色に
-  // 統一した（罫線の延長）ので、黒線と黄色の間に白い帯が
-  // 無いことを画素で守る。その後、下辺も枠色だと黒線が
-  // 2px相当に太って見えたため、見出し最終行の下辺は地色に
-  // 溶かし、線はシールだけが担う形に改めた（線は常に1px。
-  // 太さ自体は DSF=2 のフェンスで守る）。短いビューポートで
-  // カードのスクロール量を確保する（親の実機確認と同じ条件）
-  test('画素：黄色い行が見出しの下に潜っても黒線の下に白い帯が無い（分割表）', async ({ page }) => {
+  // 「真下のセルの地色」前提で白だったこと。シールをいったん
+  // 枠色に統一し、その後、見出し最終行の下辺は地色に溶かし
+  // て線はシールだけが担う形に改めた（線は常に1px）。さらに
+  // 追加フィードバック第2弾で、早見表のシールの色は表の中の
+  // 線と同じ色（--line）になった（KTN決定）。このテストは、
+  // 薄線と黄色の間に白い帯が無いことと、金帯の直上に薄線が
+  // あることを守る。太さ自体は DSF=2 のフェンスで守る。
+  // 短いビューポートでカードのスクロール量を確保する
+  // （親の実機確認と同じ条件）
+  test('画素：黄色い行が見出しの下に潜っても薄線の下に白い帯が無い（分割表）', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 520 });
     await page.goto(APP_URL);
     await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
@@ -2177,7 +2180,7 @@ test.describe('表レギュレーション（#49）', () => {
       const row = hl.closest('tr');
       // 切り抜きの列は、見出し側に金帯が被らないガイド行の
       // セル（guide-h）に取る。該当セルの列は見出しの金帯が
-      // 黒線を覆い、黒線の前提確認ができないため
+      // 薄線を覆い、薄線の前提確認ができないため
       const gh = row.querySelector('td.guide-h');
       // 幾何はセルの rect で取る（sticky な見出しの tr の rect
       // は、スクロール位置を反映しないことがあるため）
@@ -2222,30 +2225,31 @@ test.describe('表レギュレーション（#49）', () => {
       const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
       const out = [];
       for (let y = 0; y < cv.height; y++) {
-        let white = 0, dark = 0, gold = 0, n = 0;
+        let white = 0, dark = 0, gold = 0, line = 0, n = 0;
         for (let x = 0; x < cv.width; x++) {
           const i = (y * cv.width + x) * 4;
           const r = d[i], g = d[i + 1], b = d[i + 2];
           if (r >= 253 && g >= 253 && b >= 253) white++;
           if (r < 40 && g < 60 && b < 40) dark++;
           if (r >= 150 && r <= 215 && g >= 100 && g <= 165 && b < 80) gold++;
+          if (Math.abs(r - 211) <= 16 && Math.abs(g - 221) <= 16 && Math.abs(b - 210) <= 16) line++;
           n++;
         }
-        out.push({ white: white / n, dark: dark / n, gold: gold / n });
+        out.push({ white: white / n, dark: dark / n, gold: gold / n, line: line / n });
       }
       return out;
     }, shot.toString('base64'));
-    // 前提の確認：切り抜きの中に枠色の線（黒）と、その下に
-    // ガイド線の金帯が実際に写っていること（幾何が外れたら
-    // 空振りで通さない）
-    const darkIdx = rows.findIndex((r) => r.dark >= 0.5);
-    expect(darkIdx).toBeGreaterThanOrEqual(0);
-    const goldIdx = rows.findIndex((r, i) => i > darkIdx && r.gold >= 0.5);
-    expect(goldIdx).toBeGreaterThan(darkIdx);
-    // 黒線と金帯の間（シールの位置）にある行が白い帯に
-    // なっていないこと。旧仕様の白シールは、ここに全面
-    // 純白の行を作っていた。セルの内側の白は対象外
-    for (let i = darkIdx + 1; i < goldIdx; i++) {
+    // 前提の確認：切り抜きの中にガイド線の金帯が実際に
+    // 写っていて、その直上（2行以内）に薄線（シール）が
+    // あること（幾何が外れたら空振りで通さない）
+    const goldIdx = rows.findIndex((r) => r.gold >= 0.5);
+    expect(goldIdx).toBeGreaterThanOrEqual(0);
+    const lineNear = rows.slice(Math.max(0, goldIdx - 2), goldIdx).some((r) => r.line >= 0.5);
+    expect(lineNear).toBe(true);
+    // 薄線と金帯の間にある行が白い帯になっていないこと。
+    // 旧仕様の白シールは、ここに全面純白の行を作っていた。
+    // セルの内側の白は対象外
+    for (let i = 0; i < goldIdx; i++) {
       expect(rows[i].white).toBeLessThan(0.9);
     }
   });
@@ -2254,14 +2258,16 @@ test.describe('表レギュレーション（#49）', () => {
   // 枠色シール（PR #53）で白線は消えたが、見出しの下辺（枠色
   // 1px）の真下に枠色のシールが重なり、黒線が合計2pxに見えた
   // （実機QA）。見出し最終行の下辺を地色に溶かし、線はシール
-  // だけが担う形にしたので、黒線は静止時もスクロール中も
-  // 常に1 CSS px でなければならない。DSF=2 で画素の縦ランを
+  // だけが担う形にしたので、線は静止時もスクロール中も
+  // 常に1 CSS px でなければならない。その後、追加フィード
+  // バック第2弾で早見表のシールは薄線色（--line）に変わった
+  // （シートのシールは枠色のまま）。DSF=2 で画素の縦ランを
   // 数えて守る（1 CSS px = 2 device px）
-  test.describe('画素(DSF2)：見出し下端の黒線は常に1px', () => {
+  test.describe('画素(DSF2)：見出し下端の線は常に1px（早見表は薄線・シートは枠色）', () => {
     test.use({ deviceScaleFactor: 2 });
 
-    // スクショを行ごとに走査し、枠色・純白・淡い金
-    // （1位ハイライト）の割合を返す
+    // スクショを行ごとに走査し、枠色・薄線色・金・純白・
+    // 淡い金（1位ハイライト）の割合を返す
     const analyseRows = async (page, shot) => page.evaluate(async (b64) => {
       const img = new Image();
       await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
@@ -2272,16 +2278,18 @@ test.describe('表レギュレーション（#49）', () => {
       const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
       const out = [];
       for (let y = 0; y < cv.height; y++) {
-        let dark = 0, white = 0, soft = 0, n = 0;
+        let dark = 0, white = 0, soft = 0, line = 0, gold = 0, n = 0;
         for (let x = 0; x < cv.width; x++) {
           const i = (y * cv.width + x) * 4;
           const r = d[i], g = d[i + 1], b = d[i + 2];
           if (r < 40 && g < 60 && b < 40) dark++;
           if (r >= 253 && g >= 253 && b >= 253) white++;
           if (r >= 250 && g >= 235 && g < 248 && b >= 165 && b < 195) soft++;
+          if (Math.abs(r - 211) <= 16 && Math.abs(g - 221) <= 16 && Math.abs(b - 210) <= 16) line++;
+          if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) gold++;
           n++;
         }
-        out.push({ dark: dark / n, white: white / n, soft: soft / n });
+        out.push({ dark: dark / n, white: white / n, soft: soft / n, line: line / n, gold: gold / n });
       }
       return { h: cv.height, rows: out };
     }, shot.toString('base64'));
@@ -2296,10 +2304,19 @@ test.describe('表レギュレーション（#49）', () => {
       return idx[0];
     };
 
-    test('静止時：早見表（翻・符の列）とスコアシート順位行の黒線は1px', async ({ page }) => {
+    // 薄線色の行について同じ確認をする（早見表のシール）
+    const singleLineRun2 = (rows) => {
+      const idx = rows.map((r, i) => (r.line >= 0.5 ? i : -1)).filter((i) => i >= 0);
+      expect(idx).toHaveLength(2);
+      expect(idx[1]).toBe(idx[0] + 1);
+      return idx[0];
+    };
+
+    test('静止時：早見表（翻・符の列）の薄線とスコアシート順位行の黒線は1px', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(APP_URL);
-      // 早見表（広い表）：翻見出しの列と符見出しの列
+      // 早見表（広い表）：翻見出しの列と符見出しの列。下端の
+      // 線はシール（薄線色）が担う
       for (const sel of ['thead tr:nth-child(2) th.han-head', 'thead th.fu-head']) {
         const geo = await page.evaluate((s) => {
           const t = document.querySelector('#panel-table4 .score-wide .full-table');
@@ -2312,9 +2329,9 @@ test.describe('表レギュレーション（#49）', () => {
         const shot = await page.screenshot({ clip: { x: geo.x, y: geo.y, width: geo.w, height: geo.h } });
         const res = await analyseRows(page, shot);
         expect(res.h).toBe(geo.h * 2); // DSF=2 で撮れていること
-        const dark = singleDarkRun2(res.rows);
+        const line = singleLineRun2(res.rows);
         // 線より上（見出しの地色の領域）に白い帯は無い
-        for (let i = 0; i < dark; i++) expect(res.rows[i].white).toBeLessThan(0.9);
+        for (let i = 0; i < line; i++) expect(res.rows[i].white).toBeLessThan(0.9);
       }
       // スコアシート：順位行の下端（行見出し列の上）
       await page.locator('[data-mode="score"]').click();
@@ -2333,7 +2350,7 @@ test.describe('表レギュレーション（#49）', () => {
       for (let i = 0; i < dark; i++) expect(res.rows[i].white).toBeLessThan(0.9);
     });
 
-    test('スクロール時：黄色い行（分割表）と1位ハイライト行（シート）が潜っても黒線は1pxで白帯が無い', async ({ page }) => {
+    test('スクロール時：黄色い行（分割表）と1位ハイライト行（シート）が潜っても線は1pxで白帯が無い', async ({ page }) => {
       // --- 早見表（分割表）：黄色いハイライト行が見出し直下 ---
       await page.setViewportSize({ width: 390, height: 520 });
       await page.goto(APP_URL);
@@ -2373,11 +2390,12 @@ test.describe('表レギュレーション（#49）', () => {
       const splitShot = await page.screenshot({ clip: { x: splitGeo.x, y: splitGeo.y, width: splitGeo.w, height: splitGeo.h } });
       const splitRes = await analyseRows(page, splitShot);
       expect(splitRes.h).toBe(splitGeo.h * 2);
-      const sDark = singleDarkRun2(splitRes.rows);
+      const sLine = singleLineRun2(splitRes.rows);
       // 線より上（見出しの地色）に白い帯は無い
-      for (let i = 0; i < sDark; i++) expect(splitRes.rows[i].white).toBeLessThan(0.9);
+      for (let i = 0; i < sLine; i++) expect(splitRes.rows[i].white).toBeLessThan(0.9);
       // 線の直下はガイド線の金帯（白い帯ではない）
-      expect(splitRes.rows[sDark + 2].white).toBeLessThan(0.9);
+      expect(splitRes.rows[sLine + 2].white).toBeLessThan(0.9);
+      expect(splitRes.rows[sLine + 2].gold).toBeGreaterThanOrEqual(0.5);
 
       // --- スコアシート：1位ハイライト行が見出し直下 ---
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -2421,6 +2439,254 @@ test.describe('表レギュレーション（#49）', () => {
       for (let i = 0; i < shDark; i++) expect(sheetRes.rows[i].white).toBeLessThan(0.9);
       // 線の直下は1位ハイライトの淡い金（白い帯ではない）
       expect(sheetRes.rows[shDark + 2].soft).toBeGreaterThanOrEqual(0.5);
+    });
+  });
+
+  // ==== ハイライトの境目（#49 追加フィードバック第2弾） ====
+  // モック9版で KTN 承認済みの形を画素で守る：
+  // (a) ハイライト中の翻見出しの下に金の帯は無く、シール
+  //     （薄線）が帯と帯の間を通る。黄色い塗りの下に、ほぼ白
+  //     の線（地色の下辺）も残らない
+  // (b) 翻の列の金の縦帯は、継ぎ目の薄線にぶつ切りされず
+  //     見出しから本体まで金でつながる
+  // (c) 符セルの該当セル側に金の帯は無く、薄い罫線が残る
+  // (d) ハイライト中の翻の上の金の帯は、他の列の上と同じ
+  //     4 CSS px（バンド側の帯だけ。二重に重ねない）
+  test.describe('画素(DSF2)：ハイライトの境目（#49 第2弾）', () => {
+    test.use({ deviceScaleFactor: 2 });
+
+    // 画素分類：G=金（ガイド線・輪郭）、Y=ハイライトの黄色、
+    // y=弱いハイライトの淡い金、L=薄線色、S=ほぼ白
+    // （--surface-2 や白）、.=その他
+    const scanClip = async (page, shot, geo) => page.evaluate(async ({ b64, geo }) => {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      const cls = (x, y) => {
+        const i = (y * cv.width + x) * 4;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) return 'G';
+        if (r >= 245 && Math.abs(g - 217) <= 18 && Math.abs(b - 77) <= 24) return 'Y';
+        if (Math.abs(r - 255) <= 10 && Math.abs(g - 240) <= 12 && Math.abs(b - 179) <= 16) return 'y';
+        if (Math.abs(r - 211) <= 16 && Math.abs(g - 221) <= 16 && Math.abs(b - 210) <= 16) return 'L';
+        if (r >= 236 && g >= 240 && b >= 230) return 'S';
+        return '.';
+      };
+      const colAt = (x) => {
+        let s = '';
+        for (let y = 0; y < cv.height; y++) s += cls(x, y);
+        return s;
+      };
+      const rowsIn = [];
+      for (let y = 0; y < cv.height; y++) {
+        let L = 0, G = 0, Y = 0, n = 0;
+        for (let x = geo.xIn0; x <= geo.xIn1; x++) {
+          const c = cls(x, y);
+          if (c === 'L') L++;
+          if (c === 'G') G++;
+          if (c === 'Y') Y++;
+          n++;
+        }
+        rowsIn.push({ line: L / n, gold: G / n, yellow: Y / n });
+      }
+      return {
+        w: cv.width, h: cv.height,
+        colHi: colAt(geo.xHi), colLo: colAt(geo.xLo), colBand: colAt(geo.xBand),
+        rowsIn,
+      };
+    }, { b64: shot.toString('base64'), geo });
+
+    // 列の走査文字列から、見出しの地色の直上にある金の帯の
+    // 長さ（device px）を数える
+    const stripAbove = (col, fillChar, fromIdx) => {
+      const fill = col.indexOf(fillChar, fromIdx);
+      expect(fill).toBeGreaterThan(0);
+      let n = 0;
+      for (let i = fill - 1; i >= 0 && col[i] === 'G'; i--) n++;
+      return { len: n, fillIdx: fill };
+    };
+
+    // 分割表・広い表に共通の確認（a）（b）（d）と、黄色の
+    // 下の白線なし（a の一部）
+    const expectSeam = (res, geo) => {
+      // (d) ハイライト中の翻の上の帯 = 他の列の上の帯 = 4px
+      const hi = stripAbove(res.colHi, 'Y', 0);
+      const lo = stripAbove(res.colLo, 'S', 10);
+      expect(hi.len).toBe(8); // 4 CSS px（DSF=2）
+      expect(lo.len).toBe(8);
+      // (b) 金の縦帯が見出しの途中から本体の途中まで金で連続
+      const bandSeg = res.colBand.slice(geo.yHanMid, geo.yGvMid + 1);
+      expect(bandSeg).not.toContain('L');
+      expect(bandSeg).not.toContain('S');
+      expect([...bandSeg].every((c) => c === 'G')).toBe(true);
+      // (a) 黄色い塗りの真下はシール（薄線）。間にほぼ白の
+      // 行（地色の下辺）が残らない
+      const lastY = res.colHi.lastIndexOf('Y');
+      expect(lastY).toBeGreaterThan(hi.fillIdx);
+      let lineIdx = -1;
+      for (let i = lastY + 1; i < res.colHi.length; i++) {
+        if (res.colHi[i] === 'L') { lineIdx = i; break; }
+      }
+      expect(lineIdx).toBeGreaterThan(lastY);
+      expect(lineIdx - lastY).toBeLessThanOrEqual(2); // 混色の1行まで許す
+      for (let i = lastY + 1; i < lineIdx; i++) expect(res.colHi[i]).not.toBe('S');
+      // シールの行では、帯と帯の間は薄線が通り、金は無い
+      expect(res.rowsIn[lineIdx].line).toBeGreaterThanOrEqual(0.9);
+      expect(res.rowsIn[lineIdx].gold).toBe(0);
+      // 見出しセルの内側の下端（金の帯があれば金になる場所）
+      // も黄色のまま（下の金の帯は引いていない）
+      expect(res.rowsIn[geo.yInside].gold).toBe(0);
+      expect(res.rowsIn[geo.yInside].yellow).toBeGreaterThanOrEqual(0.9);
+    };
+
+    test('分割表：翻見出しの下に金帯が無く、縦帯は継ぎ目を貫き、上の帯は4px', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(APP_URL);
+      await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+      await page.locator('[data-mode="table"]').click();
+      await page.waitForTimeout(200);
+      const g = await page.evaluate(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const card = document.querySelector('.tables-card');
+        // アプリの自動スクロール（スムーズ）が落ち着くのを
+        // 待ってから先頭に戻し、見出しが自然な位置にある
+        // 状態で測る（スクロール中は本体の行が固定見出しの
+        // 裏に潜り、rect が重なってしまうため）
+        let prev = -1;
+        for (let i = 0; i < 15 && card.scrollTop !== prev; i++) {
+          prev = card.scrollTop;
+          await sleep(150);
+        }
+        card.scrollTop = 0;
+        await sleep(120);
+        const t = [...document.querySelectorAll('#panel-table4 .score-split .full-table')]
+          .find((x) => x.querySelector('.band-head').textContent.trim() === '子');
+        const band = t.querySelector('.band-head').getBoundingClientRect();
+        const han = t.querySelector('thead th.han-head.is-highlight').getBoundingClientRect();
+        const hanLo = t.tHead.rows[1].children[2].getBoundingClientRect(); // 2翻
+        const gv = t.querySelector('tbody td.guide-v').getBoundingClientRect();
+        const clip = {
+          x: Math.floor(hanLo.left) - 8, y: Math.floor(band.top) + 2,
+          width: Math.ceil(han.right) + 8 - (Math.floor(hanLo.left) - 8),
+          height: Math.ceil(gv.bottom) - (Math.floor(band.top) + 2),
+        };
+        const dev = (v) => Math.round(v * 2);
+        return {
+          clip,
+          geo: {
+            xHi: dev(han.left + 12 - clip.x), xLo: dev(hanLo.left + 12 - clip.x),
+            xBand: dev(han.left + 1 - clip.x),
+            xIn0: dev(han.left + 6 - clip.x), xIn1: dev(han.right - 6 - clip.x),
+            yHanMid: dev((han.top + han.bottom) / 2 - clip.y),
+            yGvMid: dev((gv.top + gv.bottom) / 2 - clip.y),
+            yInside: dev(han.bottom - 2 - clip.y),
+          },
+        };
+      });
+      const shot = await page.screenshot({ clip: g.clip });
+      const res = await scanClip(page, shot, g.geo);
+      expect(res.h).toBe(g.clip.height * 2); // DSF=2 で撮れていること
+      expectSeam(res, g.geo);
+    });
+
+    test('広い表：翻見出しの下に金帯が無く、縦帯は継ぎ目を貫き、上の帯は4px', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(APP_URL);
+      await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+      await page.waitForTimeout(200);
+      const g = await page.evaluate(() => {
+        const t = document.querySelector('#panel-table4 .score-wide .full-table');
+        const side = t.querySelector('thead tr:first-child th.side-head:last-child').getBoundingClientRect();
+        const han = t.querySelector('thead th.han-head.is-highlight').getBoundingClientRect();
+        const hanLo = t.tHead.rows[1].children[5].getBoundingClientRect(); // 子の2翻
+        const gv = t.querySelector('tbody td.guide-v').getBoundingClientRect();
+        const clip = {
+          x: Math.floor(hanLo.left) - 8, y: Math.floor(side.top) + 2,
+          width: Math.ceil(han.right) + 8 - (Math.floor(hanLo.left) - 8),
+          height: Math.ceil(gv.bottom) - (Math.floor(side.top) + 2),
+        };
+        const dev = (v) => Math.round(v * 2);
+        return {
+          clip,
+          geo: {
+            xHi: dev(han.left + 12 - clip.x), xLo: dev(hanLo.left + 12 - clip.x),
+            xBand: dev(han.left + 1 - clip.x),
+            xIn0: dev(han.left + 6 - clip.x), xIn1: dev(han.right - 6 - clip.x),
+            yHanMid: dev((han.top + han.bottom) / 2 - clip.y),
+            yGvMid: dev((gv.top + gv.bottom) / 2 - clip.y),
+            yInside: dev(han.bottom - 2 - clip.y),
+          },
+        };
+      });
+      const shot = await page.screenshot({ clip: g.clip });
+      const res = await scanClip(page, shot, g.geo);
+      expect(res.h).toBe(g.clip.height * 2);
+      expectSeam(res, g.geo);
+    });
+
+    test('分割表：符セルの該当セル側に金帯が無く、薄い罫線が残る', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(APP_URL);
+      await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+      await page.locator('[data-mode="table"]').click();
+      await page.waitForTimeout(200);
+      const g = await page.evaluate(() => {
+        const t = [...document.querySelectorAll('#panel-table4 .score-split .full-table')]
+          .find((x) => x.querySelector('.band-head').textContent.trim() === '子');
+        const cross = t.querySelector('tbody td.is-highlight');
+        const row = cross.closest('tr');
+        const fu = row.children[0];
+        const rowR = row.getBoundingClientRect();
+        const fuR = fu.getBoundingClientRect();
+        const clip = {
+          x: Math.floor(fuR.left) + 2, y: Math.floor(rowR.top) + 2,
+          width: Math.ceil(fuR.right) + 16 - (Math.floor(fuR.left) + 2),
+          height: Math.ceil(rowR.bottom) - 2 - (Math.floor(rowR.top) + 2),
+        };
+        return {
+          clip,
+          cls: fu.className,
+          boundary: Math.round((fuR.right - clip.x) * 2),
+        };
+      });
+      // 前提：符セルが is-highlight + guide-hl であること
+      expect(g.cls).toContain('is-highlight');
+      expect(g.cls).toContain('guide-hl');
+      const shot = await page.screenshot({ clip: g.clip });
+      const mid = await page.evaluate(async (b64) => {
+        const img = new Image();
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+        const cv = document.createElement('canvas');
+        cv.width = img.width; cv.height = img.height;
+        const ctx = cv.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+        const y = Math.floor(cv.height / 2);
+        let s = '';
+        for (let x = 0; x < cv.width; x++) {
+          const i = (y * cv.width + x) * 4;
+          const r = d[i], gg = d[i + 1], b = d[i + 2];
+          if (Math.abs(r - 184) <= 30 && Math.abs(gg - 134) <= 30 && b <= 80) s += 'G';
+          else if (r >= 245 && Math.abs(gg - 217) <= 18 && Math.abs(b - 77) <= 24) s += 'Y';
+          else if (Math.abs(r - 211) <= 16 && Math.abs(gg - 221) <= 16 && Math.abs(b - 210) <= 16) s += 'L';
+          else if (r >= 236 && gg >= 240 && b >= 230) s += 'S';
+          else s += '.';
+        }
+        return s;
+      }, shot.toString('base64'));
+      // 行の真ん中の高さでは、境界の前後に金が無い（帯が
+      // あれば境界をまたいで金のランができる）。符セル自身の
+      // 左の帯は対象外なので、境界の手前16pxから先だけを見る
+      expect(mid.slice(g.boundary - 16)).not.toContain('G');
+      // 符セルの中は黄色（前提の確認）
+      expect(mid[g.boundary - 12]).toBe('Y');
+      // 境界の前後に薄い罫線（セルの右辺）が残っている
+      const around = mid.slice(g.boundary - 5, g.boundary + 5);
+      expect(around).toContain('L');
     });
   });
 
@@ -2475,9 +2741,10 @@ test.describe('表レギュレーション（#49）', () => {
     expect(m.cross.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
     expect(m.cross.shadow).toBe('none');
     expect(m.cross.pos).toBe('relative');
-    // 符セル（guide-hl）：四辺とも金。右辺は輪郭色で受けるが、
-    // --guide-line と --highlight-ring は同値のため色は同じ金になる
-    expect(m.hl.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
+    // 符セル（guide-hl）：該当セルに面する右辺だけ帯を引かない
+    // （金線を一本につなげる。#49 追加フィードバック第2弾）。
+    // 他の3辺は金
+    expect(m.hl.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: 'transparent', size: SIZE4 });
     expect(m.hl.shadow).toBe('none');
     expect(m.hl.pos).toBe('relative');
     // 列の途中（guide-v）：左右だけ金、上下は透明（線を引かない）
@@ -2486,10 +2753,13 @@ test.describe('表レギュレーション（#49）', () => {
     // 行の途中（guide-h）：上下だけ金、左右は透明
     expect(m.gh.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: 'transparent', right: 'transparent', size: SIZE4 });
     expect(m.gh.shadow).toBe('none');
-    // 見出し（guide-vt）：四方4pxの金。box-shadow は輪郭ではなく
-    // 継ぎ目の塗り（シール）だけが残る。基点は sticky のまま
-    expect(m.vt.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
-    expect(m.vt.shadow).toBe(`${FRAME} 0px 1px 0px 0px`);
+    // 見出し（guide-vt）：左右だけ金。上の帯はバンド・側見出し
+    // の下の帯と二重になるため引かず、下の帯はシール（薄線）
+    // を通すため引かない（#49 追加フィードバック第2弾）。
+    // box-shadow は輪郭ではなく継ぎ目の塗り（シール）だけが
+    // 残る。基点は sticky のまま
+    expect(m.vt.after).toEqual({ gw: '4px', top: 'transparent', bottom: 'transparent', left: GHEX, right: GHEX, size: SIZE4 });
+    expect(m.vt.shadow).toBe(`${LINE} 0px 1px 0px 0px`);
     expect(m.vt.pos).toBe('sticky');
     // 弱いハイライト（広型の側見出し）：輪郭は他とそろえて4px。
     // 背景も --highlight-soft に変わる（従来からの挙動の確認）
