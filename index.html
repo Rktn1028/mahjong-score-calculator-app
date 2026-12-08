@@ -1378,25 +1378,35 @@
       }
       /* ただし見出し最終行（翻・符の見出し）の下辺だけは、セル
          自身の地色で描いて見出し側に溶かす（Issue #49 項目2の
-         続き）：下辺（枠色1px）の真下に枠色のシール（1px）が
-         重なると、見出しブロック下端の黒線が合計2pxに見えた
-         ため、線そのものはシール（枠色1px）が担う。静止時も
-         スクロール中も線は常に1pxになる。寸法は変えない。
-         バンド行・側見出し行の下辺（見出し同士の境目）は
-         枠色のまま（上の共通規則） */
+         続き）：下辺の真下にシール（1px）が重なると、見出し
+         ブロック下端の線が合計2pxに見えたため、線そのものは
+         シール（1px）が担う。静止時もスクロール中も線は常に
+         1pxになる。寸法は変えない。バンド行・側見出し行の
+         下辺（見出し同士の境目）は枠色のまま（上の共通規則） */
       .full-table thead tr:nth-child(2) th.han-head {
         border-bottom-color: var(--surface-2);
+      }
+      /* ハイライト中の翻見出しは地色が黄色（--highlight-bg）に
+         変わるので、下辺もその地色に溶かす。地色のまま
+         （--surface-2）だと、黄色い塗りの下にほぼ白の1px線が
+         浮いた（Issue #49 追加フィードバック第2弾） */
+      .full-table thead tr:nth-child(2) th.han-head.is-highlight {
+        border-bottom-color: var(--highlight-bg);
       }
       .full-table thead tr:first-child th.fu-head,
       .full-table thead tr:nth-child(2) th.fu-head {
         border-bottom-color: var(--head-deep);
       }
       /* 継ぎ目の塗り（Issue #49）：固定見出しの最終行だけが、
-         枠色で1pxの塗りを足す（罫線の延長として描く。下を
-         通る行の色に依存しない。2026-12-08 改定：当初は真下
-         のセルの地色に合わせていたが、スクロール中にハイ
-         ライト行が下を通ると色が浮いて線に見えた）。バンド
-         行など固定要素同士の境目には付けない（既定は透明） */
+         1pxの塗りを足す（下を通る行の色に依存しない。2026-12-08
+         改定：当初は真下のセルの地色に合わせていたが、スクロール
+         中にハイライト行が下を通ると色が浮いて線に見えた）。
+         色は当初「罫線の延長」として枠色に統一したが、同日の
+         追加フィードバック第2弾で、早見表の見出しの下線は
+         表の中の線と同じ色（--line）にするよう改めた
+         （KTN決定）。スコアシートのシールは枠色のまま。
+         バンド行など固定要素同士の境目には付けない
+         （既定は透明） */
       .full-table thead th {
         box-shadow: 0 1px 0 var(--seal, transparent);
       }
@@ -1412,14 +1422,14 @@
         color: var(--ink);
         font-size: 0.82rem;
         font-weight: 700;
-        --seal: var(--frame);
+        --seal: var(--line);
       }
       .full-table thead th.fu-head {
         background: var(--head-deep);
         color: var(--ink);
         font-size: 0.95rem;
         font-weight: 900;
-        --seal: var(--frame);
+        --seal: var(--line);
       }
       .full-table .fu-cell {
         background: var(--head-deep);
@@ -1631,6 +1641,36 @@
         --gb: var(--guide-line);
         --gl: var(--guide-line);
         --gr: var(--guide-line);
+      }
+      /* ===== ハイライトと見出し・符セルの境目の扱い（Issue #49
+         追加フィードバック第2弾。モック9版で KTN 承認済み） =====
+         ハイライト中の翻見出しと符セルでは、向き合う金の帯の
+         片側を消して、金線が一本につながって見えるようにする。
+         元の罫線（セルの border）は消さない */
+      /* 翻見出しの下の金の帯は引かない（下のシール＝薄線が
+         そのまま通る）。あわせて ::after を下に1px伸ばし、
+         左右の金の縦帯がシールの帯を上から覆うようにする：
+         縦帯が継ぎ目の薄線でぶつ切りに見えなくなる（薄線
+         自体は帯と帯の間に残る） */
+      .full-table thead th.han-head.is-highlight::after {
+        --gb: transparent;
+        bottom: -2px;
+      }
+      /* 翻見出しの上の金の帯も引かない：上のバンド行・側見出し
+         （ハイライト時は常に同時に is-highlight-soft になる）
+         の下の帯だけで4pxの帯になり、他の列の上と太さが
+         そろう（二重に重なると倍の太さの金の塊に見えた） */
+      .full-table thead th.han-head.guide-vt::after {
+        --gt: transparent;
+      }
+      /* 符セル（表5では役セル）の、該当セルに面する側の輪郭の
+         帯は引かない（子の側＝guide-hl の右辺、親の側＝
+         guide-hr の左辺）。セルの薄い罫線はそのまま残す */
+      .full-table tbody th.is-highlight.guide-hl::after {
+        --gr: transparent;
+      }
+      .full-table tbody th.is-highlight.guide-hr::after {
+        --gl: transparent;
       }
       /* スマホでは親・子の2表に分けて表示する（横スクロール回避） */
       .score-split { display: none; }
