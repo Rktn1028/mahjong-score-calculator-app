@@ -1470,9 +1470,14 @@
         background: var(--highlight-soft);
         color: var(--ink);
       }
-      /* 分割表のバンド行の弱いハイライトは、見出し共通の
-         th.is-highlight-soft（淡い金＋輪郭）がそのまま効く
-         （Issue #49 でバンドが表の行になったため） */
+      /* バンド行も同じ理由で専用規則が要る：.band-head の背景指定
+         （.full-table thead th.band-head）が見出し共通の
+         th.is-highlight-soft より詳細度で勝ち、弱いハイライトの
+         背景が効かなかった（Issue #49 実機QAフィードバック） */
+      .full-table thead th.band-head.is-highlight-soft {
+        background: var(--highlight-soft);
+        color: var(--ink);
+      }
       /* ===== 早見表のガイド線（該当セルまでの行と列を線で囲む）と
          ハイライトの輪郭は、セルの ::after で罫線より上の層に描く
          （Issue #49 追加フィードバック） =====
@@ -1483,7 +1488,8 @@
          ガイド線との間に段差が出た。輪郭もガイド線も ::after
          （inset: -1px）で描けば、隣り合うセル同士で1px重なって1本に
          つながり、交点でも金線が勝つ。太さは4px（弱いハイライトの
-         輪郭だけは2pxのまま）：端数倍率の画面では同じ太さの線でも
+         輪郭も4pxに統一。当初は2pxだったが、太さの不揃いが実機QAで
+         指摘された）：端数倍率の画面では同じ太さの線でも
          描く位置で太さが揺れるため、太くして揺れの比率を薄める
          （KTN決定）。色は従来の変数のまま。
          このルール群は is-highlight の輪郭より後ろに置き、重なる
@@ -1542,10 +1548,11 @@
         --gl: var(--highlight-ring);
         --gr: var(--highlight-ring);
       }
-      /* 弱いハイライトの輪郭：太さは2pxのまま（見た目の強さは変えない） */
+      /* 弱いハイライトの輪郭：太さはガイド線・該当セルの輪郭と
+         そろえて4px（Issue #49 実機QAフィードバックで統一） */
       .full-table td.is-highlight-soft::after,
       .full-table th.is-highlight-soft::after {
-        --gw: 2px;
+        --gw: 4px;
         --gt: var(--highlight-ring);
         --gb: var(--highlight-ring);
         --gl: var(--highlight-ring);
