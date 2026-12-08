@@ -776,12 +776,20 @@
            （--seal の既定は透明） */
         box-shadow: 0 1px 0 var(--seal, transparent);
       }
-      /* 見出しブロックの下端（順位行の下辺）は枠色で引く
-         （Issue #49：地色が変わる境目と見出しブロックの下端） */
+      /* 見出しブロックの下端の線は、順位行の下のシール（枠色
+         1px）が担う（Issue #49）。順位行自身の下辺は地色で
+         描いて見出し側に溶かす：下辺（枠色1px）の真下に枠色の
+         シールが重なると黒線が合計2pxに見えたため（項目2の
+         続き）。静止時もスクロール中も線は常に1pxになる */
       .score-sheet-table thead .score-head-rank th,
       .score-sheet-table thead .score-head-rank td {
-        border-bottom-color: var(--frame);
+        border-bottom-color: var(--surface-2);
         --seal: var(--frame);
+      }
+      /* 1位ハイライト中の順位セルは地色が淡い金に変わるので、
+         下辺もその地色に合わせる（同じ溶かし方） */
+      .score-sheet-table thead .score-head-rank td.score-first {
+        border-bottom-color: var(--highlight-soft);
       }
       /* 順位行の先頭セルも含め、塗りの色は列によらず枠色に
          統一する（2026-12-08 改定） */
@@ -1360,12 +1368,28 @@
       .full-table thead tr:first-child th {
         border-top: 1px solid var(--frame);
       }
-      /* 地色が変わる境目（バンド行の下辺）と見出しブロックの
-         下端（見出し最終行の下辺）は、枠色で引く（Issue #49）。
-         同じ地色同士の区切りは薄線のまま */
+      /* 地色が変わる境目（バンド行の下辺）は、枠色で引く
+         （Issue #49）。見出しブロックの下端の線は、見出し
+         最終行の下辺ではなく下のシールが担う（直後の上書き
+         規則を参照）。同じ地色同士の区切りは薄線のまま */
       .full-table thead tr:first-child th,
       .full-table thead tr:nth-child(2) th {
         border-bottom-color: var(--frame);
+      }
+      /* ただし見出し最終行（翻・符の見出し）の下辺だけは、セル
+         自身の地色で描いて見出し側に溶かす（Issue #49 項目2の
+         続き）：下辺（枠色1px）の真下に枠色のシール（1px）が
+         重なると、見出しブロック下端の黒線が合計2pxに見えた
+         ため、線そのものはシール（枠色1px）が担う。静止時も
+         スクロール中も線は常に1pxになる。寸法は変えない。
+         バンド行・側見出し行の下辺（見出し同士の境目）は
+         枠色のまま（上の共通規則） */
+      .full-table thead tr:nth-child(2) th.han-head {
+        border-bottom-color: var(--surface-2);
+      }
+      .full-table thead tr:first-child th.fu-head,
+      .full-table thead tr:nth-child(2) th.fu-head {
+        border-bottom-color: var(--head-deep);
       }
       /* 継ぎ目の塗り（Issue #49）：固定見出しの最終行だけが、
          枠色で1pxの塗りを足す（罫線の延長として描く。下を
