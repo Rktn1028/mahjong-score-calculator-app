@@ -768,7 +768,10 @@
         position: sticky;
         z-index: 5;
         /* 継ぎ目の塗り（Issue #49）：固定見出しと流れる本体の
-           境目にだけ、真下のセルの地色で1pxの塗りを足す。
+           境目にだけ、枠色で1pxの塗りを足す（罫線の延長として
+           描く。下を通る行の色に依存しない。2026-12-08 改定：
+           当初は真下のセルの地色に合わせていたが、スクロール
+           中にハイライト行が下を通ると色が浮いて線に見えた）。
            見出し同士の境目は位置がロックされるため塗らない
            （--seal の既定は透明） */
         box-shadow: 0 1px 0 var(--seal, transparent);
@@ -778,12 +781,12 @@
       .score-sheet-table thead .score-head-rank th,
       .score-sheet-table thead .score-head-rank td {
         border-bottom-color: var(--frame);
-        --seal: var(--surface);
+        --seal: var(--frame);
       }
-      /* 順位行の先頭セル（局の列）の真下は本体の行見出し
-         （薄緑）なので、塗りの色も列に合わせて薄緑にする */
+      /* 順位行の先頭セルも含め、塗りの色は列によらず枠色に
+         統一する（2026-12-08 改定） */
       .score-sheet-table thead .score-head-rank th:first-child {
-        --seal: var(--head-deep);
+        --seal: var(--frame);
       }
       /* 重なり順は行ごとに段を付ける（名前行が一番上、順位行が
          一番下）。継ぎ目の潜らせは Issue #42・2.19 で廃止し、
@@ -1365,8 +1368,11 @@
         border-bottom-color: var(--frame);
       }
       /* 継ぎ目の塗り（Issue #49）：固定見出しの最終行だけが、
-         真下のセルの地色で1pxの塗りを足す。バンド行など
-         固定要素同士の境目には付けない（既定は透明） */
+         枠色で1pxの塗りを足す（罫線の延長として描く。下を
+         通る行の色に依存しない。2026-12-08 改定：当初は真下
+         のセルの地色に合わせていたが、スクロール中にハイ
+         ライト行が下を通ると色が浮いて線に見えた）。バンド
+         行など固定要素同士の境目には付けない（既定は透明） */
       .full-table thead th {
         box-shadow: 0 1px 0 var(--seal, transparent);
       }
@@ -1382,14 +1388,14 @@
         color: var(--ink);
         font-size: 0.82rem;
         font-weight: 700;
-        --seal: var(--surface);
+        --seal: var(--frame);
       }
       .full-table thead th.fu-head {
         background: var(--head-deep);
         color: var(--ink);
         font-size: 0.95rem;
         font-weight: 900;
-        --seal: var(--head-deep);
+        --seal: var(--frame);
       }
       .full-table .fu-cell {
         background: var(--head-deep);
