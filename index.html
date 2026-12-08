@@ -1432,12 +1432,13 @@
          親の行高（1.6）で決まり、「―」のある行（20符・25符の行）
          だけが少し高くなって、行の高さがそろわない（Issue #29・2.11） */
       .full-table .none { color: var(--table-num-sub); display: block; line-height: 1.35; }
-      /* ===== 早見表のハイライト（1の入力に該当するセル） ===== */
+      /* ===== 早見表のハイライト（1の入力に該当するセル） =====
+         輪郭はセルの塗りと分けて、下の「輪郭とガイド線」の
+         ::after 重ね描きで引く（Issue #49 追加フィードバック） */
       .full-table td.is-highlight,
       .full-table th.is-highlight {
         background: var(--highlight-bg);
         color: var(--highlight-ink);
-        box-shadow: inset 0 0 0 3px var(--highlight-ring);
       }
       .full-table td.is-highlight .ron,
       .full-table th.is-highlight .ron { color: #5c4f10; font-weight: 500; }
@@ -1453,11 +1454,10 @@
          その場合はハイライトされたセル自体が該当する支払いなので黒の太字にする */
       .full-table td.is-highlight.focus-tsumo .ron:only-child,
       .full-table td.is-highlight.focus-ron .ron:only-child { font-weight: 900; color: #000000; }
-      /* 行・列の見出しは弱めのハイライト */
+      /* 行・列の見出しは弱めのハイライト（輪郭は ::after 側で引く） */
       .full-table th.is-highlight-soft {
         background: var(--highlight-soft);
         color: var(--ink);
-        box-shadow: inset 0 0 0 2px var(--highlight-ring);
       }
       /* 見出し行のセルは han-head / side-head 側の背景指定が is-highlight より
          詳細度で勝ってしまうため、見出し専用の規則でハイライトを優先させる
@@ -1473,42 +1473,127 @@
       /* 分割表のバンド行の弱いハイライトは、見出し共通の
          th.is-highlight-soft（淡い金＋輪郭）がそのまま効く
          （Issue #49 でバンドが表の行になったため） */
-      /* ===== 早見表のガイド線（該当セルまでの行と列を線で囲む） =====
+      /* ===== 早見表のガイド線（該当セルまでの行と列を線で囲む）と
+         ハイライトの輪郭は、セルの ::after で罫線より上の層に描く
+         （Issue #49 追加フィードバック） =====
          列の線は見出しから該当行まで、行の線は符（役）の列から該当列まで引く。
-         線は各セルの内側に描く（inset shadow）ので、セルが並ぶと1本につながる。
-         このルール群は is-highlight より後ろに置き、重なるセルの影を上書きする。 */
+         以前は inset shadow でセルの内側に描いていたが、罫線（border）の
+         方が上に描かれるため、格子の線と交わるたびに金線が罫線の幅だけ
+         食われて途切れて見えた。また該当セルの輪郭だけが内側の帯にあり、
+         ガイド線との間に段差が出た。輪郭もガイド線も ::after
+         （inset: -1px）で描けば、隣り合うセル同士で1px重なって1本に
+         つながり、交点でも金線が勝つ。太さは4px（弱いハイライトの
+         輪郭だけは2pxのまま）：端数倍率の画面では同じ太さの線でも
+         描く位置で太さが揺れるため、太くして揺れの比率を薄める
+         （KTN決定）。色は従来の変数のまま。
+         このルール群は is-highlight の輪郭より後ろに置き、重なる
+         セルではガイド側の辺の指定が勝つ（旧来の box-shadow の
+         上書き構造と同じ関係を ::after でも保つ）。 */
+      /* ::after の基点：本文セルには relative を付ける。見出しセルには
+         付けない：見出しは全幅で sticky（スマホは max-width:1023px の
+         規則、PC は .tables-card 側の規則。Issue #42・2.17）であり、
+         sticky 自身が基点になるため、relative で上書きすると固定の
+         動作が壊れる */
+      .full-table tbody td.is-highlight, .full-table tbody th.is-highlight,
+      .full-table tbody td.is-highlight-soft, .full-table tbody th.is-highlight-soft,
+      .full-table tbody td.guide-v, .full-table tbody th.guide-v,
+      .full-table tbody td.guide-vt, .full-table tbody th.guide-vt,
+      .full-table tbody td.guide-h, .full-table tbody th.guide-h,
+      .full-table tbody td.guide-hl, .full-table tbody th.guide-hl,
+      .full-table tbody td.guide-hr, .full-table tbody th.guide-hr,
+      .full-table tbody td.guide-cross, .full-table tbody th.guide-cross {
+        position: relative;
+      }
+      /* 重ね描きの土台（輪郭・ガイド線に共通）。
+         線は ::after の border ではなく背景（グラデーションの帯）で
+         描く：border で描くと、セル自身の罫線が ::after の線より
+         上に描かれて交点で食われてしまう（Chromium の表の描画順。
+         描画ピクセルで検証済み）。背景の帯なら罫線より上に描かれる。
+         帯の色は辺ごとのカスタムプロパティ（--gt/--gb/--gl/--gr）、
+         太さは --gw で持ち、後のガイド規則が辺ごとに上書きする */
+      .full-table td.is-highlight::after, .full-table th.is-highlight::after,
+      .full-table td.is-highlight-soft::after, .full-table th.is-highlight-soft::after,
+      .full-table td.guide-v::after, .full-table th.guide-v::after,
+      .full-table td.guide-vt::after, .full-table th.guide-vt::after,
+      .full-table td.guide-h::after, .full-table th.guide-h::after,
+      .full-table td.guide-hl::after, .full-table th.guide-hl::after,
+      .full-table td.guide-hr::after, .full-table th.guide-hr::after,
+      .full-table td.guide-cross::after, .full-table th.guide-cross::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        pointer-events: none;
+        --gw: 4px;
+        --gt: transparent;
+        --gb: transparent;
+        --gl: transparent;
+        --gr: transparent;
+        background:
+          linear-gradient(var(--gt), var(--gt)) left top / 100% var(--gw) no-repeat,
+          linear-gradient(var(--gb), var(--gb)) left bottom / 100% var(--gw) no-repeat,
+          linear-gradient(var(--gl), var(--gl)) left top / var(--gw) 100% no-repeat,
+          linear-gradient(var(--gr), var(--gr)) right top / var(--gw) 100% no-repeat;
+      }
+      /* 該当セルの輪郭：四方を輪郭色で囲む */
+      .full-table td.is-highlight::after,
+      .full-table th.is-highlight::after {
+        --gt: var(--highlight-ring);
+        --gb: var(--highlight-ring);
+        --gl: var(--highlight-ring);
+        --gr: var(--highlight-ring);
+      }
+      /* 弱いハイライトの輪郭：太さは2pxのまま（見た目の強さは変えない） */
+      .full-table td.is-highlight-soft::after,
+      .full-table th.is-highlight-soft::after {
+        --gw: 2px;
+        --gt: var(--highlight-ring);
+        --gb: var(--highlight-ring);
+        --gl: var(--highlight-ring);
+        --gr: var(--highlight-ring);
+      }
       /* 列の途中：左右だけ線を引く */
-      .full-table td.guide-v,
-      .full-table th.guide-v {
-        box-shadow: inset 3px 0 0 var(--guide-line), inset -3px 0 0 var(--guide-line);
+      .full-table td.guide-v::after,
+      .full-table th.guide-v::after {
+        --gl: var(--guide-line);
+        --gr: var(--guide-line);
       }
       /* 列の始まり（翻の見出し）：左右と上に線、下はハイライトの輪郭色で受ける */
-      .full-table td.guide-vt,
-      .full-table th.guide-vt {
-        box-shadow: inset 3px 0 0 var(--guide-line), inset -3px 0 0 var(--guide-line),
-          inset 0 3px 0 var(--guide-line), inset 0 -3px 0 var(--highlight-ring);
+      .full-table td.guide-vt::after,
+      .full-table th.guide-vt::after {
+        --gt: var(--guide-line);
+        --gb: var(--highlight-ring);
+        --gl: var(--guide-line);
+        --gr: var(--guide-line);
       }
       /* 行の途中：上下だけ線を引く */
-      .full-table td.guide-h,
-      .full-table th.guide-h {
-        box-shadow: inset 0 3px 0 var(--guide-line), inset 0 -3px 0 var(--guide-line);
+      .full-table td.guide-h::after,
+      .full-table th.guide-h::after {
+        --gt: var(--guide-line);
+        --gb: var(--guide-line);
       }
       /* 行の始まりが左端（子の側・子表・役の列）：左にも線、右はハイライトの輪郭色で受ける */
-      .full-table td.guide-hl,
-      .full-table th.guide-hl {
-        box-shadow: inset 0 3px 0 var(--guide-line), inset 0 -3px 0 var(--guide-line),
-          inset 3px 0 0 var(--guide-line), inset -3px 0 0 var(--highlight-ring);
+      .full-table td.guide-hl::after,
+      .full-table th.guide-hl::after {
+        --gt: var(--guide-line);
+        --gb: var(--guide-line);
+        --gl: var(--guide-line);
+        --gr: var(--highlight-ring);
       }
       /* 行の始まりが右端（親の側）：右にも線、左はハイライトの輪郭色で受ける */
-      .full-table td.guide-hr,
-      .full-table th.guide-hr {
-        box-shadow: inset 0 3px 0 var(--guide-line), inset 0 -3px 0 var(--guide-line),
-          inset -3px 0 0 var(--guide-line), inset 3px 0 0 var(--highlight-ring);
+      .full-table td.guide-hr::after,
+      .full-table th.guide-hr::after {
+        --gt: var(--guide-line);
+        --gb: var(--guide-line);
+        --gl: var(--highlight-ring);
+        --gr: var(--guide-line);
       }
       /* 行と列の交点（該当セル）：四方を線で囲む */
-      .full-table td.guide-cross,
-      .full-table th.guide-cross {
-        box-shadow: inset 0 0 0 3px var(--guide-line);
+      .full-table td.guide-cross::after,
+      .full-table th.guide-cross::after {
+        --gt: var(--guide-line);
+        --gb: var(--guide-line);
+        --gl: var(--guide-line);
+        --gr: var(--guide-line);
       }
       /* スマホでは親・子の2表に分けて表示する（横スクロール回避） */
       .score-split { display: none; }
