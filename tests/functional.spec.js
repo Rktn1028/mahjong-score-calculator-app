@@ -1967,7 +1967,7 @@ test.describe('表レギュレーション（#49）', () => {
     expect(m.rowHeadBg).toBe(HEAD_DEEP);
   });
 
-  test('塗りシールは見出し最終行だけ・列ごとの色（広い表とシート）', async ({ page }) => {
+  test('塗りシールは見出し最終行だけ・色は枠色（広い表とシート）', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(APP_URL);
     await page.locator('[data-mode="score"]').click();
@@ -1990,11 +1990,13 @@ test.describe('表レギュレーション（#49）', () => {
     expect(m.names).toBe(NO_SEAL);
     expect(m.total).toBe(NO_SEAL);
     expect(m.toolbar).toBe('none');
-    // 見出し最終行だけが、真下のセルの地色で塗る
-    expect(m.han).toBe(`${SURFACE} 0px 1px 0px 0px`);
-    expect(m.fuHead).toBe(`${HEAD_DEEP} 0px 1px 0px 0px`);
-    expect(m.rankCell).toBe(`${SURFACE} 0px 1px 0px 0px`);
-    expect(m.rankLabel).toBe(`${HEAD_DEEP} 0px 1px 0px 0px`);
+    // 見出し最終行だけが、枠色で塗る（罫線の延長。下を通る
+    // 行の色に依存しない。2026-12-08 改定：当初は真下のセル
+    // の地色だったが、ハイライト行が下を通ると色が浮いた）
+    expect(m.han).toBe(`${FRAME} 0px 1px 0px 0px`);
+    expect(m.fuHead).toBe(`${FRAME} 0px 1px 0px 0px`);
+    expect(m.rankCell).toBe(`${FRAME} 0px 1px 0px 0px`);
+    expect(m.rankLabel).toBe(`${FRAME} 0px 1px 0px 0px`);
   });
 
   test('分割表：バンドは thead の1行目で、地色と塗りが規則どおり', async ({ page }) => {
@@ -2033,8 +2035,8 @@ test.describe('表レギュレーション（#49）', () => {
       expect(b.bg).toBe(HEAD);
       expect(b.bottom).toBe(FRAME);
       expect(b.seal).toBe(NO_SEAL);
-      expect(b.hanSeal).toBe(`${SURFACE} 0px 1px 0px 0px`);
-      expect(b.fuSeal).toBe(`${HEAD_DEEP} 0px 1px 0px 0px`);
+      expect(b.hanSeal).toBe(`${FRAME} 0px 1px 0px 0px`);
+      expect(b.fuSeal).toBe(`${FRAME} 0px 1px 0px 0px`);
     }
   });
 
@@ -2091,31 +2093,143 @@ test.describe('表レギュレーション（#49）', () => {
       const rank = document.querySelector('.score-head-rank th').getBoundingClientRect();
       const head = document.querySelector('#score-rows .score-row-head').getBoundingClientRect();
       return {
-        x: head.left + 4, y: rank.bottom - 2, w: Math.min(40, head.width - 8), h: 6,
+        x: head.left + 4, y: rank.bottom - 2, w: Math.min(40, head.width - 8), h: 9,
         rankBottom: rank.bottom, headLeft: head.left,
       };
     });
     const shot = await page.screenshot({
       clip: { x: Math.floor(geo.x), y: Math.floor(geo.y), width: Math.floor(geo.w), height: geo.h },
     });
-    const colors = await page.evaluate(async (b64) => {
+    const analysis = await page.evaluate(async (b64) => {
       const img = new Image();
       await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
       const cv = document.createElement('canvas');
       cv.width = img.width; cv.height = img.height;
       const ctx = cv.getContext('2d');
       ctx.drawImage(img, 0, 0);
-      // 継ぎ目の直下（下半分）の画素の平均色を取る
-      const d = ctx.getImageData(0, Math.floor(cv.height / 2), cv.width, Math.ceil(cv.height / 2)).data;
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      // 行ごとの「ほぼ全面が純白か」と、下3行（シールより下の
+      // 本体）の平均色を取る
+      let maxWhite = 0;
+      for (let y = 0; y < cv.height; y++) {
+        let white = 0;
+        for (let x = 0; x < cv.width; x++) {
+          const i = (y * cv.width + x) * 4;
+          if (d[i] >= 253 && d[i + 1] >= 253 && d[i + 2] >= 253) white++;
+        }
+        maxWhite = Math.max(maxWhite, white / cv.width);
+      }
       let r = 0, g = 0, b = 0, n = 0;
-      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
-      return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+      for (let y = cv.height - 3; y < cv.height; y++) {
+        for (let x = 0; x < cv.width; x++) {
+          const i = (y * cv.width + x) * 4;
+          r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+        }
+      }
+      return { maxWhite, avg: [Math.round(r / n), Math.round(g / n), Math.round(b / n)] };
     }, shot.toString('base64'));
-    // 継ぎ目の直下は行見出しの薄緑（165,203,169）付近のはず。
-    // 白い隙間や白線があれば平均は白に寄る
-    expect(Math.abs(colors[0] - 165)).toBeLessThanOrEqual(25);
-    expect(Math.abs(colors[1] - 203)).toBeLessThanOrEqual(25);
-    expect(Math.abs(colors[2] - 169)).toBeLessThanOrEqual(25);
+    // 継ぎ目に白い隙間や白線が無いこと（シールは枠色なので、
+    // 黒線の直下も白にはならない。2026-12-08 改定で前提更新）
+    expect(analysis.maxWhite).toBeLessThan(0.9);
+    // シールより下は行見出しの薄緑（165,203,169）付近のはず
+    expect(Math.abs(analysis.avg[0] - 165)).toBeLessThanOrEqual(25);
+    expect(Math.abs(analysis.avg[1] - 203)).toBeLessThanOrEqual(25);
+    expect(Math.abs(analysis.avg[2] - 169)).toBeLessThanOrEqual(25);
+  });
+
+  // 実機QA項目2（2026-12-08）：早見表をスクロールして黄色い
+  // ハイライト行が固定見出しの下に潜ると、黒い下端線の下に
+  // 白い1px線が浮いた。原因は継ぎ目の塗り（シール）の色が
+  // 「真下のセルの地色」前提で白だったこと。シールを枠色に
+  // 統一した（罫線の延長）ので、黒線と黄色の間に白い帯が
+  // 無いことを画素で守る。短いビューポートでカードの
+  // スクロール量を確保する（親の実機確認と同じ条件）
+  test('画素：黄色い行が見出しの下に潜っても黒線の下に白い帯が無い（分割表）', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 520 });
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    await page.locator('[data-mode="table"]').click();
+    await page.waitForTimeout(200);
+    const geo = await page.evaluate(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const card = document.querySelector('.tables-card');
+      const t = [...document.querySelectorAll('#panel-table4 .score-split .full-table')]
+        .find((x) => x.querySelector('.band-head').textContent.trim() === '子');
+      const hl = t.querySelector('tbody td.is-highlight');
+      const row = hl.closest('tr');
+      // 切り抜きの列は、見出し側に金帯が被らないガイド行の
+      // セル（guide-h）に取る。該当セルの列は見出しの金帯が
+      // 黒線を覆い、黒線の前提確認ができないため
+      const gh = row.querySelector('td.guide-h');
+      // 幾何はセルの rect で取る（sticky な見出しの tr の rect
+      // は、スクロール位置を反映しないことがあるため）
+      const headCell = t.tHead.rows[t.tHead.rows.length - 1].children[1];
+      // アプリの自動スクロール（スムーズ）が落ち着くのを待つ
+      let prev = -1;
+      for (let i = 0; i < 15 && card.scrollTop !== prev; i++) {
+        prev = card.scrollTop;
+        await sleep(150);
+      }
+      // 黄色い行の上辺を、固定見出しの下端の1px下（シールの
+      // 位置）に合わせる。自動スクロールでほぼ合っている
+      // はずだが、ずれていればセル rect 基準で寄せる
+      for (let i = 0; i < 3; i++) {
+        const delta = gh.getBoundingClientRect().top
+          - (headCell.getBoundingClientRect().bottom + 1);
+        if (Math.abs(delta) < 0.6) break;
+        card.scrollTop += delta;
+        await sleep(80);
+      }
+      const headBottom = headCell.getBoundingClientRect().bottom;
+      const cellR = gh.getBoundingClientRect();
+      return {
+        x: cellR.left + cellR.width / 2,
+        yTop: headBottom - 3,
+        yBottom: headBottom + 14,
+      };
+    });
+    const shot = await page.screenshot({
+      clip: {
+        x: Math.floor(geo.x) - 20, y: Math.floor(geo.yTop),
+        width: 40, height: Math.ceil(geo.yBottom - geo.yTop),
+      },
+    });
+    const rows = await page.evaluate(async (b64) => {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      const out = [];
+      for (let y = 0; y < cv.height; y++) {
+        let white = 0, dark = 0, gold = 0, n = 0;
+        for (let x = 0; x < cv.width; x++) {
+          const i = (y * cv.width + x) * 4;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (r >= 253 && g >= 253 && b >= 253) white++;
+          if (r < 40 && g < 60 && b < 40) dark++;
+          if (r >= 150 && r <= 215 && g >= 100 && g <= 165 && b < 80) gold++;
+          n++;
+        }
+        out.push({ white: white / n, dark: dark / n, gold: gold / n });
+      }
+      return out;
+    }, shot.toString('base64'));
+    // 前提の確認：切り抜きの中に枠色の線（黒）と、その下に
+    // ガイド線の金帯が実際に写っていること（幾何が外れたら
+    // 空振りで通さない）
+    const darkIdx = rows.findIndex((r) => r.dark >= 0.5);
+    expect(darkIdx).toBeGreaterThanOrEqual(0);
+    const goldIdx = rows.findIndex((r, i) => i > darkIdx && r.gold >= 0.5);
+    expect(goldIdx).toBeGreaterThan(darkIdx);
+    // 黒線と金帯の間（シールの位置）にある行が白い帯に
+    // なっていないこと。旧仕様の白シールは、ここに全面
+    // 純白の行を作っていた。セルの内側の白は対象外
+    for (let i = darkIdx + 1; i < goldIdx; i++) {
+      expect(rows[i].white).toBeLessThan(0.9);
+    }
   });
 
   // ==== ハイライトの輪郭とガイド線の描画方式（#49 追加フィードバック） ====
@@ -2183,7 +2297,7 @@ test.describe('表レギュレーション（#49）', () => {
     // 見出し（guide-vt）：四方4pxの金。box-shadow は輪郭ではなく
     // 継ぎ目の塗り（シール）だけが残る。基点は sticky のまま
     expect(m.vt.after).toEqual({ gw: '4px', top: GHEX, bottom: GHEX, left: GHEX, right: GHEX, size: SIZE4 });
-    expect(m.vt.shadow).toBe(`${SURFACE} 0px 1px 0px 0px`);
+    expect(m.vt.shadow).toBe(`${FRAME} 0px 1px 0px 0px`);
     expect(m.vt.pos).toBe('sticky');
     // 弱いハイライト（広型の側見出し）：輪郭は他とそろえて4px。
     // 背景も --highlight-soft に変わる（従来からの挙動の確認）
