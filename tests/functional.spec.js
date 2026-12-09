@@ -3325,27 +3325,27 @@ test.describe('実物寄せルック（#57）', () => {
   });
 
   test('カラースイッチで18色を循環し、表の枠色が連動する', async ({ page }) => {
-    const names = ['オレンジ', '青', '黄色', '緑', '水色', '茶色', '赤紫', 'ベージュ', '藤色', 'ピンク', '黄緑', 'カーキ', 'すみれ色', '青紫', '焦茶色', '銀色', '桜色', '白'];
+    const names = ['赤', '青', '黄色', '緑', '水色', '茶色', '赤紫', 'ベージュ', '藤色', 'ピンク', '黄緑', 'カーキ', 'すみれ色', '青紫', '焦茶色', '銀色', '桜色', '白'];
     for (const name of names) {
       await page.click('#btn-color-next');
       await expect(page.locator('#color-name')).toHaveText(name);
     }
-    // 一周して白に戻ったあと、もう1回でオレンジ。
-    // 枠色（--frame）がオレンジの色に連動していること
+    // 一周して白に戻ったあと、もう1回で赤。
+    // 枠色（--frame）が赤の色に連動していること
     await page.click('#btn-color-next');
     const m = await page.evaluate(() => ({
       cls: document.body.className,
       frame: getComputedStyle(document.body).getPropertyValue('--frame').trim(),
     }));
-    expect(m.cls).toContain('t-orange');
-    expect(m.frame).toBe('#8f3f0e');
+    expect(m.cls).toContain('t-red');
+    expect(m.frame).toBe('#8c2f1d');
     // 前ボタンで白に戻り、前後のドットが隣の色を示すこと
     await page.click('#btn-color-prev');
     await expect(page.locator('#color-name')).toHaveText('白');
     // エリア拡張：スイッチ右半分（色名の上）を押しても次へ、左半分で前へ戻ること
     const swb = await page.locator('#color-switch').boundingBox();
     await page.mouse.click(swb.x + swb.width * 0.62, swb.y + swb.height / 2);
-    await expect(page.locator('#color-name')).toHaveText('オレンジ');
+    await expect(page.locator('#color-name')).toHaveText('赤');
     await page.mouse.click(swb.x + swb.width * 0.38, swb.y + swb.height / 2);
     await expect(page.locator('#color-name')).toHaveText('白');
     const dots = await page.evaluate(() => ({
@@ -3353,6 +3353,6 @@ test.describe('実物寄せルック（#57）', () => {
       next: document.getElementById('cs-dot-next').style.background,
     }));
     expect(dots.prev).toContain('214, 133, 173'); // 桜色 #d685ad
-    expect(dots.next).toContain('238, 129, 48');  // オレンジ #ee8130
+    expect(dots.next).toContain('226, 96, 63');  // 赤 #e2603f
   });
 });
