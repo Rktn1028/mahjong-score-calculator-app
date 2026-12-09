@@ -2025,9 +2025,11 @@
       }
       body.real-look .page-foot { color: #cfe3d2; }
     
-      /* スコアシート名前欄の見切れ修正（手書きフォントを少し小さく） */
+      /* スコアシート名前欄の見切れ修正：手書きフォントは字幅が広く、
+         既定名「プレイヤー1」の数字がスマホ幅で見切れるため小さくする
+         （0.82emでは数pxはみ出したので 0.7em で収める） */
       body.real-look .score-sheet-table input.score-name {
-        font-size: 0.82em;
+        font-size: 0.7em;
         letter-spacing: 0;
       }
       /* Clear が無効なとき（スマホでスコアシート表示中など）は、
@@ -2039,6 +2041,9 @@
         color: #5f5f58;
         box-shadow: 0 2px 0 #7c7c74, inset 0 1px 0 rgba(255, 255, 255, 0.4);
       }
+      /* フッターはフェルトの上に置く（地色をフェルトの濃緑にそろえ、
+         淡い文字色が読めるようにする） */
+      body.real-look .page-foot { background: #063a22; }
     </style>
     <style>
 
