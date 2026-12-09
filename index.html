@@ -1949,6 +1949,16 @@
       }
       #egg-overlay.show { display: block; animation: egg-in 0.3s ease; }
       #egg-overlay .egg-var { color: #c02a1b; font-weight: 800; }
+      /* おみくじ表示中は、ロックされているコントロール（親子・ロン/ツモ、
+         モード切替、内訳・タイプ・満貫切上げのスイッチ）をグレーアウトし、
+         押せない見た目にする。Clr だけは対象外（閉じる操作のため） */
+      body.egg-on .ts-side,
+      body.egg-on .mode-seg,
+      body.egg-on .kiriage-switch {
+        opacity: 0.45;
+        filter: grayscale(0.7);
+        cursor: not-allowed;
+      }
       @keyframes egg-in { from { opacity: 0; } to { opacity: 1; } }
       body.real-look .display .who-how,
       body.real-look .display .display-hint { color: #3c4c2e; }
@@ -4905,6 +4915,7 @@ el.appendChild(s);
 return s;
 });
 el.classList.add('show');
+document.body.classList.add('egg-on');
 visible = true;
 // 全文が収まるまで文字を縮める（全文を入れた状態で測る）
 var fs = 25;
@@ -4934,6 +4945,7 @@ if (shown >= total) clearInterval(typeTimer);
 function hide() {
 clearInterval(typeTimer);
 overlay().classList.remove('show');
+document.body.classList.remove('egg-on');
 visible = false;
 }
 

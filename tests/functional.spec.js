@@ -3187,8 +3187,18 @@ test.describe('おみくじ（#58）', () => {
     expect(await page.evaluate(() => document.getElementById('egg-overlay').classList.contains('show'))).toBe(true);
     await page.evaluate(() => document.getElementById('btn-dealer').dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(await page.locator('#who-how').textContent()).toBe('');
+    // ロック中はコントロールがグレーアウト＋押せないカーソルになる
+    const lockStyle = await page.evaluate(() => {
+      const b = document.querySelector('#btn-dealer');
+      const cs = getComputedStyle(b);
+      return { bodyClass: document.body.classList.contains('egg-on'), opacity: parseFloat(cs.opacity), cursor: cs.cursor };
+    });
+    expect(lockStyle.bodyClass).toBe(true);
+    expect(lockStyle.opacity).toBeLessThan(1);
+    expect(lockStyle.cursor).toBe('not-allowed');
     await page.locator('#btn-clear').click();
     expect(await page.evaluate(() => document.getElementById('egg-overlay').classList.contains('show'))).toBe(false);
+    expect(await page.evaluate(() => document.body.classList.contains('egg-on'))).toBe(false);
     await page.locator('#btn-dealer').click();
     expect((await page.locator('#who-how').textContent()).length).toBeGreaterThan(0);
   });
