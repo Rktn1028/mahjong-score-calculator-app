@@ -2058,13 +2058,13 @@
         --frame: #4a4936;
       }
       body.real-look.t-normal .calculator-card {
-        background: linear-gradient(165deg, #cfcdb2 0%, #a8a77a 55%, #8a8867 100%);
-        border-color: #8a8867;
+        background: linear-gradient(165deg, #f8f6ee 0%, #edeade 55%, #dbd6c0 100%);
+        border-color: #c4bfa8;
         box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
       }
-      body.real-look.t-normal .group, body.real-look.t-normal .panel-b { background: linear-gradient(180deg, #8a8867, #4a4936); border-color: #4a4936; }
-      body.real-look.t-normal .kiriage-switch { background: linear-gradient(180deg, #a8a77a, #8a8867); border-color: #4a4936; color: #fffbe8; }
-      body.real-look.t-normal .group-label { color: #ffd94d; }
+      body.real-look.t-normal .group, body.real-look.t-normal .panel-b { background: linear-gradient(180deg, #a9a583, #83805e); border-color: #6e6a4c; }
+      body.real-look.t-normal .kiriage-switch { background: linear-gradient(180deg, #d8d4bc, #bdb99e); border-color: #8a8867; color: #4a4936; }
+      body.real-look.t-normal .group-label { color: #7a5f10; }
 
       body.real-look.t-fire {
         --head: #fbd9b8;
@@ -2277,17 +2277,17 @@
       body.real-look.t-dark .group-label { color: #ffd94d; }
 
       body.real-look.t-steel {
-        --head: #e9e9f0;
-        --head-deep: #cfcfdd;
-        --frame: #5d5d70;
+        --head: #eef0f2;
+        --head-deep: #d8dce0;
+        --frame: #565d64;
       }
       body.real-look.t-steel .calculator-card {
-        background: linear-gradient(165deg, #d2d2e0 0%, #b7b7ce 55%, #9696ae 100%);
-        border-color: #9696ae;
+        background: linear-gradient(165deg, #f4f6f8 0%, #d9dde2 55%, #b7bdc5 100%);
+        border-color: #9aa1a9;
         box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
       }
-      body.real-look.t-steel .group, body.real-look.t-steel .panel-b { background: linear-gradient(180deg, #9696ae, #5d5d70); border-color: #5d5d70; }
-      body.real-look.t-steel .kiriage-switch { background: linear-gradient(180deg, #b7b7ce, #9696ae); border-color: #5d5d70; color: #33363c; }
+      body.real-look.t-steel .group, body.real-look.t-steel .panel-b { background: linear-gradient(180deg, #939ba3, #60676e); border-color: #4a5057; }
+      body.real-look.t-steel .kiriage-switch { background: linear-gradient(180deg, #ccd1d7, #aab0b8); border-color: #565d64; color: #2e3236; }
       body.real-look.t-steel .group-label { color: #ffd94d; }
 
       body.real-look.t-fairy {
@@ -2305,17 +2305,57 @@
       body.real-look.t-fairy .group-label { color: #ffd94d; }
       body.real-look .score-area {
         background:
-          linear-gradient(color-mix(in srgb, var(--frame) 15%, transparent) 1px, transparent 1px),
-          linear-gradient(90deg, color-mix(in srgb, var(--frame) 15%, transparent) 1px, transparent 1px),
           repeating-linear-gradient(0deg, rgba(122, 100, 60, 0.014) 0 2px, transparent 2px 4px),
           linear-gradient(174deg, #fdfaf0 0%, #f7f1dd 100%);
-        background-size: 26px 26px, 26px 26px, auto, 100% 100%;
       }
-      @media (max-width: 760px) {
-        body.real-look .score-area {
-        background:
-          repeating-linear-gradient(0deg, rgba(122, 100, 60, 0.014) 0 2px, transparent 2px 4px),
-          linear-gradient(174deg, #fdfaf0 0%, #f7f1dd 100%);
+
+      /* ===== #57 QAフィードバック調整（2026-12-09） =====
+         モード計器ストリップと親/子・ロン/ツモのスイッチは、
+         独立したボタンではなく一体型のセグメントに戻し、
+         選択中の面には緑で色を付ける */
+      body.real-look .mode-seg {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        border-radius: 0;
+        color: #4c4636;
+      }
+      body.real-look .mode-seg[aria-pressed="true"] {
+        background: linear-gradient(180deg, #0e6b41 0%, #0b5231 100%);
+        color: #ffffff;
+        box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.4), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+      }
+      body.real-look .tri-switch {
+        background: linear-gradient(180deg, #ddd6bf, #c9c1a4);
+        border: 1px solid #a89a78;
+        box-shadow: inset 0 2px 5px rgba(60, 50, 20, 0.35);
+        gap: 0;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      body.real-look .tri-switch .ts-side {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        border-radius: 0;
+        color: #4c4636;
+        transform: none;
+      }
+      body.real-look .tri-switch .ts-side + .ts-side { border-left: 1px solid #a89a78; }
+      body.real-look .tri-switch .ts-side[aria-pressed="true"] {
+        background: linear-gradient(180deg, #0e6b41 0%, #0b5231 100%);
+        color: #ffffff;
+        box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.4);
+        transform: none;
+      }
+      body.real-look .tri-switch .ts-side:disabled {
+        background: transparent;
+        box-shadow: none;
+        color: #98917c;
+      }
+      body.real-look .tri-switch .ts-side:active { transform: none; box-shadow: none; }
+      body.real-look .tri-switch .ts-side[aria-pressed="true"]:active {
+        box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.4);
       }
     </style>
   </head>
@@ -2359,7 +2399,7 @@
           <div class="mode-strip" role="group" aria-label="表示モード">
             <button type="button" class="mode-seg" data-mode="input" aria-pressed="true">入力</button>
             <button type="button" class="mode-seg" data-mode="table" aria-pressed="false">早見表</button>
-            <button type="button" class="mode-seg" data-mode="score" aria-pressed="false">スコアシート</button>
+            <button type="button" class="mode-seg" data-mode="score" aria-pressed="false">メモ帳</button>
           </div>
           <button type="button" class="kiriage-switch is-on" id="btn-breakdown" aria-pressed="true"><span class="ks-label">内訳</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="breakdown-btn-text">ON</span></span></button>
           <button type="button" class="kiriage-switch theme-btn" id="btn-theme" aria-label="タイプ切替"><span class="ks-label">タイプ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="theme-btn-text">ノーマル</span></span></button>
