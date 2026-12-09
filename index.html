@@ -1934,6 +1934,22 @@
           0 1px 0 #ffffff;
         color: #26331f;
       }
+      /* ===== おみくじ表示（Issue #58） =====
+         ディスプレイ全面を覆うオーバーレイ。本文はタイプライター式に
+         1文字ずつ現れ、変数部分は赤＋太字、固定文は中間グレー。
+         表示中はオーバーレイの下の内訳・ヒントが見えなくなるだけで、
+         本体の設定には触らない */
+      .display { position: relative; }
+      #egg-overlay {
+        position: absolute; inset: 0; z-index: 30; display: none;
+        padding: 16px 18px; overflow: hidden; border-radius: 12px;
+        background: linear-gradient(180deg, #e7eecb, #dae3bb);
+        color: #5c6152; font-weight: 600; line-height: 1.6;
+        letter-spacing: 0.02em;
+      }
+      #egg-overlay.show { display: block; animation: egg-in 0.3s ease; }
+      #egg-overlay .egg-var { color: #c02a1b; font-weight: 800; }
+      @keyframes egg-in { from { opacity: 0; } to { opacity: 1; } }
       body.real-look .display .who-how,
       body.real-look .display .display-hint { color: #3c4c2e; }
       body.real-look .score-main {
@@ -4806,5 +4822,141 @@
       // 読み込み完了時にもう一度だけ収まりを確認する
       window.addEventListener("load", function () { fitResultRow(); });
     </script>
+  <script>
+// ============================================================
+// おみくじ（Issue #58）
+// 発動条件：Clrを3秒以内に5回押す。
+// 表示：ディスプレイ全面オーバーレイ。先頭に運勢ヘッダー、
+// 本文は1文字ずつタイプライター表示（37ms/文字）。変数は
+// 赤＋太字、固定文は中間グレー。全文が収まるまで自動で縮小。
+// 表示中は電卓カード内の入力をすべてロックする（Clrで閉じる
+// 操作だけは通す）。自動では消えず、Clrで閉じると下にあった
+// 表示がそのまま戻る（本体の状態には触らない）。
+// ============================================================
+(function () {
+var pick = function (a) { return a[Math.floor(Math.random() * a.length)];};
+var V = function (t) { return { t: t, v: true};};
+var F = function (t) { return { t: t, v: false};};
+
+var unsei = ['大吉', '吉', '中吉', '小吉', '末吉', '凶', '凶', '大凶'];
+var range = ['東一局から東三局', '東一局から南四局', '東二局から南一局', '東三局から南二局', '南一局から南四局'];
+var nagare = ['ツモが冴えわたる展開', '当たり牌を掴みやすい展開', '聴牌が早まる展開', 'ドラが集まってくる展開', '嶺上が仕事をする展開', '混一色の気配が漂う展開', '親の流れが続く展開'];
+var chui = ['振り込み', 'ダマテン', '親の連荘', 'チョンボ', '他家の嶺上開花', '九種九牌'];
+var lucky = ['發', '白', '中', '東', '南', '一筒', '九索', '赤五筒'];
+var kiken = ['生牌の發', '生牌の白', '生牌の中', 'ドラの隣の牌', '場風でも自風でもない字牌', '他家の染め手と同じ色の牌'];
+var shonenba = ['東一局', '東三局', '東四局', '南一局', '南二局', '南四局', 'オーラス'];
+var zensen = ['放銃前線', '連荘前線', '混一色前線', 'ドラ前線', '聴牌前線'];
+var shushi = ['ツモ切りの応酬', '守備的な展開', '押し引きの綱引き', '静かな配牌勝負', '我慢の展開'];
+var kawaru = ['嶺上開花', '一発ツモ', 'ドラの寄り', '親落ち', '供託の行方', '海底撈月'];
+var yohou = ['当たり牌の接近', 'ドラの移動', '南風の強まり', '嶺上のざわつき'];
+var keihou = ['放銃警報', '連荘警報', 'チョンボ注意報', '振り込み警報', '国士無双注意報'];
+var osore = ['大物手の直撃', 'ラス目の逆転', '供託の持ち逃げ', '親の特大連荘'];
+var tenkai = ['荒れた展開', '静かな展開', '長期戦', '一局勝負の様相'];
+var taifu = ['大型の親', '猛烈なドラ', '規格外の混一色', '跳満級の当たり牌'];
+var taisho = ['対局者', '親番の人', 'ラス目の人', '下家', 'トップ目の人'];
+var keika = ['東四局', '南二局', 'オーラス', '終盤'];
+var odayaka = ['穏やかな配牌', '穏やかなツモの流れ', '穏やかな立ち上がり', '順調な手組み'];
+var genin = ['ターツオーバー', '線状放銃帯', 'ドラの急接近', '親の猛プッシュ', '嶺上の異変', '放銃寒波'];
+var kekka = ['突然の放銃が頻発する展開', '突然のチョンボが起きやすい展開', 'ラス転落の展開', '局地的な特大アガリが飛び出す展開'];
+var taigun = ['イーソー', 'ドラ表示牌', '赤牌'];
+var kurushimi = ['ムダヅモ', '手詰まり', 'フリテン地獄', 'ターツ不足'];
+var gochui = ['焼き鳥', 'チョンボ', '振り込み', '九種九牌', '嶺上の事故'];
+
+var header = function () { return [F('\u3010\u4eca\u65e5\u306e\u904b\u52e2\uff1a'), V(pick(unsei)), F('\u3011')]; };
+var bases = [
+function () { return [].concat(header(), [V(pick(range)), F('にかけて、'), V(pick(nagare)), F('となるでしょう。ところにより'), V(pick(chui)), F('が予想されるため注意が必要です。ラッキー牌は'), V(pick(lucky)), F('です！今日も良い闘牌をお楽しみください(^_-)-☆')]);},
+function () { return [].concat(header(), [V(pick(zensen)), F('が停滞することで終始'), V(pick(shushi)), F('となるでしょう。厳しい闘いが予想されますが、'), V(pick(kawaru)), F('によって流れが変わると予想されています。なお、今日の危険牌は'), V(pick(kiken)), F('です。くれぐれもお気を付けください。')]);},
+function () { return [].concat(header(), [V(pick(lucky)), F('高気圧に覆われて、'), V(pick(nagare)), F('となるでしょう。ただし後半からは'), V(pick(yohou)), F('の影響で流れが荒れる見込みです。ラッキー牌は'), V(pick(lucky)), F('です。')]);},
+function () { return [].concat(header(), [V(pick(keihou)), F('が発令中です。'), V(pick(osore)), F('の恐れがあります。今日の危険牌は'), V(pick(kiken)), F('、扱いには十分注意してください。対局は'), V(pick(tenkai)), F('となるでしょう。')]);},
+function () { return [].concat(header(), [V(pick(taifu)), F('が接近中です。進路にあたる'), V(pick(taisho)), F('は厳重な警戒が必要です。正念場は'), V(pick(shonenba)), F('となるでしょう。勢力が最も強まるのは'), V(pick(keika)), F('頃と見られています。')]);},
+function () { return [].concat(header(), [V(pick(odayaka)), F('に恵まれますが、'), V(pick(genin)), F('の影響で'), V(pick(kekka)), F('となるでしょう。なお、今日の危険牌は'), V(pick(kiken)), F('です。')]);},
+function () { return [].concat(header(), [V(pick(taigun)), F('の大群に襲われ、'), V(pick(kurushimi)), F('に苦しむ一日となるでしょう。'), V(pick(gochui)), F('にご注意ください。今日のラッキー牌は'), V(pick(lucky)), F('です。')]);}
+];
+
+var hits = [];
+var visible = false;
+var typeTimer = null;
+
+function overlay() {
+var el = document.getElementById('egg-overlay');
+if (el) return el;
+el = document.createElement('div');
+el.id = 'egg-overlay';
+el.setAttribute('aria-live', 'off');
+document.querySelector('.display').appendChild(el);
+return el;
+}
+
+function show() {
+var el = overlay();
+var segs = pick(bases)();
+el.innerHTML = '';
+var spans = segs.map(function (seg) {
+var s = document.createElement('span');
+if (seg.v) s.className = 'egg-var';
+s.textContent = seg.t;
+el.appendChild(s);
+return s;
+});
+el.classList.add('show');
+visible = true;
+// 全文が収まるまで文字を縮める（全文を入れた状態で測る）
+var fs = 25;
+el.style.fontSize = fs + 'px';
+while (el.scrollHeight > el.clientHeight && fs > 11) {
+fs -= 1;
+el.style.fontSize = fs + 'px';
+}
+// タイプライター表示：いったん空にして1文字ずつ出す
+var full = spans.map(function (s) { return s.textContent;});
+spans.forEach(function (s) { s.textContent = '';});
+var total = full.reduce(function (n, t) { return n + t.length;}, 0);
+var shown = 0;
+clearInterval(typeTimer);
+typeTimer = setInterval(function () {
+shown += 1;
+var rest = shown;
+spans.forEach(function (s, i) {
+var take = Math.max(0, Math.min(full[i].length, rest));
+s.textContent = full[i].slice(0, take);
+rest -= take;
+});
+if (shown >= total) clearInterval(typeTimer);
+}, 37);
+}
+
+function hide() {
+clearInterval(typeTimer);
+overlay().classList.remove('show');
+visible = false;
+}
+
+document.addEventListener('click', function (e) {
+var onClear = e.target.closest && e.target.closest('#btn-clear');
+if (visible) {
+if (onClear) {
+// 閉じる操作だけを通す。本体のクリアは走らせない
+e.stopPropagation();
+e.preventDefault();
+hits = [];
+hide();
+} else if (e.target.closest && e.target.closest('.calculator-card')) {
+// 表示中は電卓カード内の入力をすべてロックする
+e.stopPropagation();
+e.preventDefault();
+}
+return;
+}
+if (!onClear) return;
+var now = Date.now();
+hits = hits.filter(function (t) { return now - t < 3000;});
+hits.push(now);
+if (hits.length >= 5) {
+hits = [];
+show();
+}
+}, true);
+})();
+</script>
   </body>
 </html>

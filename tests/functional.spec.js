@@ -3151,6 +3151,57 @@ test.describe('表レギュレーション（#49）', () => {
   });
 });
 
+test.describe('おみくじ（#58）', () => {
+  // タイプライター表示が終わるまで待つ（本文の長さが安定したら完了）
+  async function waitTyped(page) {
+    let prev = -1;
+    for (let i = 0; i < 40; i++) {
+      const len = await page.evaluate(() => document.getElementById('egg-overlay')?.textContent.length ?? 0);
+      if (len > 40 && len === prev) return len;
+      prev = len;
+      await page.waitForTimeout(400);
+    }
+    throw new Error('typing did not finish');
+  }
+
+  test('Clrを3秒以内に5回押すとおみくじが出て、変数5か所＋「となるでしょう」を含む', async ({ page }) => {
+    await page.goto(APP_URL);
+    for (let i = 0; i < 4; i++) await page.locator('#btn-clear').click();
+    expect(await page.evaluate(() => document.getElementById('egg-overlay')?.classList.contains('show') ?? false)).toBe(false);
+    await page.locator('#btn-clear').click();
+    expect(await page.evaluate(() => document.getElementById('egg-overlay').classList.contains('show'))).toBe(true);
+    await waitTyped(page);
+    const info = await page.evaluate(() => {
+      const el = document.getElementById('egg-overlay');
+      return { text: el.textContent, vars: el.querySelectorAll('.egg-var').length };
+    });
+    expect(info.text.startsWith('\u3010\u4eca\u65e5\u306e\u904b\u52e2\uff1a')).toBe(true);
+    expect(info.text).toContain('となるでしょう');
+    expect(info.vars).toBe(5);
+    expect(info.text).toMatch(/ラッキー牌は|危険牌は|正念場は/);
+  });
+
+  test('表示中は入力がロックされ、Clrで閉じると入力が戻る', async ({ page }) => {
+    await page.goto(APP_URL);
+    for (let i = 0; i < 5; i++) await page.locator('#btn-clear').click();
+    expect(await page.evaluate(() => document.getElementById('egg-overlay').classList.contains('show'))).toBe(true);
+    await page.evaluate(() => document.getElementById('btn-dealer').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(await page.locator('#who-how').textContent()).toBe('');
+    await page.locator('#btn-clear').click();
+    expect(await page.evaluate(() => document.getElementById('egg-overlay').classList.contains('show'))).toBe(false);
+    await page.locator('#btn-dealer').click();
+    expect((await page.locator('#who-how').textContent()).length).toBeGreaterThan(0);
+  });
+
+  test('ゆっくり5回押しても出ない（3秒の窓）', async ({ page }) => {
+    await page.goto(APP_URL);
+    for (let i = 0; i < 4; i++) await page.locator('#btn-clear').click();
+    await page.waitForTimeout(3200);
+    await page.locator('#btn-clear').click();
+    expect(await page.evaluate(() => document.getElementById('egg-overlay')?.classList.contains('show') ?? false)).toBe(false);
+  });
+});
+
 test.describe('実物寄せルック（#57）', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(APP_URL);
