@@ -1850,7 +1850,7 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
         totalOther: at(188, 1), // 合計・プレイヤー2（地色のまま）
       };
     });
-    expect(px.headRow1).toEqual([221, 225, 229]);  // --head-deep（タイプ：ノーマル）
+    expect(px.headRow1).toEqual([221, 225, 229]);  // --head-deep（カラー：白）
     expect(px.labelRow1).toEqual([250, 246, 234]);  // --surface-2（実物寄せの紙色）
     expect(px.maxCell).toEqual([255, 240, 179]);    // --highlight-soft
     expect(px.plainCell).toEqual([255, 255, 255]);
@@ -1866,10 +1866,10 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
 // 符号化できる条項を computed style と描画ピクセルで守る。
 // 知覚の最終判定は実機の目視（条項8）が正であり、これはその補助。
 test.describe('表レギュレーション（#49）', () => {
-  const FRAME = 'rgb(67, 72, 79)';       // --frame（タイプ：ノーマル） #43484f
-  const LINE = 'rgb(204, 209, 215)';    // --line（タイプ：ノーマル） #ccd1d7
-  const HEAD = 'rgb(238, 240, 242)';    // --head（タイプ：ノーマル） #eef0f2
-  const HEAD_DEEP = 'rgb(221, 225, 229)'; // --head-deep（タイプ：ノーマル） #dde1e5
+  const FRAME = 'rgb(67, 72, 79)';       // --frame（カラー：白） #43484f
+  const LINE = 'rgb(204, 209, 215)';    // --line（カラー：白） #ccd1d7
+  const HEAD = 'rgb(238, 240, 242)';    // --head（カラー：白） #eef0f2
+  const HEAD_DEEP = 'rgb(221, 225, 229)'; // --head-deep（カラー：白） #dde1e5
   const SURFACE = 'rgb(248, 244, 231)';  // --surface（実物寄せの紙色） #f8f4e7
   const SURFACE2 = 'rgb(250, 246, 234)'; // --surface-2（実物寄せの紙色） #faf6ea
   const NO_SEAL = 'rgba(0, 0, 0, 0) 0px 1px 0px 0px';
@@ -2855,10 +2855,17 @@ test.describe('表レギュレーション（#49）', () => {
         expect(at(res, g.fx + 1, y)).toBe('F');
         expect(at(res, g.fx + 2, y)).toBe('G');
       }
-      // 上の外枠（枠色で、金はその下）
-      expect(at(res, g.topScanX, g.fy)).toBe('F');
-      expect(at(res, g.topScanX, g.fy + 1)).toBe('F');
-      expect(at(res, g.topScanX, g.fy + 2)).toBe('G');
+      // 上の外枠（枠色で、金はその下）。枠の描画開始行はバンド位置の
+      // 端数で ±1 device px ずれるため、算出行の近傍から「F,F,G」の
+      // 並び（枠2px＋その下に金）を探して判定する（Issue #70 で堅牢化：
+      // 筐体カラースイッチ導入で電卓カードの高さが変わり、端数が反転した）
+      let topFrameOk = false;
+      for (let y = g.fy - 2; y <= g.fy + 2 && !topFrameOk; y++) {
+        topFrameOk = at(res, g.topScanX, y) === 'F'
+          && at(res, g.topScanX, y + 1) === 'F'
+          && at(res, g.topScanX, y + 2) === 'G';
+      }
+      expect(topFrameOk).toBe(true);
     });
 
     // 符・役見出しとハイライト中の翻見出しの境界（(2) の現場）を
@@ -3253,18 +3260,20 @@ test.describe('実物寄せルック（#57）', () => {
     await page.goto(APP_URL);
   });
 
-  test('初期タイプはノーマルで、ダークテーマは廃止されている', async ({ page }) => {
+  test('初期カラーは白で、ダークテーマは廃止されている', async ({ page }) => {
     const m = await page.evaluate(() => ({
       cls: document.body.className,
       theme: document.documentElement.getAttribute('data-theme'),
-      label: document.querySelector('#btn-theme .ks-label').textContent,
-      state: document.getElementById('theme-btn-text').textContent,
+      label: document.querySelector('#color-switch .cs-label').textContent,
+      state: document.getElementById('color-name').textContent,
+      oldBtn: document.getElementById('btn-theme'),
     }));
     expect(m.cls).toContain('real-look');
-    expect(m.cls).toContain('t-normal');
+    expect(m.cls).toContain('t-white');
     expect(m.theme).toBeNull();
-    expect(m.label).toBe('タイプ');
-    expect(m.state).toBe('ノーマル');
+    expect(m.label).toBe('筐体カラー');
+    expect(m.state).toBe('白');
+    expect(m.oldBtn).toBeNull();
   });
 
   test('早見表のツモ数字がセルの枠からはみ出さない（PC／スマホ・ハイライト時）', async ({ page }) => {
@@ -3315,20 +3324,29 @@ test.describe('実物寄せルック（#57）', () => {
     )).toBe('rgb(255, 255, 255)');
   });
 
-  test('タイプボタンで18タイプを循環し、表の枠色が連動する', async ({ page }) => {
-    const names = ['ほのお', 'みず', 'でんき', 'くさ', 'こおり', 'かくとう', 'どく', 'じめん', 'ひこう', 'エスパー', 'むし', 'いわ', 'ゴースト', 'ドラゴン', 'あく', 'はがね', 'フェアリー', 'ノーマル'];
+  test('カラースイッチで18色を循環し、表の枠色が連動する', async ({ page }) => {
+    const names = ['オレンジ', '青', '黄色', '緑', '水色', '茶色', '赤紫', 'ベージュ', '藤色', 'ピンク', '黄緑', 'カーキ', 'すみれ色', '青紫', '焦茶色', '銀色', '桜色', '白'];
     for (const name of names) {
-      await page.click('#btn-theme');
-      await expect(page.locator('#theme-btn-text')).toHaveText(name);
+      await page.click('#btn-color-next');
+      await expect(page.locator('#color-name')).toHaveText(name);
     }
-    // 一周してノーマルに戻ったあと、もう1回で ほのお。
-    // 枠色（--frame）が ほのお の色に連動していること
-    await page.click('#btn-theme');
+    // 一周して白に戻ったあと、もう1回でオレンジ。
+    // 枠色（--frame）がオレンジの色に連動していること
+    await page.click('#btn-color-next');
     const m = await page.evaluate(() => ({
       cls: document.body.className,
       frame: getComputedStyle(document.body).getPropertyValue('--frame').trim(),
     }));
-    expect(m.cls).toContain('t-fire');
+    expect(m.cls).toContain('t-orange');
     expect(m.frame).toBe('#8f3f0e');
+    // 前ボタンで白に戻り、前後のドットが隣の色を示すこと
+    await page.click('#btn-color-prev');
+    await expect(page.locator('#color-name')).toHaveText('白');
+    const dots = await page.evaluate(() => ({
+      prev: document.getElementById('cs-dot-prev').style.background,
+      next: document.getElementById('cs-dot-next').style.background,
+    }));
+    expect(dots.prev).toContain('214, 133, 173'); // 桜色 #d685ad
+    expect(dots.next).toContain('238, 129, 48');  // オレンジ #ee8130
   });
 });
