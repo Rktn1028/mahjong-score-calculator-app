@@ -3355,4 +3355,38 @@ test.describe('実物寄せルック（#57）', () => {
     expect(dots.prev).toContain('214, 133, 173'); // 桜色 #d685ad
     expect(dots.next).toContain('226, 96, 63');  // 赤 #e2603f
   });
+
+  test('筐体カラーと内訳が再読み込み後も保持される（#59）', async ({ page }) => {
+    await page.goto(APP_URL);
+    for (let i = 0; i < 8; i++) await page.click('#btn-color-next');
+    await expect(page.locator('#color-name')).toHaveText('ベージュ');
+    await page.click('#btn-breakdown');
+    await expect(page.locator('#breakdown-btn-text')).toHaveText('OFF');
+    await page.reload();
+    await expect(page.locator('#color-name')).toHaveText('ベージュ');
+    await expect(page.locator('body')).toHaveClass(/t-beige/);
+    await expect(page.locator('#breakdown-btn-text')).toHaveText('OFF');
+    // 内訳を戻し、色も白に戻せば、再読み込み後もその状態で開く
+    await page.click('#btn-breakdown');
+    await page.click('#btn-color-prev');
+    for (let i = 0; i < 7; i++) await page.click('#btn-color-prev');
+    await expect(page.locator('#color-name')).toHaveText('白');
+    await page.reload();
+    await expect(page.locator('#color-name')).toHaveText('白');
+    await expect(page.locator('#breakdown-btn-text')).toHaveText('ON');
+  });
+
+  test('保存値が不正なら白＋内訳ONで開く（#59）', async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('msc.color', 'bogus');
+        localStorage.setItem('msc.breakdown', 'x');
+      } catch (e) { /* noop */ }
+    });
+    await page.goto(APP_URL);
+    await expect(page.locator('#color-name')).toHaveText('白');
+    await expect(page.locator('body')).toHaveClass(/t-white/);
+    await expect(page.locator('#breakdown-btn-text')).toHaveText('ON');
+  });
+
 });
