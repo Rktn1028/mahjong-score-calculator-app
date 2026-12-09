@@ -2899,6 +2899,18 @@
       var HAN_LIST = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
       var FU_LIST = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
 
+      // ---- 表示設定の保存（Issue #59） ----
+      // ブラウザの localStorage に「筐体カラー」と「内訳ON/OFF」だけを
+      // 保存し、次回開いたときに復元する。メモ帳の内容や計算の入力は
+      // 保存しない（表示設定とデータの線引き）。読み書きに失敗しても
+      // アプリは止めず、保存なしとして動き続ける。
+      function storeGet(key) {
+        try { return window.localStorage.getItem(key); } catch (e) { return null; }
+      }
+      function storeSet(key, value) {
+        try { window.localStorage.setItem(key, value); } catch (e) { /* 保存できなくても動作は続ける */ }
+      }
+
       // ---- 現在の入力状態（画面を開いている間だけ保持） ----
       // 初期状態は「Clear」を押した状態と同じく、4項目すべてが
       // null（未選択）。「Clear」を押したときも同じ状態に戻る。
@@ -2910,7 +2922,7 @@
         han: null,    // 翻数（13 = 13翻以上として扱う、null = 未選択）
         fu: null,     // 符（null = 未選択）
         manganKiriage: false, // 満貫切上げスイッチ（初期状態はOFF）
-        breakdownOn: true, // 内訳スイッチ（初期状態はON。Issue #27・2.6）
+        breakdownOn: storeGet("msc.breakdown") !== "0", // 内訳スイッチ（初期状態はON。Issue #27・2.6／前回状態を復元 Issue #59）
         mode: "input" // 表示モード（初期値は画面幅で決める：スマホ=input、PC=table）
       };
 
@@ -3138,6 +3150,7 @@
       if (el.breakdownBtn) {
         el.breakdownBtn.addEventListener("click", function () {
           state.breakdownOn = !state.breakdownOn;
+          storeSet("msc.breakdown", state.breakdownOn ? "1" : "0");
           render();
         });
       }
@@ -3217,11 +3230,21 @@
         { id: "sakura", name: "桜色", dot: "#d685ad" }
       ];
       var colorIndex = 0;
+      // 前回選んだ色を復元する（保存値が色一覧にない場合は白のまま）
+      (function () {
+        var saved = storeGet("msc.color");
+        if (saved) {
+          for (var i = 0; i < COLORS.length; i++) {
+            if (COLORS[i].id === saved) { colorIndex = i; break; }
+          }
+        }
+      })();
       function renderColorSwitch() {
         COLORS.forEach(function (c) {
           document.body.classList.remove("t-" + c.id);
         });
         document.body.classList.add("t-" + COLORS[colorIndex].id);
+        storeSet("msc.color", COLORS[colorIndex].id);
         var n = COLORS.length;
         if (el.colorName) el.colorName.textContent = COLORS[colorIndex].name;
         if (el.colorDotPrev) el.colorDotPrev.style.background = COLORS[(colorIndex + n - 1) % n].dot;
