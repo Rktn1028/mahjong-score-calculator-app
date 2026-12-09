@@ -2855,10 +2855,17 @@ test.describe('表レギュレーション（#49）', () => {
         expect(at(res, g.fx + 1, y)).toBe('F');
         expect(at(res, g.fx + 2, y)).toBe('G');
       }
-      // 上の外枠（枠色で、金はその下）
-      expect(at(res, g.topScanX, g.fy)).toBe('F');
-      expect(at(res, g.topScanX, g.fy + 1)).toBe('F');
-      expect(at(res, g.topScanX, g.fy + 2)).toBe('G');
+      // 上の外枠（枠色で、金はその下）。枠の描画開始行はバンド位置の
+      // 端数で ±1 device px ずれるため、算出行の近傍から「F,F,G」の
+      // 並び（枠2px＋その下に金）を探して判定する（Issue #70 で堅牢化：
+      // 筐体カラースイッチ導入で電卓カードの高さが変わり、端数が反転した）
+      let topFrameOk = false;
+      for (let y = g.fy - 2; y <= g.fy + 2 && !topFrameOk; y++) {
+        topFrameOk = at(res, g.topScanX, y) === 'F'
+          && at(res, g.topScanX, y + 1) === 'F'
+          && at(res, g.topScanX, y + 2) === 'G';
+      }
+      expect(topFrameOk).toBe(true);
     });
 
     // 符・役見出しとハイライト中の翻見出しの境界（(2) の現場）を
