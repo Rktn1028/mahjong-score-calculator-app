@@ -3196,6 +3196,14 @@ test.describe('おみくじ（#58）', () => {
     expect(lockStyle.bodyClass).toBe(true);
     expect(lockStyle.opacity).toBeLessThan(1);
     expect(lockStyle.cursor).toBe('not-allowed');
+    // 符・翻チップもグレーアウトし、早見表の数字もグレーになる
+    const grey = await page.evaluate(() => {
+      const chip = document.querySelector('#fu-chips button[data-fu="40"]');
+      const ron = document.querySelector('#panel-table4 td .ron');
+      return { chipOpacity: parseFloat(getComputedStyle(chip).opacity), ronColor: getComputedStyle(ron).color };
+    });
+    expect(grey.chipOpacity).toBeLessThan(1);
+    expect(grey.ronColor).toBe('rgb(150, 152, 142)');
     await page.locator('#btn-clear').click();
     expect(await page.evaluate(() => document.getElementById('egg-overlay').classList.contains('show'))).toBe(false);
     expect(await page.evaluate(() => document.body.classList.contains('egg-on'))).toBe(false);
