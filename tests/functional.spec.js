@@ -3193,6 +3193,34 @@ test.describe('おみくじ（#58）', () => {
     expect((await page.locator('#who-how').textContent()).length).toBeGreaterThan(0);
   });
 
+  test('運勢の配分は重み付き抽選（境界値で大吉／末吉／大凶になる）', async ({ page }) => {
+    // Math.random を固定列にして、運勢の抽選だけを狙った値に差し替える。
+    // 1回目はベース文型の選択、2回目が運勢の抽選に使われる
+    const cases = [
+      { r: 0.0, want: '大吉' },
+      { r: 0.5, want: '末吉' },
+      { r: 0.99, want: '大凶' },
+    ];
+    for (const c of cases) {
+      await page.addInitScript((r) => {
+        let n = 0;
+        const orig = Math.random;
+        Math.random = () => (n++ === 1 ? r : orig());
+      }, c.r);
+      await page.goto(APP_URL);
+      for (let i = 0; i < 5; i++) await page.locator('#btn-clear').click();
+      await expect.poll(() => page.evaluate(() =>
+        document.querySelector('#egg-overlay .egg-var')?.textContent ?? ''
+      )).toBe(c.want);
+      await page.close();
+      // 次のケース用に新しいページを開く
+      if (c !== cases[cases.length - 1]) {
+        const np = await page.context().newPage();
+        page = np;
+      }
+    }
+  });
+
   test('ゆっくり5回押しても出ない（3秒の窓）', async ({ page }) => {
     await page.goto(APP_URL);
     for (let i = 0; i < 4; i++) await page.locator('#btn-clear').click();
