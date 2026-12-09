@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ja" data-theme="light">
+<html lang="ja">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" href="data:," />
     <title>麻雀の点数計算アプリ</title>
     <meta name="application-name" content="麻雀の点数計算アプリ" />
@@ -19,8 +19,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Shippori+Mincho+B1:wght@700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Yomogi&display=swap" rel="stylesheet" />
     <style>
-      /* ===== カラーパレット（ライト / ダーク） ===== */
+      /* ===== カラーパレット ===== */
       :root {
         --bg: #eef2ec;
         --surface: #ffffff;
@@ -60,46 +61,7 @@
         --foot-h: 2.75rem;
         color-scheme: light;
       }
-      /* ダーク配色は html の data-theme="dark" で切り替える
-         （Issue #15のテーマ切替。端末設定には連動しない） */
-      :root[data-theme="dark"] {
-        --bg: #0c130f;
-        --surface: #16211a;
-        --surface-2: #1b291f;
-        --ink: #e9f1ea;
-        --muted: #9db3a4;
-        --line: #2c3f33;
-        /* ダークでは枠線・見出し地色も暗い地で読める値にする
-           （役割はライトと同じ：枠は地色より一段際立つ色） */
-        --frame: #b9cfbe;
-        --head: #17452c;
-        --head-deep: #1d5a39;
-        --felt: #0e6b41;
-        --felt-deep: #093d26;
-        --felt-ink: #f5f1e3;
-        --accent: #e0685a;
-        --gold: #d9ab3c;
-        --chip-bg: #1b291f;
-        --chip-ink: #e9f1ea;
-        --chip-border: #57755f;
-        --chip-shadow: none;
-        --chip-locked-bg: #0d130e;
-        --chip-locked-ink: #5d6f61;
-        --chip-locked-border: #1e2a21;
-        --selected-bg: #1d8a54;
-        --selected-ink: #ffffff;
-        --highlight-bg: #ffd94d;
-        --highlight-ink: #1d2b23;
-        --highlight-ring: #e6b800;
-        --highlight-soft: #4a3d12;
-        --guide-line: #e6b800;
-        --table-num: #8aa191;
-        --table-num-sub: #8aa191;
-        --clear-bg: #3a231d;
-        --clear-border: #8a5a48;
-        --clear-ink: #f2bda6;
-        color-scheme: dark;
-      }
+      
 
       * { box-sizing: border-box; }
       /* タップ時にボタンが青く光るブラウザ標準のタップハイライトは
@@ -1914,8 +1876,445 @@
         .page-foot { font-size: 0.76rem; }
       }
     </style>
+    <style>
+      /* ===== 実物寄せルック（Issue #57：モック v11 を本実装） ===== */
+
+      /* ============================================================
+         実物寄せルック（Issue #57でモック v11 を本実装したもの）
+         電卓＝ほんまの電卓（アイボリーの筐体＋液晶＋物理キー）
+         表＝紙の点数表（麻雀卓のフェルトの上に置いた紙）
+         ============================================================ */
+      body.real-look {
+        --surface: #f8f4e7;
+        --surface-2: #faf6ea;
+        --ink: #2e2a26;
+        --muted: #6d6455;
+        --line: #c6bb9e;
+        --frame: #33302a;
+        --head: #ece2c2;
+        --head-deep: #ddd0a4;
+        --chip-bg: #fdfcf6;
+        --chip-border: #a89a78;
+        --chip-locked-bg: #ddd6c0;
+        --chip-locked-ink: #98917c;
+        --chip-locked-border: #c4bba0;
+        --selected-bg: #0d5c39;
+        --table-num-sub: #7a7261;
+        background:
+          radial-gradient(1200px 700px at 50% 28%, #147a49 0%, #0d5c39 48%, #063a22 100%);
+      }
+      /* ---- 電卓の筐体 ---- */
+      body.real-look .calculator-card {
+        background:
+          radial-gradient(circle 5px at 16px 16px, #b9b198 4px, #8f8668 5px, transparent 6px),
+          radial-gradient(circle 5px at calc(100% - 16px) 16px, #b9b198 4px, #8f8668 5px, transparent 6px),
+          radial-gradient(circle 5px at 16px calc(100% - 16px), #b9b198 4px, #8f8668 5px, transparent 6px),
+          radial-gradient(circle 5px at calc(100% - 16px) calc(100% - 16px), #b9b198 4px, #8f8668 5px, transparent 6px),
+          linear-gradient(165deg, #fffef9 0%, #f4f1e3 55%, #e6e0cb 100%);
+        border: 1px solid #c6bfa8;
+        border-radius: 24px;
+        box-shadow:
+          0 24px 42px rgba(0, 0, 0, 0.45),
+          0 4px 10px rgba(0, 0, 0, 0.35),
+          inset 0 2px 2px #ffffff,
+          inset 0 -4px 8px rgba(120, 110, 80, 0.28);
+      }
+      /* ---- 液晶ディスプレイ ---- */
+      body.real-look .display {
+        background: linear-gradient(180deg, #b7c79f 0%, #cfdcB4 28%, #c2d1a8 100%);
+        border: 1px solid #87986e;
+        border-radius: 12px;
+        box-shadow:
+          inset 0 4px 12px rgba(38, 51, 31, 0.5),
+          inset 0 -1px 3px rgba(255, 255, 255, 0.55),
+          0 1px 0 #ffffff;
+        color: #26331f;
+      }
+      body.real-look .display .who-how,
+      body.real-look .display .display-hint { color: #3c4c2e; }
+      body.real-look .score-main {
+        font-family: "Share Tech Mono", "Noto Sans JP", monospace;
+        color: #22301c;
+        text-shadow: 1px 1px 0 rgba(38, 51, 31, 0.16);
+      }
+      body.real-look .fu-han-result { color: #3c4c2e; }
+      body.real-look .hand-name { color: #71591a; }
+      body.real-look .display .bd-table th,
+      body.real-look .display .bd-table td { border-color: rgba(38, 51, 31, 0.35); color: #26331f; }
+      /* ---- 物理キー ---- */
+      body.real-look .chips button,
+      body.real-look .tri-switch .ts-side,
+      body.real-look .mode-seg {
+        background: linear-gradient(180deg, #ffffff 0%, #eae8dc 100%);
+        border: 1px solid #b0a888;
+        border-radius: 10px;
+        box-shadow:
+          0 3px 0 #a1987a,
+          0 5px 7px rgba(30, 30, 20, 0.28),
+          inset 0 1px 0 #ffffff;
+        color: #33302a;
+      }
+      body.real-look .tri-switch { background: transparent; border: none; box-shadow: none; gap: 6px; }
+      body.real-look .tri-switch .ts-side + .ts-side { border-left: 1px solid #b0a888; }
+      body.real-look .chips button:active,
+      body.real-look .tri-switch .ts-side:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #a1987a, 0 2px 3px rgba(30, 30, 20, 0.25), inset 0 1px 0 #ffffff;
+      }
+      body.real-look .chips button[aria-pressed="true"],
+      body.real-look .tri-switch .ts-side[aria-pressed="true"] {
+        background: linear-gradient(180deg, #0e6b41 0%, #0b5231 100%);
+        color: #ffffff;
+        transform: translateY(2px);
+        box-shadow:
+          0 1px 0 #073d24,
+          inset 0 3px 6px rgba(0, 0, 0, 0.4),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+      }
+      body.real-look .chips button[aria-pressed="true"] .chip-sub { color: #cfe8d8; }
+      body.real-look .chips button:disabled,
+      body.real-look .tri-switch .ts-side:disabled {
+        background: linear-gradient(180deg, #e3ddc9 0%, #d5cfb6 100%);
+        box-shadow: 0 2px 0 #b3ab90, inset 0 1px 0 rgba(255, 255, 255, 0.6);
+        transform: none;
+      }
+      /* Clr は電卓のオレンジキー */
+      body.real-look .clear-btn {
+        background: linear-gradient(180deg, #f09a58 0%, #d96f32 100%);
+        border: 1px solid #b3551f;
+        border-radius: 10px;
+        box-shadow: 0 3px 0 #9c4a1a, 0 5px 7px rgba(30, 30, 20, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+        color: #ffffff;
+        text-shadow: 0 1px 1px rgba(90, 40, 0, 0.45);
+      }
+      body.real-look .clear-btn:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #9c4a1a, inset 0 2px 4px rgba(90, 40, 0, 0.3);
+      }
+      /* スライドスイッチは筐体の溝＋つまみ */
+      body.real-look .kiriage-switch .ks-track {
+        background: linear-gradient(180deg, #b7b096, #cfc9b2);
+        box-shadow: inset 0 2px 3px rgba(60, 55, 35, 0.55), 0 1px 0 #ffffff;
+      }
+      body.real-look .kiriage-switch .ks-knob {
+        background: linear-gradient(180deg, #ffffff, #ddd9c6);
+        box-shadow: 0 1px 2px rgba(30, 30, 20, 0.45), inset 0 1px 0 #ffffff;
+      }
+      body.real-look .kiriage-switch.is-on .ks-track {
+        background: linear-gradient(180deg, #0b5231, #0e6b41);
+      }
+      body.real-look .kiriage-switch:disabled { opacity: 0.55; }
+      /* ---- 紙（早見表カード／スコアシート） ---- */
+      body.real-look .tables-card,
+      body.real-look .score-area {
+        background:
+          repeating-linear-gradient(0deg, rgba(122, 100, 60, 0.014) 0 2px, transparent 2px 4px),
+          repeating-linear-gradient(90deg, rgba(122, 100, 60, 0.01) 0 3px, transparent 3px 5px),
+          linear-gradient(174deg, #fdfaf0 0%, #f7f1dd 100%);
+        border: 1px solid #d6cbae;
+        border-radius: 4px;
+        box-shadow:
+          0 16px 30px rgba(0, 0, 0, 0.42),
+          0 3px 6px rgba(0, 0, 0, 0.3);
+      }
+      /* スコアシートの記入は鉛筆の手書き風 */
+      body.real-look .score-sheet-table input {
+        font-family: "Yomogi", "Noto Sans JP", cursive;
+        color: #45423a;
+        background: transparent;
+      }
+      body.real-look .page-foot { color: #cfe3d2; }
+    
+      /* スコアシート名前欄の見切れ修正（手書きフォントを少し小さく） */
+      body.real-look .score-sheet-table input.score-name {
+        font-size: 0.82em;
+        letter-spacing: 0;
+      }
+      /* Clear が無効なとき（スマホでスコアシート表示中など）は、
+         オレンジを消してグレーアウトして見せる
+         （Issue #17の事故防止を実物寄せでも維持する） */
+      body.real-look .clear-btn:disabled {
+        background: linear-gradient(180deg, #c9c9c4, #a9a9a2);
+        border-color: #8f8f88;
+        color: #5f5f58;
+        box-shadow: 0 2px 0 #7c7c74, inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      }
+    </style>
+    <style>
+
+      /* ===== モック v4：ポケモン18タイプ連動テーマ =====
+         筐体色に合わせて、早見表・スコアシートの見出しの地と枠も同系色に連動する。
+         スコアシートの方眼は採用しない（Issue #57 D4決定：罫線とのUI調整が
+         特にスマホで複雑化するため）。紙の地にタイプ色は載せない。 */
+
+      body.real-look.t-normal {
+        --head: #e8e6d6;
+        --head-deep: #d5d2ba;
+        --frame: #4a4936;
+      }
+      body.real-look.t-normal .calculator-card {
+        background: linear-gradient(165deg, #cfcdb2 0%, #a8a77a 55%, #8a8867 100%);
+        border-color: #8a8867;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-normal .group, body.real-look.t-normal .panel-b { background: linear-gradient(180deg, #8a8867, #4a4936); border-color: #4a4936; }
+      body.real-look.t-normal .kiriage-switch { background: linear-gradient(180deg, #a8a77a, #8a8867); border-color: #4a4936; color: #fffbe8; }
+      body.real-look.t-normal .group-label { color: #ffd94d; }
+
+      body.real-look.t-fire {
+        --head: #fbd9b8;
+        --head-deep: #f3bd8a;
+        --frame: #8f3f0e;
+      }
+      body.real-look.t-fire .calculator-card {
+        background: linear-gradient(165deg, #f7a45c 0%, #ee8130 55%, #cf5f14 100%);
+        border-color: #cf5f14;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-fire .group, body.real-look.t-fire .panel-b { background: linear-gradient(180deg, #cf5f14, #8f3f0e); border-color: #8f3f0e; }
+      body.real-look.t-fire .kiriage-switch { background: linear-gradient(180deg, #ee8130, #cf5f14); border-color: #8f3f0e; color: #fff3e2; }
+      body.real-look.t-fire .group-label { color: #ffd94d; }
+
+      body.real-look.t-water {
+        --head: #c9d9fb;
+        --head-deep: #a5c0f8;
+        --frame: #2c4e96;
+      }
+      body.real-look.t-water .calculator-card {
+        background: linear-gradient(165deg, #8db1f5 0%, #6390f0 55%, #3f6bd8 100%);
+        border-color: #3f6bd8;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-water .group, body.real-look.t-water .panel-b { background: linear-gradient(180deg, #3f6bd8, #2c4e96); border-color: #2c4e96; }
+      body.real-look.t-water .kiriage-switch { background: linear-gradient(180deg, #6390f0, #3f6bd8); border-color: #2c4e96; color: #eaf1ff; }
+      body.real-look.t-water .group-label { color: #ffd94d; }
+
+      body.real-look.t-electric {
+        --head: #fceea9;
+        --head-deep: #f7dd72;
+        --frame: #8f7206;
+      }
+      body.real-look.t-electric .calculator-card {
+        background: linear-gradient(165deg, #fbe066 0%, #f7d02c 55%, #e0b90d 100%);
+        border-color: #e0b90d;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-electric .group, body.real-look.t-electric .panel-b { background: linear-gradient(180deg, #e0b90d, #8f7206); border-color: #8f7206; }
+      body.real-look.t-electric .kiriage-switch { background: linear-gradient(180deg, #f7d02c, #e0b90d); border-color: #8f7206; color: #4a3a00; }
+      body.real-look.t-electric .group-label { color: #ffd94d; }
+
+      body.real-look.t-grass {
+        --head: #d3edbe;
+        --head-deep: #b2e193;
+        --frame: #38691f;
+      }
+      body.real-look.t-grass .calculator-card {
+        background: linear-gradient(165deg, #9adb74 0%, #7ac74c 55%, #5da832 100%);
+        border-color: #5da832;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-grass .group, body.real-look.t-grass .panel-b { background: linear-gradient(180deg, #5da832, #38691f); border-color: #38691f; }
+      body.real-look.t-grass .kiriage-switch { background: linear-gradient(180deg, #7ac74c, #5da832); border-color: #38691f; color: #f2ffe4; }
+      body.real-look.t-grass .group-label { color: #ffd94d; }
+
+      body.real-look.t-ice {
+        --head: #ddf2f1;
+        --head-deep: #b9e6e3;
+        --frame: #3a7e7b;
+      }
+      body.real-look.t-ice .calculator-card {
+        background: linear-gradient(165deg, #bdeae8 0%, #96d9d6 55%, #63bcb8 100%);
+        border-color: #63bcb8;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-ice .group, body.real-look.t-ice .panel-b { background: linear-gradient(180deg, #63bcb8, #3a7e7b); border-color: #3a7e7b; }
+      body.real-look.t-ice .kiriage-switch { background: linear-gradient(180deg, #96d9d6, #63bcb8); border-color: #3a7e7b; color: #0d3a3a; }
+      body.real-look.t-ice .group-label { color: #ffd94d; }
+
+      body.real-look.t-fighting {
+        --head: #f3d3b8;
+        --head-deep: #e6b184;
+        --frame: #6e3411;
+      }
+      body.real-look.t-fighting .calculator-card {
+        background: linear-gradient(165deg, #da8a4e 0%, #c4652a 55%, #a34d1c 100%);
+        border-color: #a34d1c;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-fighting .group, body.real-look.t-fighting .panel-b { background: linear-gradient(180deg, #a34d1c, #6e3411); border-color: #6e3411; }
+      body.real-look.t-fighting .kiriage-switch { background: linear-gradient(180deg, #c4652a, #a34d1c); border-color: #6e3411; color: #ffeee0; }
+      body.real-look.t-fighting .group-label { color: #ffd94d; }
+
+      body.real-look.t-poison {
+        --head: #ebc6eb;
+        --head-deep: #d69ad6;
+        --frame: #5c1d5b;
+      }
+      body.real-look.t-poison .calculator-card {
+        background: linear-gradient(165deg, #bf63bd 0%, #a33ea1 55%, #842f83 100%);
+        border-color: #842f83;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-poison .group, body.real-look.t-poison .panel-b { background: linear-gradient(180deg, #842f83, #5c1d5b); border-color: #5c1d5b; }
+      body.real-look.t-poison .kiriage-switch { background: linear-gradient(180deg, #a33ea1, #842f83); border-color: #5c1d5b; color: #fbe9fb; }
+      body.real-look.t-poison .group-label { color: #ffd94d; }
+
+      body.real-look.t-ground {
+        --head: #eddcc0;
+        --head-deep: #dfc491;
+        --frame: #5f4718;
+      }
+      body.real-look.t-ground .calculator-card {
+        background: linear-gradient(165deg, #dcb26e 0%, #c79a4b 55%, #a67c33 100%);
+        border-color: #a67c33;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-ground .group, body.real-look.t-ground .panel-b { background: linear-gradient(180deg, #a67c33, #5f4718); border-color: #5f4718; }
+      body.real-look.t-ground .kiriage-switch { background: linear-gradient(180deg, #c79a4b, #a67c33); border-color: #5f4718; color: #4a3800; }
+      body.real-look.t-ground .group-label { color: #ffd94d; }
+
+      body.real-look.t-flying {
+        --head: #e3dbfc;
+        --head-deep: #c9b8fa;
+        --frame: #58439c;
+      }
+      body.real-look.t-flying .calculator-card {
+        background: linear-gradient(165deg, #c3b1f7 0%, #a98ff3 55%, #8a6ce6 100%);
+        border-color: #8a6ce6;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-flying .group, body.real-look.t-flying .panel-b { background: linear-gradient(180deg, #8a6ce6, #58439c); border-color: #58439c; }
+      body.real-look.t-flying .kiriage-switch { background: linear-gradient(180deg, #a98ff3, #8a6ce6); border-color: #58439c; color: #f1ebff; }
+      body.real-look.t-flying .group-label { color: #ffd94d; }
+
+      body.real-look.t-psychic {
+        --head: #fcc9d9;
+        --head-deep: #f8a4bf;
+        --frame: #96203f;
+      }
+      body.real-look.t-psychic .calculator-card {
+        background: linear-gradient(165deg, #fa7fa5 0%, #f95587 55%, #e83a6f 100%);
+        border-color: #e83a6f;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-psychic .group, body.real-look.t-psychic .panel-b { background: linear-gradient(180deg, #e83a6f, #96203f); border-color: #96203f; }
+      body.real-look.t-psychic .kiriage-switch { background: linear-gradient(180deg, #f95587, #e83a6f); border-color: #96203f; color: #ffe9f0; }
+      body.real-look.t-psychic .group-label { color: #ffd94d; }
+
+      body.real-look.t-bug {
+        --head: #e4ecb4;
+        --head-deep: #cfdd85;
+        --frame: #576607;
+      }
+      body.real-look.t-bug .calculator-card {
+        background: linear-gradient(165deg, #c3d644 0%, #a6b91a 55%, #87a00e 100%);
+        border-color: #87a00e;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-bug .group, body.real-look.t-bug .panel-b { background: linear-gradient(180deg, #87a00e, #576607); border-color: #576607; }
+      body.real-look.t-bug .kiriage-switch { background: linear-gradient(180deg, #a6b91a, #87a00e); border-color: #576607; color: #f7ffd6; }
+      body.real-look.t-bug .group-label { color: #ffd94d; }
+
+      body.real-look.t-rock {
+        --head: #eae3c2;
+        --head-deep: #d9cd94;
+        --frame: #635619;
+      }
+      body.real-look.t-rock .calculator-card {
+        background: linear-gradient(165deg, #cdbb5e 0%, #b6a136 55%, #99872a 100%);
+        border-color: #99872a;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-rock .group, body.real-look.t-rock .panel-b { background: linear-gradient(180deg, #99872a, #635619); border-color: #635619; }
+      body.real-look.t-rock .kiriage-switch { background: linear-gradient(180deg, #b6a136, #99872a); border-color: #635619; color: #fffbe8; }
+      body.real-look.t-rock .group-label { color: #ffd94d; }
+
+      body.real-look.t-ghost {
+        --head: #d8cde8;
+        --head-deep: #bdaed6;
+        --frame: #38264f;
+      }
+      body.real-look.t-ghost .calculator-card {
+        background: linear-gradient(165deg, #927db5 0%, #735797 55%, #5a437c 100%);
+        border-color: #5a437c;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-ghost .group, body.real-look.t-ghost .panel-b { background: linear-gradient(180deg, #5a437c, #38264f); border-color: #38264f; }
+      body.real-look.t-ghost .kiriage-switch { background: linear-gradient(180deg, #735797, #5a437c); border-color: #38264f; color: #efe9fa; }
+      body.real-look.t-ghost .group-label { color: #ffd94d; }
+
+      body.real-look.t-dragon {
+        --head: #d5c6fd;
+        --head-deep: #b89dfb;
+        --frame: #34148c;
+      }
+      body.real-look.t-dragon .calculator-card {
+        background: linear-gradient(165deg, #9166fd 0%, #6f35fc 55%, #5322d6 100%);
+        border-color: #5322d6;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-dragon .group, body.real-look.t-dragon .panel-b { background: linear-gradient(180deg, #5322d6, #34148c); border-color: #34148c; }
+      body.real-look.t-dragon .kiriage-switch { background: linear-gradient(180deg, #6f35fc, #5322d6); border-color: #34148c; color: #ece4ff; }
+      body.real-look.t-dragon .group-label { color: #ffd94d; }
+
+      body.real-look.t-dark {
+        --head: #dcd2c9;
+        --head-deep: #bfb0a1;
+        --frame: #382a20;
+      }
+      body.real-look.t-dark .calculator-card {
+        background: linear-gradient(165deg, #927c68 0%, #705746 55%, #544134 100%);
+        border-color: #544134;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-dark .group, body.real-look.t-dark .panel-b { background: linear-gradient(180deg, #544134, #382a20); border-color: #382a20; }
+      body.real-look.t-dark .kiriage-switch { background: linear-gradient(180deg, #705746, #544134); border-color: #382a20; color: #f5efe9; }
+      body.real-look.t-dark .group-label { color: #ffd94d; }
+
+      body.real-look.t-steel {
+        --head: #e9e9f0;
+        --head-deep: #cfcfdd;
+        --frame: #5d5d70;
+      }
+      body.real-look.t-steel .calculator-card {
+        background: linear-gradient(165deg, #d2d2e0 0%, #b7b7ce 55%, #9696ae 100%);
+        border-color: #9696ae;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-steel .group, body.real-look.t-steel .panel-b { background: linear-gradient(180deg, #9696ae, #5d5d70); border-color: #5d5d70; }
+      body.real-look.t-steel .kiriage-switch { background: linear-gradient(180deg, #b7b7ce, #9696ae); border-color: #5d5d70; color: #33363c; }
+      body.real-look.t-steel .group-label { color: #ffd94d; }
+
+      body.real-look.t-fairy {
+        --head: #f6dce9;
+        --head-deep: #efbfd4;
+        --frame: #7c3a59;
+      }
+      body.real-look.t-fairy .calculator-card {
+        background: linear-gradient(165deg, #e5a7c3 0%, #d685ad 55%, #c2668f 100%);
+        border-color: #c2668f;
+        box-shadow: 0 24px 42px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.38), inset 0 2px 2px rgba(255,255,255,.45), inset 0 -4px 8px rgba(0,0,0,.3);
+      }
+      body.real-look.t-fairy .group, body.real-look.t-fairy .panel-b { background: linear-gradient(180deg, #c2668f, #7c3a59); border-color: #7c3a59; }
+      body.real-look.t-fairy .kiriage-switch { background: linear-gradient(180deg, #d685ad, #c2668f); border-color: #7c3a59; color: #fff0f6; }
+      body.real-look.t-fairy .group-label { color: #ffd94d; }
+      body.real-look .score-area {
+        background:
+          linear-gradient(color-mix(in srgb, var(--frame) 15%, transparent) 1px, transparent 1px),
+          linear-gradient(90deg, color-mix(in srgb, var(--frame) 15%, transparent) 1px, transparent 1px),
+          repeating-linear-gradient(0deg, rgba(122, 100, 60, 0.014) 0 2px, transparent 2px 4px),
+          linear-gradient(174deg, #fdfaf0 0%, #f7f1dd 100%);
+        background-size: 26px 26px, 26px 26px, auto, 100% 100%;
+      }
+      @media (max-width: 760px) {
+        body.real-look .score-area {
+        background:
+          repeating-linear-gradient(0deg, rgba(122, 100, 60, 0.014) 0 2px, transparent 2px 4px),
+          linear-gradient(174deg, #fdfaf0 0%, #f7f1dd 100%);
+      }
+    </style>
   </head>
-  <body>
+  <body class="real-look t-normal">
     <div class="wrap">
 
       <!-- ============ 電卓式レイアウト：左＝電卓カード / 右＝早見表パネル ============ -->
@@ -1958,7 +2357,7 @@
             <button type="button" class="mode-seg" data-mode="score" aria-pressed="false">スコアシート</button>
           </div>
           <button type="button" class="kiriage-switch is-on" id="btn-breakdown" aria-pressed="true"><span class="ks-label">内訳</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="breakdown-btn-text">ON</span></span></button>
-          <button type="button" class="kiriage-switch theme-btn" id="btn-theme" aria-pressed="false"><span class="ks-label">テーマ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="theme-btn-text">ライト</span></span></button>
+          <button type="button" class="kiriage-switch theme-btn" id="btn-theme" aria-label="タイプ切替"><span class="ks-label">タイプ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="theme-btn-text">ノーマル</span></span></button>
           <button type="button" class="clear-btn" id="btn-clear">Clr</button>
         </div>
 
@@ -2644,24 +3043,45 @@
         });
       }
 
-      // テーマ切替: html の data-theme を切り替えて、アプリ全体の
-      // 配色（ライト／ダーク）をその場で変える。初期値は端末設定に
-      // 連動させず「ライト」固定で、選択は保存しない
-      // （リロードしたらライトに戻る）
-      function renderThemeSwitch() {
-        if (!el.themeBtn) return;
-        var dark = document.documentElement.getAttribute("data-theme") === "dark";
-        el.themeBtn.setAttribute("aria-pressed", String(dark));
-        el.themeBtn.classList.toggle("is-on", dark);
+      // タイプ切替（Issue #57）：テーマ切替（ライト／ダーク）を廃止し、
+      // 「タイプ」ボタンでポケモンの18タイプを循環させる。筐体の色と
+      // 早見表・スコアシートの色連動は body の t-* クラスで CSS が担う。
+      // 初期値はノーマル固定で、選択は保存しない
+      // （保存の仕組みは別チケット Issue #59）
+      var TYPES = [
+        { id: "normal", name: "ノーマル" },
+        { id: "fire", name: "ほのお" },
+        { id: "water", name: "みず" },
+        { id: "electric", name: "でんき" },
+        { id: "grass", name: "くさ" },
+        { id: "ice", name: "こおり" },
+        { id: "fighting", name: "かくとう" },
+        { id: "poison", name: "どく" },
+        { id: "ground", name: "じめん" },
+        { id: "flying", name: "ひこう" },
+        { id: "psychic", name: "エスパー" },
+        { id: "bug", name: "むし" },
+        { id: "rock", name: "いわ" },
+        { id: "ghost", name: "ゴースト" },
+        { id: "dragon", name: "ドラゴン" },
+        { id: "dark", name: "あく" },
+        { id: "steel", name: "はがね" },
+        { id: "fairy", name: "フェアリー" }
+      ];
+      var typeIndex = 0;
+      function renderTypeSwitch() {
+        TYPES.forEach(function (t) {
+          document.body.classList.remove("t-" + t.id);
+        });
+        document.body.classList.add("t-" + TYPES[typeIndex].id);
         if (el.themeBtnText) {
-          el.themeBtnText.textContent = dark ? "ダーク" : "ライト";
+          el.themeBtnText.textContent = TYPES[typeIndex].name;
         }
       }
       if (el.themeBtn) {
         el.themeBtn.addEventListener("click", function () {
-          var dark = document.documentElement.getAttribute("data-theme") === "dark";
-          document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
-          renderThemeSwitch();
+          typeIndex = (typeIndex + 1) % TYPES.length;
+          renderTypeSwitch();
         });
       }
 
@@ -3336,8 +3756,10 @@
           return;
         }
         ctx.scale(scale, scale);
-        var style = getComputedStyle(document.documentElement);
-        /* 行見出しの地色は実際のシートと同じ薄緑（Issue #49） */
+        var style = getComputedStyle(document.body);
+        /* 行見出しの地色は実際のシートと同じ色（Issue #49）。
+           タイプ連動の変数は body 側で切り替わるため、:root ではなく
+           body の computed style から読む（Issue #57） */
         var headDeep = (style.getPropertyValue("--head-deep") || "#a5cba9").trim() || "#a5cba9";
         var surface2 = (style.getPropertyValue("--surface-2") || "#f4f7f2").trim() || "#f4f7f2";
         var line = (style.getPropertyValue("--line") || "#d3ddd2").trim() || "#d3ddd2";
@@ -4323,7 +4745,7 @@
 
       // 初期表示（モードとテーマは render() の対象外なので個別に合わせる）
       renderMode();
-      renderThemeSwitch();
+      renderTypeSwitch();
       render();
       // Webフォントの読み込み後に結果行の幅が変わることがあるため、
       // 読み込み完了時にもう一度だけ収まりを確認する

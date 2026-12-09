@@ -1353,11 +1353,13 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     await expect(clr).toBeDisabled();
     const m = await clr.evaluate((el) => {
       const s = getComputedStyle(el);
-      return { bg: s.backgroundColor, color: s.color };
+      return { bgImg: s.backgroundImage, color: s.color };
     });
-    // 選択不可チップと同じグレー（ライトテーマの --chip-locked-* 系）
-    expect(m.bg).toBe('rgb(222, 222, 222)');
-    expect(m.color).toBe('rgb(138, 145, 140)');
+    // 実物寄せルック（#57）でも、無効な Clear はオレンジを消して
+    // グレーのグラデーションでグレーアウトして見せる
+    expect(m.bgImg).toContain('rgb(201, 201, 196)');
+    expect(m.bgImg).toContain('rgb(169, 169, 162)');
+    expect(m.color).toBe('rgb(95, 95, 88)');
   });
 
   test('見出し3行はスマホでもスクロール固定され、継ぎ目がそろう', async ({ page }) => {
@@ -1558,7 +1560,7 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     }));
     expect(m.sheetTable).toBe('0px');
     expect(m.sheetHead).toBe('1px');
-    expect(m.sheetHeadColor).toBe('rgb(3, 23, 12)');
+    expect(m.sheetHeadColor).toBe('rgb(74, 73, 54)');
     expect(m.toolbar).toBe('0px');
   });
 
@@ -1848,13 +1850,13 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
         totalOther: at(188, 1), // 合計・プレイヤー2（地色のまま）
       };
     });
-    expect(px.headRow1).toEqual([165, 203, 169]);  // --head-deep（#49で薄緑に）
-    expect(px.labelRow1).toEqual([244, 247, 242]);  // --surface-2
+    expect(px.headRow1).toEqual([213, 210, 186]);  // --head-deep（タイプ：ノーマル）
+    expect(px.labelRow1).toEqual([250, 246, 234]);  // --surface-2（実物寄せの紙色）
     expect(px.maxCell).toEqual([255, 240, 179]);    // --highlight-soft
     expect(px.plainCell).toEqual([255, 255, 255]);
     expect(px.totalTop).toEqual([255, 240, 179]);   // --highlight-soft
     expect(px.rankTop).toEqual([255, 240, 179]);    // --highlight-soft
-    expect(px.totalOther).toEqual([244, 247, 242]); // --surface-2
+    expect(px.totalOther).toEqual([250, 246, 234]); // --surface-2（実物寄せの紙色）
   });
 });
 
@@ -1864,12 +1866,12 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
 // 符号化できる条項を computed style と描画ピクセルで守る。
 // 知覚の最終判定は実機の目視（条項8）が正であり、これはその補助。
 test.describe('表レギュレーション（#49）', () => {
-  const FRAME = 'rgb(3, 23, 12)';       // --frame #03170c
-  const LINE = 'rgb(211, 221, 210)';    // --line #d3ddd2
-  const HEAD = 'rgb(200, 226, 205)';    // --head #c8e2cd
-  const HEAD_DEEP = 'rgb(165, 203, 169)'; // --head-deep #a5cba9
-  const SURFACE = 'rgb(255, 255, 255)';
-  const SURFACE2 = 'rgb(244, 247, 242)';
+  const FRAME = 'rgb(74, 73, 54)';       // --frame（タイプ：ノーマル） #4a4936
+  const LINE = 'rgb(198, 187, 158)';    // --line（実物寄せの紙色） #c6bb9e
+  const HEAD = 'rgb(232, 230, 214)';    // --head（タイプ：ノーマル） #e8e6d6
+  const HEAD_DEEP = 'rgb(213, 210, 186)'; // --head-deep（タイプ：ノーマル） #d5d2ba
+  const SURFACE = 'rgb(248, 244, 231)';  // --surface（実物寄せの紙色） #f8f4e7
+  const SURFACE2 = 'rgb(250, 246, 234)'; // --surface-2（実物寄せの紙色） #faf6ea
   const NO_SEAL = 'rgba(0, 0, 0, 0) 0px 1px 0px 0px';
 
   test('作法と外枠の持ち主（広い早見表A・B／スコアシート）', async ({ page }) => {
@@ -2147,10 +2149,10 @@ test.describe('表レギュレーション（#49）', () => {
     // （淡色）で描き、枠色の線はその下のシール1pxが担う。
     // 黒線の直下も白にはならない。2026-12-08 改定で前提更新）
     expect(analysis.maxWhite).toBeLessThan(0.9);
-    // シールより下は行見出しの薄緑（165,203,169）付近のはず
-    expect(Math.abs(analysis.avg[0] - 165)).toBeLessThanOrEqual(25);
-    expect(Math.abs(analysis.avg[1] - 203)).toBeLessThanOrEqual(25);
-    expect(Math.abs(analysis.avg[2] - 169)).toBeLessThanOrEqual(25);
+    // シールより下は行見出しの地色（213,210,186）付近のはず
+    expect(Math.abs(analysis.avg[0] - 213)).toBeLessThanOrEqual(25);
+    expect(Math.abs(analysis.avg[1] - 210)).toBeLessThanOrEqual(25);
+    expect(Math.abs(analysis.avg[2] - 186)).toBeLessThanOrEqual(25);
   });
 
   // 実機QA項目2（2026-12-08）：早見表をスクロールして黄色い
@@ -2230,9 +2232,9 @@ test.describe('表レギュレーション（#49）', () => {
           const i = (y * cv.width + x) * 4;
           const r = d[i], g = d[i + 1], b = d[i + 2];
           if (r >= 253 && g >= 253 && b >= 253) white++;
-          if (r < 40 && g < 60 && b < 40) dark++;
+          if (Math.abs(r - 74) <= 16 && Math.abs(g - 73) <= 16 && Math.abs(b - 54) <= 16) dark++;
           if (r >= 150 && r <= 215 && g >= 100 && g <= 165 && b < 80) gold++;
-          if (Math.abs(r - 211) <= 16 && Math.abs(g - 221) <= 16 && Math.abs(b - 210) <= 16) line++;
+          if (Math.abs(r - 198) <= 16 && Math.abs(g - 187) <= 16 && Math.abs(b - 158) <= 16) line++;
           n++;
         }
         out.push({ white: white / n, dark: dark / n, gold: gold / n, line: line / n });
@@ -2282,10 +2284,10 @@ test.describe('表レギュレーション（#49）', () => {
         for (let x = 0; x < cv.width; x++) {
           const i = (y * cv.width + x) * 4;
           const r = d[i], g = d[i + 1], b = d[i + 2];
-          if (r < 40 && g < 60 && b < 40) dark++;
+          if (Math.abs(r - 74) <= 16 && Math.abs(g - 73) <= 16 && Math.abs(b - 54) <= 16) dark++;
           if (r >= 253 && g >= 253 && b >= 253) white++;
           if (r >= 250 && g >= 235 && g < 248 && b >= 165 && b < 195) soft++;
-          if (Math.abs(r - 211) <= 16 && Math.abs(g - 221) <= 16 && Math.abs(b - 210) <= 16) line++;
+          if (Math.abs(r - 198) <= 16 && Math.abs(g - 187) <= 16 && Math.abs(b - 158) <= 16) line++;
           if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) gold++;
           n++;
         }
@@ -2472,7 +2474,7 @@ test.describe('表レギュレーション（#49）', () => {
         if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) return 'G';
         if (r >= 245 && Math.abs(g - 217) <= 18 && Math.abs(b - 77) <= 24) return 'Y';
         if (Math.abs(r - 255) <= 10 && Math.abs(g - 240) <= 12 && Math.abs(b - 179) <= 16) return 'y';
-        if (Math.abs(r - 211) <= 16 && Math.abs(g - 221) <= 16 && Math.abs(b - 210) <= 16) return 'L';
+        if (Math.abs(r - 198) <= 16 && Math.abs(g - 187) <= 16 && Math.abs(b - 158) <= 16) return 'L';
         if (r >= 236 && g >= 240 && b >= 230) return 'S';
         return '.';
       };
@@ -2672,7 +2674,7 @@ test.describe('表レギュレーション（#49）', () => {
           const r = d[i], gg = d[i + 1], b = d[i + 2];
           if (Math.abs(r - 184) <= 30 && Math.abs(gg - 134) <= 30 && b <= 80) s += 'G';
           else if (r >= 245 && Math.abs(gg - 217) <= 18 && Math.abs(b - 77) <= 24) s += 'Y';
-          else if (Math.abs(r - 211) <= 16 && Math.abs(gg - 221) <= 16 && Math.abs(b - 210) <= 16) s += 'L';
+          else if (Math.abs(r - 198) <= 16 && Math.abs(gg - 187) <= 16 && Math.abs(b - 158) <= 16) s += 'L';
           else if (r >= 236 && gg >= 240 && b >= 230) s += 'S';
           else s += '.';
         }
@@ -2789,9 +2791,9 @@ test.describe('表レギュレーション（#49）', () => {
         const r = d[i], g = d[i + 1], b = d[i + 2];
         if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) return 'G';
         if (r >= 245 && Math.abs(g - 217) <= 18 && Math.abs(b - 77) <= 24) return 'Y';
-        if (Math.abs(r - 165) <= 18 && Math.abs(g - 203) <= 18 && Math.abs(b - 169) <= 18) return 'D';
-        if (Math.abs(r - 211) <= 16 && Math.abs(g - 221) <= 16 && Math.abs(b - 210) <= 16) return 'L';
-        if (r <= 60 && g <= 90 && b <= 70) return 'F';
+        if (Math.abs(r - 213) <= 18 && Math.abs(g - 210) <= 18 && Math.abs(b - 186) <= 18) return 'D';
+        if (Math.abs(r - 198) <= 16 && Math.abs(g - 187) <= 16 && Math.abs(b - 158) <= 16) return 'L';
+        if (Math.abs(r - 74) <= 18 && Math.abs(g - 73) <= 18 && Math.abs(b - 54) <= 18) return 'F';
         return '.';
       };
       const rows = [];
@@ -3146,5 +3148,42 @@ test.describe('表レギュレーション（#49）', () => {
       expect(Math.abs(p[1] - 134)).toBeLessThanOrEqual(25);
       expect(Math.abs(p[2] - 11)).toBeLessThanOrEqual(30);
     }
+  });
+});
+
+test.describe('実物寄せルック（#57）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+  });
+
+  test('初期タイプはノーマルで、ダークテーマは廃止されている', async ({ page }) => {
+    const m = await page.evaluate(() => ({
+      cls: document.body.className,
+      theme: document.documentElement.getAttribute('data-theme'),
+      label: document.querySelector('#btn-theme .ks-label').textContent,
+      state: document.getElementById('theme-btn-text').textContent,
+    }));
+    expect(m.cls).toContain('real-look');
+    expect(m.cls).toContain('t-normal');
+    expect(m.theme).toBeNull();
+    expect(m.label).toBe('タイプ');
+    expect(m.state).toBe('ノーマル');
+  });
+
+  test('タイプボタンで18タイプを循環し、表の枠色が連動する', async ({ page }) => {
+    const names = ['ほのお', 'みず', 'でんき', 'くさ', 'こおり', 'かくとう', 'どく', 'じめん', 'ひこう', 'エスパー', 'むし', 'いわ', 'ゴースト', 'ドラゴン', 'あく', 'はがね', 'フェアリー', 'ノーマル'];
+    for (const name of names) {
+      await page.click('#btn-theme');
+      await expect(page.locator('#theme-btn-text')).toHaveText(name);
+    }
+    // 一周してノーマルに戻ったあと、もう1回で ほのお。
+    // 枠色（--frame）が ほのお の色に連動していること
+    await page.click('#btn-theme');
+    const m = await page.evaluate(() => ({
+      cls: document.body.className,
+      frame: getComputedStyle(document.body).getPropertyValue('--frame').trim(),
+    }));
+    expect(m.cls).toContain('t-fire');
+    expect(m.frame).toBe('#8f3f0e');
   });
 });
