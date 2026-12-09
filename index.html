@@ -2281,7 +2281,7 @@
       }
       body.real-look.t-pink .group, body.real-look.t-pink .panel-b { background: linear-gradient(180deg, #ef6f9d, #a13a5c); border-color: #a13a5c; }
       body.real-look.t-pink .kiriage-switch { background: linear-gradient(180deg, #f78fb5, #ef6f9d); border-color: #a13a5c; color: #fff0f5; }
-      body.real-look.t-pink .color-switch { background: linear-gradient(180deg, #f95587, #e83a6f); border-color: #96203f; color: #ffe9f0; }
+      body.real-look.t-pink .color-switch { background: linear-gradient(180deg, #f78fb5, #ef6f9d); border-color: #a13a5c; color: #fff0f5; }
       body.real-look.t-pink .group-label { color: #ffd94d; }
 
       body.real-look.t-lime {
@@ -2341,7 +2341,7 @@
       }
       body.real-look.t-blueviolet .group, body.real-look.t-blueviolet .panel-b { background: linear-gradient(180deg, #57419e, #3d2a72); border-color: #3d2a72; }
       body.real-look.t-blueviolet .kiriage-switch { background: linear-gradient(180deg, #6d55bd, #57419e); border-color: #3d2a72; color: #efeaff; }
-      body.real-look.t-blueviolet .color-switch { background: linear-gradient(180deg, #6f35fc, #5322d6); border-color: #34148c; color: #ece4ff; }
+      body.real-look.t-blueviolet .color-switch { background: linear-gradient(180deg, #6d55bd, #57419e); border-color: #3d2a72; color: #efeaff; }
       body.real-look.t-blueviolet .group-label { color: #ffd94d; }
 
       body.real-look.t-cocoa {
@@ -3208,7 +3208,7 @@
       // 筐体カラー切替（Issue #70）：旧「タイプ」切替を置き換えたもの。
       // ポケモンのタイプ名称を使わず、単純な色名で表す。前後の色は
       // ドット（色のみ）で示し、ボタン自体が今の色になる（配色は CSS）。
-      // 初期値は白で、選択は保存しない（保存は別チケット Issue #59）
+      // 初期値は白。選択は localStorage に保存する（Issue #59）
       var COLORS = [
         { id: "white", name: "白", dot: "#e3e5e8" },
         { id: "red", name: "赤", dot: "#e2603f" },

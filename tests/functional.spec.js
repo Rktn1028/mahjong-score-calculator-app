@@ -3356,6 +3356,26 @@ test.describe('実物寄せルック（#57）', () => {
     expect(dots.next).toContain('226, 96, 63');  // 赤 #e2603f
   });
 
+  test('全18色でカラースイッチと切上げスイッチの配色が一致する（点検フォロー）', async ({ page }) => {
+    await page.goto(APP_URL);
+    const readPair = () => page.evaluate(() => {
+      const pick = (sel) => {
+        const cs = getComputedStyle(document.querySelector(sel));
+        return [cs.backgroundImage, cs.borderColor, cs.color].join('|');
+      };
+      return [pick('.color-switch'), pick('#btn-mangan')];
+    });
+    for (let i = 0; i < 18; i++) {
+      // 色切替のトランジションが落ち着くまで、両スイッチの一致をポーリングする
+      await expect.poll(async () => {
+        const [a, b] = await readPair();
+        return a === b;
+      }, { timeout: 3000 }).toBe(true);
+      await page.click('#btn-color-next');
+    }
+    await expect(page.locator('#color-name')).toHaveText('白');
+  });
+
   test('筐体カラーと内訳が再読み込み後も保持される（#59）', async ({ page }) => {
     await page.goto(APP_URL);
     for (let i = 0; i < 8; i++) await page.click('#btn-color-next');
