@@ -1074,6 +1074,7 @@
          ボタン自体が今の色になり（配色は実物寄せルック側の18色ルール）、
          色名欄は最長の「ベージュ」に合わせた固定幅で、切替でレイアウトを動かさない */
       .color-switch {
+        position: relative;
         flex: 0 0 auto; width: 10.3rem;
         display: flex; flex-direction: column; align-items: stretch; justify-content: center;
         gap: 1px; padding: 4px 10px 5px;
@@ -1084,11 +1085,15 @@
       }
       .cs-label { font-size: 0.62rem; font-weight: 700; text-align: center; letter-spacing: 0.1em; line-height: 1.3; }
       .cs-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-      .cs-arrow {
-        border: none; background: transparent; color: inherit; cursor: pointer;
-        font-size: 0.85rem; line-height: 1; padding: 4px 4px; border-radius: 6px;
+      .cs-arrow { font-size: 0.85rem; line-height: 1; padding: 4px 4px; }
+      .cs-hit {
+        position: absolute; top: 0; bottom: 0; width: 50%; z-index: 2;
+        background: transparent; border: none; padding: 0; cursor: pointer; font-family: inherit;
       }
-      .cs-arrow:active { background: rgba(0,0,0,0.15); }
+      .cs-hit-prev { left: 0; border-radius: 10px 0 0 10px; }
+      .cs-hit-next { right: 0; border-radius: 0 10px 10px 0; }
+      .cs-hit:hover { background: rgba(255, 255, 255, 0.12); }
+      .cs-hit:active { background: rgba(0, 0, 0, 0.08); }
       .cs-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.4); background: #ccc; flex: 0 0 auto; }
       .cs-name { width: 4.4em; text-align: center; font-weight: 700; font-size: 0.92rem; letter-spacing: 0.02em; white-space: nowrap; }
       @media (max-width: 760px) {
@@ -2490,12 +2495,14 @@
           <div class="color-switch" id="color-switch" role="group" aria-label="筐体カラー切替">
             <div class="cs-label">筐体カラー</div>
             <div class="cs-row">
-              <button type="button" class="cs-arrow" id="btn-color-prev" aria-label="前の色">&#9664;</button>
+              <span class="cs-arrow" aria-hidden="true">&#9664;</span>
               <span class="cs-dot" id="cs-dot-prev" aria-hidden="true"></span>
               <span class="cs-name" id="color-name">白</span>
               <span class="cs-dot" id="cs-dot-next" aria-hidden="true"></span>
-              <button type="button" class="cs-arrow" id="btn-color-next" aria-label="次の色">&#9654;</button>
+              <span class="cs-arrow" aria-hidden="true">&#9654;</span>
             </div>
+            <button type="button" class="cs-hit cs-hit-prev" id="btn-color-prev" aria-label="前の色"></button>
+            <button type="button" class="cs-hit cs-hit-next" id="btn-color-next" aria-label="次の色"></button>
           </div>
           <button type="button" class="clear-btn" id="btn-clear">Clr</button>
         </div>

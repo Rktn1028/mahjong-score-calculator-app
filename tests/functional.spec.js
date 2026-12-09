@@ -3342,6 +3342,12 @@ test.describe('実物寄せルック（#57）', () => {
     // 前ボタンで白に戻り、前後のドットが隣の色を示すこと
     await page.click('#btn-color-prev');
     await expect(page.locator('#color-name')).toHaveText('白');
+    // エリア拡張：スイッチ右半分（色名の上）を押しても次へ、左半分で前へ戻ること
+    const swb = await page.locator('#color-switch').boundingBox();
+    await page.mouse.click(swb.x + swb.width * 0.62, swb.y + swb.height / 2);
+    await expect(page.locator('#color-name')).toHaveText('オレンジ');
+    await page.mouse.click(swb.x + swb.width * 0.38, swb.y + swb.height / 2);
+    await expect(page.locator('#color-name')).toHaveText('白');
     const dots = await page.evaluate(() => ({
       prev: document.getElementById('cs-dot-prev').style.background,
       next: document.getElementById('cs-dot-next').style.background,
