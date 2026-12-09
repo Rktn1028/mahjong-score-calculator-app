@@ -1323,7 +1323,7 @@
         border: none;
         border-right: 1px solid var(--line);
         border-bottom: 1px solid var(--line);
-        padding: 7px 4px;
+        padding: 7px 2px;
         text-align: center;
         vertical-align: middle;
       }
@@ -1424,7 +1424,11 @@
       }
       .full-table .tsumo {
         display: block;
-        font-size: 0.84rem;
+        /* ツモの数字（最長は (2,000/4,000) の13文字）は、セルの幅に
+           余裕をもって収まる大きさにする。ハイライトで太字（900）に
+           なるとさらに広がるため、その状態でもはみ出さないこと */
+        font-size: 0.72rem;
+        letter-spacing: -0.02em;
         color: var(--table-num-sub);
         line-height: 1.35;
         font-variant-numeric: tabular-nums;
@@ -1678,7 +1682,7 @@
         /* スマホではツモの数字（例：(1,000/2,000)）がセルからはみ出すため、
            ツモだけ少し小さくし、セルの左右の余白も詰めて1行に収める */
         .full-table th, .full-table td { padding-left: 2px; padding-right: 2px; }
-        .full-table .tsumo { font-size: 0.62rem; }
+        .full-table .tsumo { font-size: 0.56rem; }
       }
 
       /* ===== スマホ専用（幅760px以下）：案A＝カード1を詰めてカード1＋2をファーストビューに収める =====

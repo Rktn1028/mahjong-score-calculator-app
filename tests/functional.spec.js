@@ -3170,6 +3170,34 @@ test.describe('実物寄せルック（#57）', () => {
     expect(m.state).toBe('ノーマル');
   });
 
+  test('早見表のツモ数字がセルの枠からはみ出さない（PC／スマホ・ハイライト時）', async ({ page }) => {
+    const scan = () => {
+      const range = document.createRange();
+      let worst = 0;
+      document.querySelectorAll('#panel-table4 .tsumo, #panel-table5 .tsumo').forEach(el => {
+        if (!el.checkVisibility()) return;
+        const td = el.closest('td');
+        if (!td) return;
+        const cr = td.getBoundingClientRect();
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+        worst = Math.max(worst, cr.left - r.left, r.right - cr.right);
+      });
+      return worst;
+    };
+    // PC：ツモ選択でハイライト（ツモ数字が太字900になる状態）
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 3 });
+    expect(await page.evaluate(scan)).toBeLessThanOrEqual(1);
+    // スマホ：子の分割表でツモハイライト
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(APP_URL);
+    await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
+    await page.locator('.mode-seg[data-mode="table"]').click();
+    expect(await page.evaluate(scan)).toBeLessThanOrEqual(1);
+  });
+
   test('メモ帳に方眼は無く、モード名は「メモ帳」で、選択中のセグメントに色が付く', async ({ page }) => {
     const m = await page.evaluate(() => ({
       label: document.querySelector('.mode-seg[data-mode="score"]').textContent,
