@@ -3209,11 +3209,13 @@ test.describe('実物寄せルック（#57）', () => {
     // 選択中のモードセグメントは緑に色付くこと（QAフィードバック）
     const seg = await page.evaluate(() => {
       const el = document.querySelector('.mode-seg[data-mode="table"]');
-      const s = getComputedStyle(el);
-      return { bgImg: s.backgroundImage, color: s.color };
+      return { bgImg: getComputedStyle(el).backgroundImage };
     });
     expect(seg.bgImg).toContain('rgb(14, 107, 65)');
-    expect(seg.color).toBe('rgb(255, 255, 255)');
+    // 文字色はトランジション（0.15s）で変わるため、落ち着くまで待って判定する
+    await expect.poll(() => page.evaluate(() =>
+      getComputedStyle(document.querySelector('.mode-seg[data-mode="table"]')).color
+    )).toBe('rgb(255, 255, 255)');
   });
 
   test('タイプボタンで18タイプを循環し、表の枠色が連動する', async ({ page }) => {
