@@ -3170,6 +3170,24 @@ test.describe('実物寄せルック（#57）', () => {
     expect(m.state).toBe('ノーマル');
   });
 
+  test('メモ帳に方眼は無く、モード名は「メモ帳」で、選択中のセグメントに色が付く', async ({ page }) => {
+    const m = await page.evaluate(() => ({
+      label: document.querySelector('.mode-seg[data-mode="score"]').textContent,
+      bg: getComputedStyle(document.querySelector('.score-area')).backgroundImage,
+    }));
+    expect(m.label).toBe('メモ帳');
+    // 方眼（#57 D4で不採用）の格子グラデーションが残っていないこと
+    expect(m.bg).not.toContain('color-mix');
+    // 選択中のモードセグメントは緑に色付くこと（QAフィードバック）
+    const seg = await page.evaluate(() => {
+      const el = document.querySelector('.mode-seg[data-mode="table"]');
+      const s = getComputedStyle(el);
+      return { bgImg: s.backgroundImage, color: s.color };
+    });
+    expect(seg.bgImg).toContain('rgb(14, 107, 65)');
+    expect(seg.color).toBe('rgb(255, 255, 255)');
+  });
+
   test('タイプボタンで18タイプを循環し、表の枠色が連動する', async ({ page }) => {
     const names = ['ほのお', 'みず', 'でんき', 'くさ', 'こおり', 'かくとう', 'どく', 'じめん', 'ひこう', 'エスパー', 'むし', 'いわ', 'ゴースト', 'ドラゴン', 'あく', 'はがね', 'フェアリー', 'ノーマル'];
     for (const name of names) {
