@@ -1560,7 +1560,7 @@ test.describe('UI調整メモ4（#42・PC）', () => {
     }));
     expect(m.sheetTable).toBe('0px');
     expect(m.sheetHead).toBe('1px');
-    expect(m.sheetHeadColor).toBe('rgb(74, 73, 54)');
+    expect(m.sheetHeadColor).toBe('rgb(67, 72, 79)');
     expect(m.toolbar).toBe('0px');
   });
 
@@ -1850,7 +1850,7 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
         totalOther: at(188, 1), // 合計・プレイヤー2（地色のまま）
       };
     });
-    expect(px.headRow1).toEqual([213, 210, 186]);  // --head-deep（タイプ：ノーマル）
+    expect(px.headRow1).toEqual([221, 225, 229]);  // --head-deep（タイプ：ノーマル）
     expect(px.labelRow1).toEqual([250, 246, 234]);  // --surface-2（実物寄せの紙色）
     expect(px.maxCell).toEqual([255, 240, 179]);    // --highlight-soft
     expect(px.plainCell).toEqual([255, 255, 255]);
@@ -1866,10 +1866,10 @@ test.describe('UI調整メモ4（#42・スマホ）', () => {
 // 符号化できる条項を computed style と描画ピクセルで守る。
 // 知覚の最終判定は実機の目視（条項8）が正であり、これはその補助。
 test.describe('表レギュレーション（#49）', () => {
-  const FRAME = 'rgb(74, 73, 54)';       // --frame（タイプ：ノーマル） #4a4936
-  const LINE = 'rgb(198, 187, 158)';    // --line（実物寄せの紙色） #c6bb9e
-  const HEAD = 'rgb(232, 230, 214)';    // --head（タイプ：ノーマル） #e8e6d6
-  const HEAD_DEEP = 'rgb(213, 210, 186)'; // --head-deep（タイプ：ノーマル） #d5d2ba
+  const FRAME = 'rgb(67, 72, 79)';       // --frame（タイプ：ノーマル） #43484f
+  const LINE = 'rgb(204, 209, 215)';    // --line（タイプ：ノーマル） #ccd1d7
+  const HEAD = 'rgb(238, 240, 242)';    // --head（タイプ：ノーマル） #eef0f2
+  const HEAD_DEEP = 'rgb(221, 225, 229)'; // --head-deep（タイプ：ノーマル） #dde1e5
   const SURFACE = 'rgb(248, 244, 231)';  // --surface（実物寄せの紙色） #f8f4e7
   const SURFACE2 = 'rgb(250, 246, 234)'; // --surface-2（実物寄せの紙色） #faf6ea
   const NO_SEAL = 'rgba(0, 0, 0, 0) 0px 1px 0px 0px';
@@ -2149,10 +2149,10 @@ test.describe('表レギュレーション（#49）', () => {
     // （淡色）で描き、枠色の線はその下のシール1pxが担う。
     // 黒線の直下も白にはならない。2026-12-08 改定で前提更新）
     expect(analysis.maxWhite).toBeLessThan(0.9);
-    // シールより下は行見出しの地色（213,210,186）付近のはず
-    expect(Math.abs(analysis.avg[0] - 213)).toBeLessThanOrEqual(25);
-    expect(Math.abs(analysis.avg[1] - 210)).toBeLessThanOrEqual(25);
-    expect(Math.abs(analysis.avg[2] - 186)).toBeLessThanOrEqual(25);
+    // シールより下は行見出しの地色（221,225,229）付近のはず
+    expect(Math.abs(analysis.avg[0] - 221)).toBeLessThanOrEqual(25);
+    expect(Math.abs(analysis.avg[1] - 225)).toBeLessThanOrEqual(25);
+    expect(Math.abs(analysis.avg[2] - 229)).toBeLessThanOrEqual(25);
   });
 
   // 実機QA項目2（2026-12-08）：早見表をスクロールして黄色い
@@ -2232,9 +2232,9 @@ test.describe('表レギュレーション（#49）', () => {
           const i = (y * cv.width + x) * 4;
           const r = d[i], g = d[i + 1], b = d[i + 2];
           if (r >= 253 && g >= 253 && b >= 253) white++;
-          if (Math.abs(r - 74) <= 16 && Math.abs(g - 73) <= 16 && Math.abs(b - 54) <= 16) dark++;
+          if (Math.abs(r - 67) <= 16 && Math.abs(g - 72) <= 16 && Math.abs(b - 79) <= 16) dark++;
           if (r >= 150 && r <= 215 && g >= 100 && g <= 165 && b < 80) gold++;
-          if (Math.abs(r - 198) <= 16 && Math.abs(g - 187) <= 16 && Math.abs(b - 158) <= 16) line++;
+          if (Math.abs(r - 204) <= 16 && Math.abs(g - 209) <= 16 && Math.abs(b - 215) <= 16) line++;
           n++;
         }
         out.push({ white: white / n, dark: dark / n, gold: gold / n, line: line / n });
@@ -2284,10 +2284,10 @@ test.describe('表レギュレーション（#49）', () => {
         for (let x = 0; x < cv.width; x++) {
           const i = (y * cv.width + x) * 4;
           const r = d[i], g = d[i + 1], b = d[i + 2];
-          if (Math.abs(r - 74) <= 16 && Math.abs(g - 73) <= 16 && Math.abs(b - 54) <= 16) dark++;
+          if (Math.abs(r - 67) <= 16 && Math.abs(g - 72) <= 16 && Math.abs(b - 79) <= 16) dark++;
           if (r >= 253 && g >= 253 && b >= 253) white++;
           if (r >= 250 && g >= 235 && g < 248 && b >= 165 && b < 195) soft++;
-          if (Math.abs(r - 198) <= 16 && Math.abs(g - 187) <= 16 && Math.abs(b - 158) <= 16) line++;
+          if (Math.abs(r - 204) <= 16 && Math.abs(g - 209) <= 16 && Math.abs(b - 215) <= 16) line++;
           if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) gold++;
           n++;
         }
@@ -2474,7 +2474,7 @@ test.describe('表レギュレーション（#49）', () => {
         if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) return 'G';
         if (r >= 245 && Math.abs(g - 217) <= 18 && Math.abs(b - 77) <= 24) return 'Y';
         if (Math.abs(r - 255) <= 10 && Math.abs(g - 240) <= 12 && Math.abs(b - 179) <= 16) return 'y';
-        if (Math.abs(r - 198) <= 16 && Math.abs(g - 187) <= 16 && Math.abs(b - 158) <= 16) return 'L';
+        if (Math.abs(r - 204) <= 16 && Math.abs(g - 209) <= 16 && Math.abs(b - 215) <= 16) return 'L';
         if (r >= 236 && g >= 240 && b >= 230) return 'S';
         return '.';
       };
@@ -2674,7 +2674,7 @@ test.describe('表レギュレーション（#49）', () => {
           const r = d[i], gg = d[i + 1], b = d[i + 2];
           if (Math.abs(r - 184) <= 30 && Math.abs(gg - 134) <= 30 && b <= 80) s += 'G';
           else if (r >= 245 && Math.abs(gg - 217) <= 18 && Math.abs(b - 77) <= 24) s += 'Y';
-          else if (Math.abs(r - 198) <= 16 && Math.abs(gg - 187) <= 16 && Math.abs(b - 158) <= 16) s += 'L';
+          else if (Math.abs(r - 204) <= 16 && Math.abs(gg - 209) <= 16 && Math.abs(b - 215) <= 16) s += 'L';
           else if (r >= 236 && gg >= 240 && b >= 230) s += 'S';
           else s += '.';
         }
@@ -2791,9 +2791,9 @@ test.describe('表レギュレーション（#49）', () => {
         const r = d[i], g = d[i + 1], b = d[i + 2];
         if (Math.abs(r - 184) <= 30 && Math.abs(g - 134) <= 30 && b <= 80) return 'G';
         if (r >= 245 && Math.abs(g - 217) <= 18 && Math.abs(b - 77) <= 24) return 'Y';
-        if (Math.abs(r - 213) <= 18 && Math.abs(g - 210) <= 18 && Math.abs(b - 186) <= 18) return 'D';
-        if (Math.abs(r - 198) <= 16 && Math.abs(g - 187) <= 16 && Math.abs(b - 158) <= 16) return 'L';
-        if (Math.abs(r - 74) <= 18 && Math.abs(g - 73) <= 18 && Math.abs(b - 54) <= 18) return 'F';
+        if (Math.abs(r - 221) <= 18 && Math.abs(g - 225) <= 18 && Math.abs(b - 229) <= 18) return 'D';
+        if (Math.abs(r - 204) <= 16 && Math.abs(g - 209) <= 16 && Math.abs(b - 215) <= 16) return 'L';
+        if (Math.abs(r - 67) <= 18 && Math.abs(g - 72) <= 18 && Math.abs(b - 79) <= 18) return 'F';
         return '.';
       };
       const rows = [];
