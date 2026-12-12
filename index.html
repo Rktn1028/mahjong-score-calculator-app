@@ -1162,7 +1162,12 @@
         margin-top: auto;
         display: flex;
         justify-content: flex-end;
-        align-items: baseline;
+        /* 縦位置はベースラインではなく下端でそろえる（Issue #43 QA）：
+           ベースライン揃えだと、役名（明朝体）の字形の上下幅が
+           端末やフォントの読み込み状態で変わったときに、点数まで
+           一緒に上下してしまう。下端基準なら、役名の有無によらず
+           点数の高さは固定される */
+        align-items: flex-end;
         gap: 14px;
         min-width: 0;
         /* 高さは点数のフォントサイズ×行高で固定する（Issue #31）：
@@ -1189,6 +1194,10 @@
         color: #f2c94c;
         text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 22px rgba(242, 201, 76, 0.35);
         white-space: nowrap;
+        /* 下端基準にすると役名だけ点数より少し浮いて見えるため、
+           字形の見え方に合わせて固定量だけ下げる（Issue #43 QA）。
+           固定量なので、役名の有無で点数の位置は動かない */
+        transform: translateY(0.1em);
       }
       /* 数え役満だけ文字間隔を詰める（Issue #42・2.14）：4文字で
          一番長く、結果行の横縮小（fitResultRow）が一番強く効いて

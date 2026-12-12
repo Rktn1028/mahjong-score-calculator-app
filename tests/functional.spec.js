@@ -99,6 +99,55 @@ test.describe('表示とリセット', () => {
     await select(page, { dealer: false, tsumo: false, fu: 40, han: 4 });
     await expect(page.locator('#hand-name')).toHaveText('満貫');
   });
+
+  test('役名の有無で点数の表示高さが変わらない（#43 QA）', async ({ page }) => {
+    // ベースライン揃えだと、役名フォントの字形の上下幅が端末で
+    // 違うときに点数まで上下してしまう。結果行は下端基準で固定し、
+    // 役名だけ固定量（0.1em）下げて見た目を合わせる仕様を守る。
+    const measure = () => page.evaluate(() => {
+      const rect = (selector) => {
+        const r = document.querySelector(selector).getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom };
+      };
+      const row = document.querySelector('.result-bottom');
+      return {
+        alignItems: getComputedStyle(row).alignItems,
+        handText: document.querySelector('#hand-name').textContent,
+        handFontSize: parseFloat(getComputedStyle(document.querySelector('#hand-name')).fontSize),
+        row: rect('.result-bottom'),
+        fuHan: rect('#fu-han'),
+        hand: rect('#hand-name'),
+        score: rect('#score-main'),
+      };
+    });
+
+    for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.reload();
+      await page.evaluate(() => document.fonts.ready);
+      await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
+      const noName = await measure();
+      await page.locator('#han-chips button[data-han="4"]').click();
+      const mangan = await measure();
+      await page.locator('#han-chips button[data-han="6"]').click();
+      const haneman = await measure();
+
+      expect(noName.handText).toBe('');
+      expect(mangan.handText).toBe('満貫');
+      expect(haneman.handText).toBe('跳満');
+      for (const state of [noName, mangan, haneman]) {
+        expect(['flex-end', 'flow-end']).toContain(state.alignItems);
+        expect(Math.abs(state.score.top - noName.score.top)).toBeLessThan(0.01);
+        expect(Math.abs(state.score.bottom - noName.score.bottom)).toBeLessThan(0.01);
+        expect(Math.abs(state.score.bottom - state.row.bottom)).toBeLessThan(0.01);
+        expect(Math.abs(state.fuHan.bottom - state.row.bottom)).toBeLessThan(0.01);
+      }
+      for (const state of [mangan, haneman]) {
+        const expectedHandBottom = state.row.bottom + state.handFontSize * 0.1;
+        expect(Math.abs(state.hand.bottom - expectedHandBottom)).toBeLessThan(0.6);
+      }
+    }
+  });
 });
 
 test.describe('満貫切上げスイッチ（#43の仕様）', () => {
