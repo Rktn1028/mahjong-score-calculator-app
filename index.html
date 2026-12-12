@@ -350,8 +350,7 @@
       .tri-switch .ts-side:disabled .ts-label { color: var(--chip-locked-ink); }
       /* 満貫切上げスイッチ：2段組み（上＝ラベル、下＝トラック＋ON/OFF）
          でコンパクトな幅に収める。ONでトラックと状態文字が緑になる。
-         常時表示し、対象外・入力未完了のときはグレーアウトして
-         押せなくするが、保持しているON/OFFの見た目はそのまま残す */
+         常時表示・常時操作可能（Issue #43）。内訳スイッチも同じ形を使う */
       .kiriage-switch {
         flex: 0 0 auto;
         display: inline-flex;
@@ -368,12 +367,7 @@
         box-shadow: none;
         white-space: nowrap;
       }
-      .kiriage-switch:not(:disabled):hover { border-color: var(--gold); }
-      .kiriage-switch:disabled {
-        opacity: 0.45;
-        filter: saturate(0.35);
-        cursor: not-allowed;
-      }
+      .kiriage-switch:hover { border-color: var(--gold); }
       .kiriage-switch .ks-label { font-size: 0.82rem; font-weight: 700; line-height: 1.3; }
       .kiriage-switch .ks-bottom { display: inline-flex; align-items: center; gap: 7px; }
       .kiriage-switch .ks-track {
@@ -1977,7 +1971,7 @@
       #egg-overlay.show { display: block; animation: egg-in 0.3s ease; }
       #egg-overlay .egg-var { color: #c02a1b; font-weight: 800; }
       /* おみくじ表示中は、ロックされているコントロール（親子・ロン/ツモ、
-         モード切替、内訳・タイプ・満貫切上げのスイッチ）をグレーアウトし、
+         モード切替、内訳・筐体カラー・満貫切上げのスイッチ）をグレーアウトし、
          押せない見た目にする。Clr だけは対象外（閉じる操作のため） */
       body.egg-on .ts-side,
       body.egg-on .mode-seg,
@@ -2069,7 +2063,6 @@
       body.real-look .kiriage-switch.is-on .ks-track {
         background: linear-gradient(180deg, #0b5231, #0e6b41);
       }
-      body.real-look .kiriage-switch:disabled { opacity: 0.55; }
       /* ---- 紙（早見表カード／スコアシート） ---- */
       body.real-look .tables-card,
       body.real-look .score-area {
@@ -2519,7 +2512,7 @@
             <button type="button" class="ts-side ts-left" id="btn-ron" aria-pressed="false"><span class="ts-label">ロン</span></button>
             <button type="button" class="ts-side ts-right" id="btn-tsumo" aria-pressed="false"><span class="ts-label">ツモ</span></button>
           </div>
-          <button type="button" class="kiriage-switch" id="btn-mangan" aria-pressed="false" disabled><span class="ks-label">満貫切上げ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="mangan-btn-text">OFF</span></span></button>
+          <button type="button" class="kiriage-switch is-on" id="btn-mangan" aria-pressed="true"><span class="ks-label">満貫切上げ</span><span class="ks-bottom"><span class="ks-track" aria-hidden="true"><span class="ks-knob"></span></span><span class="ks-state" id="mangan-btn-text">ON</span></span></button>
         </div>
 
         <div class="pad-row">
@@ -2899,10 +2892,11 @@
       var HAN_LIST = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
       var FU_LIST = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
 
-      // ---- 表示設定の保存（Issue #59） ----
-      // ブラウザの localStorage に「筐体カラー」と「内訳ON/OFF」だけを
-      // 保存し、次回開いたときに復元する。メモ帳の内容や計算の入力は
-      // 保存しない（表示設定とデータの線引き）。読み書きに失敗しても
+      // ---- 設定の保存（Issue #59・#43） ----
+      // ブラウザの localStorage に「筐体カラー」「内訳ON/OFF」
+      // 「満貫切上げON/OFF」を保存し、次回開いたときに復元する。
+      // メモ帳の内容や親/子・ロン/ツモ・符・翻の入力は保存しない
+      // （設定と入力データの線引き）。読み書きに失敗しても
       // アプリは止めず、保存なしとして動き続ける。
       function storeGet(key) {
         try { return window.localStorage.getItem(key); } catch (e) { return null; }
@@ -2911,17 +2905,18 @@
         try { window.localStorage.setItem(key, value); } catch (e) { /* 保存できなくても動作は続ける */ }
       }
 
-      // ---- 現在の入力状態（画面を開いている間だけ保持） ----
-      // 初期状態は「Clear」を押した状態と同じく、4項目すべてが
-      // null（未選択）。「Clear」を押したときも同じ状態に戻る。
-      // すべてそろうまでは計算結果・ハイライトは表示しないが、
-      // 内訳は入力途中も随時反映する（Issue #29・2.8）。
+      // ---- 現在の入力状態 ----
+      // 親/子・ロン/ツモ・符・翻の初期状態は「Clear」を押した状態と
+      // 同じく、4項目すべてが null（未選択）。「Clear」を押したときも
+      // 同じ状態に戻る。満貫切上げと内訳は設定として前回状態を復元し、
+      // Clear では変えない。すべてそろうまでは計算結果・ハイライトは
+      // 表示しないが、内訳は入力途中も随時反映する（Issue #29・2.8）。
       var state = {
         dealer: null, // 親かどうか（null = 未選択）
         tsumo: null,  // ツモかどうか（false = ロン、null = 未選択）
         han: null,    // 翻数（13 = 13翻以上として扱う、null = 未選択）
         fu: null,     // 符（null = 未選択）
-        manganKiriage: false, // 満貫切上げスイッチ（初期状態はOFF）
+        manganKiriage: storeGet("msc.kiriage") !== "0", // 満貫切上げスイッチ（保存値が無い／不正な場合は初期値ON。前回状態を復元 Issue #43）
         breakdownOn: storeGet("msc.breakdown") !== "0", // 内訳スイッチ（初期状態はON。Issue #27・2.6／前回状態を復元 Issue #59）
         mode: "input" // 表示モード（初期値は画面幅で決める：スマホ=input、PC=table）
       };
@@ -3136,12 +3131,12 @@
         render();
       });
 
-      // 満貫切上げスイッチ: ON/OFFを切り替えて再描画する
-      // （対象外の組み合わせでは render() 側でグレーアウトされ、ボタン自体が押せない。
-      //   ON/OFFの状態は対象外に移っても保持され、対象に戻ると再び効く）
+      // 満貫切上げスイッチ: 入力前・入力途中・対象外でも常時切り替えられる。
+      // ルール設定として保存し、対象の組み合わせでだけ計算に効く（Issue #43）
       if (el.manganBtn) {
         el.manganBtn.addEventListener("click", function () {
           state.manganKiriage = !state.manganKiriage;
+          storeSet("msc.kiriage", state.manganKiriage ? "1" : "0");
           render();
         });
       }
@@ -3266,14 +3261,13 @@
 
       // 「Clear」: 親・子、ロン・ツモ、符、翻の選択をすべて解除し、
       // ページのトップまでスクロールして戻る
-      // （カラーとモードは変えない）
+      // （筐体カラー・内訳・満貫切上げ・モードは設定として変えない）
       if (el.clear) {
         el.clear.addEventListener("click", function () {
           state.dealer = null;
           state.tsumo = null;
           state.han = null;
           state.fu = null;
-          state.manganKiriage = false;
           render();
           // スマホでは入力モードに戻す（Issue #27・2.5）。Clear は
           // 「入力し直す」操作なので、押した直後にそのまま入力を
@@ -4181,11 +4175,12 @@
 
       // ============================================================
       // 早見表（4）の満貫切上げ表記
-      // 対象セルの元の表記を覚えておき、切り上げが効いているときだけ
-      // ロンの数字（7,700／11,600など）を、他の満貫セルと同じ
-      // 「満貫」表記に切り替える。ツモの支払いも満貫の支払い
+      // 対象セルの元の表記を覚えておき、スイッチがONのときは現在の
+      // 選択にかかわらず、30符4翻・60符3翻の両方でロンの数字
+      // （7,700／11,600など）を、他の満貫セルと同じ「満貫」表記に
+      // 切り替える。ツモの支払いも満貫の支払い
       // （子 2,000/4,000、親 4,000オール）にそろえる。
-      // 効かなくなったら、覚えておいた元の表記へ正確に戻す。
+      // OFFになったら、覚えておいた元の表記へ正確に戻す（Issue #43）。
       // ============================================================
       // 指定した符・翻のセル（広い画面版＋狭い画面版の親・子）を集める
       function table4TargetCells(fu, han) {
@@ -4222,21 +4217,23 @@
         });
       }
 
-      // スイッチの状態に合わせて、現在の対象セルの表記を切り替える
+      // スイッチの状態に合わせて、対象2組すべてのセルの表記を切り替える
       function updateKiriageTableNumbers() {
         restoreKiriageNumbers();
-        if (!state.manganKiriage || !isKiriageTarget()) return;
-        table4TargetCells(state.fu, state.han).forEach(function (item) {
-          var ronEl = item.cell.querySelector(".ron");
-          var tsumoEl = item.cell.querySelector(".tsumo");
-          if (ronEl) {
-            if (item.cell.dataset.kiriRon === undefined) item.cell.dataset.kiriRon = ronEl.textContent;
-            ronEl.textContent = "満貫";
-          }
-          if (tsumoEl) {
-            if (item.cell.dataset.kiriTsumo === undefined) item.cell.dataset.kiriTsumo = tsumoEl.textContent;
-            tsumoEl.textContent = item.dealer ? "(4,000)" : "(2,000/4,000)";
-          }
+        if (!state.manganKiriage) return;
+        [[30, 4], [60, 3]].forEach(function (combo) {
+          table4TargetCells(combo[0], combo[1]).forEach(function (item) {
+            var ronEl = item.cell.querySelector(".ron");
+            var tsumoEl = item.cell.querySelector(".tsumo");
+            if (ronEl) {
+              if (item.cell.dataset.kiriRon === undefined) item.cell.dataset.kiriRon = ronEl.textContent;
+              ronEl.textContent = "満貫";
+            }
+            if (tsumoEl) {
+              if (item.cell.dataset.kiriTsumo === undefined) item.cell.dataset.kiriTsumo = tsumoEl.textContent;
+              tsumoEl.textContent = item.dealer ? "(4,000)" : "(2,000/4,000)";
+            }
+          });
         });
       }
 
@@ -4569,15 +4566,13 @@
       }
 
       // ---- 満貫切上げスイッチの描画 ----
-      // スイッチは計算パネルBに常時表示する。enabled が false のとき
-      // （対象外のパターン、または結果が表示されていない状態）は
-      // グレーアウトして押せなくするが、保持しているON/OFFの状態は
-      // そのまま見た目に反映する（対象パターンに戻れば再び効くため）。
-      // 「対象かどうか」の判定は isKiriageTarget() に一本化し、
-      // ここではその結果を受け取って出し分けるだけにする
-      function renderManganSwitch(enabled) {
+      // スイッチは計算パネルBに常時表示し、入力状態や対象かどうか
+      // によらず常時操作できる（Issue #43）。ここでは保持している
+      // ON/OFFの状態だけを見た目に反映する。計算に効くかどうかは
+      // isKiriageTarget() と effectiveFu() が都度判定する。
+      function renderManganSwitch() {
         if (!el.manganBtn) return;
-        el.manganBtn.disabled = !enabled;
+        el.manganBtn.disabled = false;
         el.manganBtn.setAttribute("aria-pressed", String(state.manganKiriage));
         el.manganBtn.classList.toggle("is-on", state.manganKiriage);
         if (el.manganBtnText) {
@@ -4754,9 +4749,9 @@
         // ロンと確定しているとき（tsumo === false）だけ働く。未選択（null）の間は働かせない
         if (state.tsumo === false && state.fu === 20) state.fu = 30;
 
-        // 満貫切上げ: 対象外の組み合わせに移ってもON/OFFの状態は保持する
-        // （OFFに戻るのは「Clear」を押したときだけ）。切り上げが効くかどうかは
-        // isKiriageTarget() と effectiveFu() が都度判定する
+        // 満貫切上げ: 対象外の組み合わせに移ってもON/OFFの状態は保持し、
+        // Clear でも変えない。切り上げが効くかどうかは
+        // isKiriageTarget() と effectiveFu() が都度判定する（Issue #43）
 
         // ===== 順番制御（Issue #6・案A）=====
         // どのボタン群が有効かは、現在の選択状態からここ一箇所で導出して
@@ -4859,8 +4854,8 @@
               state.fu === null ? "符 を選んでください" :
               "翻 を選んでください";
           }
-          // 結果が表示されていない間は、スイッチは見えるが押せない状態にする
-          renderManganSwitch(false);
+          // 結果が表示されていない間も、満貫切上げは設定として切り替えられる
+          renderManganSwitch();
           renderBreakdownSwitch();
           clearTableHighlights();
           updateKiriageTableNumbers();
@@ -4871,8 +4866,8 @@
           return;
         }
 
-        // 満貫切上げスイッチ: 常時表示し、対象の8パターンのときだけ押せるようにする
-        renderManganSwitch(isKiriageTarget());
+        // 満貫切上げスイッチ: 常時表示・常時操作可能（Issue #43）
+        renderManganSwitch();
         renderBreakdownSwitch();
         // 入力がそろったらヒントを消し、内訳はスイッチがONのときだけ
         // ディスプレイの真ん中に出す（点数と役名は下部の定位置に残る）

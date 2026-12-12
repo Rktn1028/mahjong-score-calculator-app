@@ -101,34 +101,68 @@ test.describe('表示とリセット', () => {
   });
 });
 
-test.describe('満貫切り上げスイッチ（#2の仕様）', () => {
+test.describe('満貫切上げスイッチ（#43の仕様）', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(APP_URL);
   });
 
-  test('切り上げON・子・30符4翻で役名「満貫」が出て8,000点になる', async ({ page }) => {
-    await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
-    await expect(page.locator('#score-main')).toContainText('7,700');
+  async function readKiriageCells(page) {
+    return page.evaluate(() => {
+      const fuRows = { 30: 2, 60: 5 };
+      const combos = [[30, 4], [60, 3]];
+      const cells = [];
+      const push = (cell) => cells.push({
+        ron: cell.querySelector('.ron').textContent,
+        tsumo: cell.querySelector('.tsumo').textContent,
+      });
+      const wide = document.querySelector('#panel-table4 .score-wide .full-table');
+      for (const [fu, han] of combos) {
+        const row = wide.tBodies[0].rows[fuRows[fu]];
+        push(row.children[4 - han]); // 親
+        push(row.children[4 + han]); // 子
+      }
+      const splits = document.querySelectorAll('#panel-table4 .score-split .full-table');
+      for (const table of splits) {
+        for (const [fu, han] of combos) {
+          push(table.tBodies[0].rows[fuRows[fu]].children[han]);
+        }
+      }
+      return cells;
+    });
+  }
+
+  test('初期値はONで、子・30符4翻は最初から8,000点の満貫になる', async ({ page }) => {
     await expect(page.locator('#btn-mangan')).toBeEnabled();
-    await page.click('#btn-mangan');
+    await expect(page.locator('#btn-mangan')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
     await expect(page.locator('#score-main')).toContainText('8,000');
     // #1のQAで見つかった「子の役名が出ない」不具合の再発防止
     await expect(page.locator('#hand-name')).toHaveText('満貫');
   });
 
-  test('対象外のパターンではスイッチがグレーアウトして押せない', async ({ page }) => {
+  test('入力前・対象外でも切り替えられ、対象に戻ると効く', async ({ page }) => {
+    // 入力を始める前でもOFFにできる
+    await page.click('#btn-mangan');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('OFF');
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
-    await expect(page.locator('#btn-mangan')).toBeDisabled();
+    await expect(page.locator('#score-main')).toContainText('3,900');
+    // 対象外でもONに戻せる（その場の点数は変わらない）
+    await expect(page.locator('#btn-mangan')).toBeEnabled();
+    await page.click('#btn-mangan');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
+    await expect(page.locator('#score-main')).toContainText('3,900');
+    await page.locator('#han-chips button[data-han="4"]').click();
+    await expect(page.locator('#score-main')).toContainText('8,000');
+    await expect(page.locator('#hand-name')).toHaveText('満貫');
   });
 
   test('ONのまま対象外に移っても状態が保持され、対象に戻るとまた効く', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
-    await page.click('#btn-mangan');
     await expect(page.locator('#score-main')).toContainText('8,000');
     await page.locator('#han-chips button[data-han="3"]').click();
-    // 対象外ではグレーアウトするが、ONの表示は残る（勝手にOFFに戻らない）
-    await expect(page.locator('#btn-mangan')).toBeDisabled();
-    await expect(page.locator('#mangan-btn-text')).toContainText('ON');
+    await expect(page.locator('#btn-mangan')).toBeEnabled();
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
     await expect(page.locator('#score-main')).toContainText('3,900');
     await page.locator('#han-chips button[data-han="4"]').click();
     await expect(page.locator('#score-main')).toContainText('8,000');
@@ -149,10 +183,14 @@ test.describe('満貫切り上げスイッチ（#2の仕様）', () => {
   ];
   for (const c of kiriageCases) {
     const who = `${c.dealer ? '親' : '子'}・${c.tsumo ? 'ツモ' : 'ロン'}・${c.fu}符・${c.han}翻`;
-    test(`切り上げON: ${who} は ${fmt(c.off)}点 → ${fmt(c.on)}点（満貫）になる`, async ({ page }) => {
+    test(`切り上げON/OFF: ${who} は ${fmt(c.on)}点 ⇄ ${fmt(c.off)}点になる`, async ({ page }) => {
       await select(page, c);
-      await expect(page.locator('#score-main')).toContainText(fmt(c.off));
       await expect(page.locator('#btn-mangan')).toBeEnabled();
+      await expect(page.locator('#score-main')).toContainText(fmt(c.on));
+      await expect(page.locator('#hand-name')).toHaveText('満貫');
+      await page.click('#btn-mangan');
+      await expect(page.locator('#score-main')).toContainText(fmt(c.off));
+      await expect(page.locator('#hand-name')).toBeEmpty();
       await page.click('#btn-mangan');
       await expect(page.locator('#score-main')).toContainText(fmt(c.on));
       await expect(page.locator('#hand-name')).toHaveText('満貫');
@@ -163,15 +201,47 @@ test.describe('満貫切り上げスイッチ（#2の仕様）', () => {
     });
   }
 
-  test('切り上げONで早見表4の対象セルが「満貫」表記になり、OFFで数字に戻る', async ({ page }) => {
+  test('ONでは現在の選択にかかわらず早見表4の対象2組が「満貫」表記になり、OFFで数字に戻る', async ({ page }) => {
+    // 未入力でも、30符4翻・60符3翻の親/子セル（広い表＋分割表）がすべて満貫表記
+    let cells = await readKiriageCells(page);
+    expect(cells).toHaveLength(8);
+    expect(cells.every((c) => c.ron === '満貫')).toBe(true);
+    expect([...new Set(cells.map((c) => c.tsumo))].sort()).toEqual(['(2,000/4,000)', '(4,000)']);
+
+    // 対象外を選んでも表記は維持される
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
+    cells = await readKiriageCells(page);
+    expect(cells.every((c) => c.ron === '満貫')).toBe(true);
+
+    await page.click('#btn-mangan');
+    cells = await readKiriageCells(page);
+    expect([...new Set(cells.map((c) => c.ron))].sort()).toEqual(['11,600', '7,700']);
+    expect([...new Set(cells.map((c) => c.tsumo))].sort()).toEqual(['(2,000/3,900)', '(3,900)']);
+
+    await page.click('#btn-mangan');
+    cells = await readKiriageCells(page);
+    expect(cells.every((c) => c.ron === '満貫')).toBe(true);
+  });
+
+  test('ON/OFFが保存され、Clrでは変わらない', async ({ page }) => {
+    await page.click('#btn-mangan');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('OFF');
+    await page.reload();
+    await expect(page.locator('#btn-mangan')).toBeEnabled();
+    await expect(page.locator('#mangan-btn-text')).toHaveText('OFF');
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
-    const cell = page.locator('#panel-table4 .score-wide td.guide-cross');
-    await expect(cell).toContainText('7,700');
+    await expect(page.locator('#score-main')).toContainText('7,700');
+    await page.click('#btn-clear');
+    await expect(page.locator('#score-main')).toHaveText('―');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('OFF');
+
     await page.click('#btn-mangan');
-    // F-01の決定：切り上げが効いている間、対象セルは数字ではなく「満貫」と表示する
-    await expect(cell).toContainText('満貫');
-    await page.click('#btn-mangan');
-    await expect(cell).toContainText('7,700');
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
+    await expect(page.locator('#score-main')).toContainText('8,000');
+    await page.click('#btn-clear');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
+    await page.reload();
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
   });
 });
 
@@ -214,7 +284,7 @@ test.describe('表の表示（#16・PC）', () => {
 
   test('切り上げONの30符4翻でも両方の表が表示されたまま', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
-    await page.click('#btn-mangan');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
     await expect(page.locator('#panel-table4')).toBeVisible();
     await expect(page.locator('#panel-table5')).toBeVisible();
   });
@@ -293,7 +363,7 @@ test.describe('ハイライト整理（#4の仕様）', () => {
 
   test('切り上げONの30符4翻でも早見表5はハイライトしない', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
-    await page.click('#btn-mangan');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
     await expect(page.locator('#hand-name')).toHaveText('満貫');
     await expect(page.locator('#panel-table4 .score-wide .guide-cross')).toHaveCount(1);
     await expect(page.locator('#panel-table5 .guide-cross')).toHaveCount(0);
@@ -434,7 +504,9 @@ test.describe('内訳表示（#27・2.6）', () => {
     await expect(page.locator('#breakdown-btn-text')).toHaveText('ON');
   });
 
-  test('子ツモ30符4翻で共通部と支払い表が出る', async ({ page }) => {
+  test('切上げOFFの子ツモ30符4翻で共通部と支払い表が出る', async ({ page }) => {
+    // 初期値ON（#43）なので、基本点1,920の経路を見るために先にOFFにする
+    await page.click('#btn-mangan');
     await select(page, { dealer: false, tsumo: true, fu: 30, han: 4 });
     await expect(page.locator('#display-breakdown')).toBeVisible();
     await expect(page.locator('#bd-common')).toContainText('基本点: 30 × 2(4+2) = 1,920');
@@ -448,7 +520,7 @@ test.describe('内訳表示（#27・2.6）', () => {
 
   test('満貫切上げONでは共通部に矢印とタグが出る', async ({ page }) => {
     await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
-    await page.click('#btn-mangan');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
     await expect(page.locator('#bd-common')).toContainText('1,920 → 2,000');
     await expect(page.locator('#bd-common .bd-tag')).toHaveText('満貫切上げ');
   });
@@ -537,6 +609,8 @@ test.describe('内訳の随時反映（#29・2.8）', () => {
   });
 
   test('親/子・ロン/ツモを決めると払う人と倍率が入り、符・翻で式と支払いが埋まる', async ({ page }) => {
+    // 初期値ON（#43）なので、基本点1,920の経路を見るために先にOFFにする
+    await page.click('#btn-mangan');
     await page.click('#btn-child');
     await page.click('#btn-tsumo');
     const rows = page.locator('#bd-rows tr');
@@ -3194,6 +3268,15 @@ test.describe('おみくじ（#58）', () => {
     expect(await page.evaluate(() => document.getElementById('egg-overlay').classList.contains('show'))).toBe(true);
     await page.evaluate(() => document.getElementById('btn-dealer').dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(await page.locator('#who-how').textContent()).toBe('');
+    // 常時操作可能な満貫切上げも、おみくじ表示中だけはロックされる（#43）
+    await page.evaluate(() => document.getElementById('btn-mangan').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
+    const manganLock = await page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector('#btn-mangan'));
+      return { opacity: parseFloat(cs.opacity), cursor: cs.cursor };
+    });
+    expect(manganLock.opacity).toBeLessThan(1);
+    expect(manganLock.cursor).toBe('not-allowed');
     // ロック中はコントロールがグレーアウト＋押せないカーソルになる
     const lockStyle = await page.evaluate(() => {
       const b = document.querySelector('#btn-dealer');
@@ -3396,17 +3479,19 @@ test.describe('実物寄せルック（#57）', () => {
     await expect(page.locator('#breakdown-btn-text')).toHaveText('ON');
   });
 
-  test('保存値が不正なら白＋内訳ONで開く（#59）', async ({ page }) => {
+  test('保存値が不正なら白＋内訳ON＋満貫切上げONで開く（#59・#43）', async ({ page }) => {
     await page.addInitScript(() => {
       try {
         localStorage.setItem('msc.color', 'bogus');
         localStorage.setItem('msc.breakdown', 'x');
+        localStorage.setItem('msc.kiriage', 'x');
       } catch (e) { /* noop */ }
     });
     await page.goto(APP_URL);
     await expect(page.locator('#color-name')).toHaveText('白');
     await expect(page.locator('body')).toHaveClass(/t-white/);
     await expect(page.locator('#breakdown-btn-text')).toHaveText('ON');
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
   });
 
 });
