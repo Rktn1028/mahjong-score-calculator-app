@@ -1162,14 +1162,17 @@
         margin-top: auto;
         display: flex;
         justify-content: flex-end;
-        /* 縦位置はベースラインではなく中央でそろえる（Issue #43 QA）：
-           ベースライン揃えだと、役名（明朝体）の字形の上下幅が
-           端末やフォントの読み込み状態で変わったときに、点数まで
-           一緒に上下してしまう。下端基準では点数は固定されるが、
-           小さい符・翻や役名と重心がずれて点数だけ浮いて見えた。
-           中央基準なら、役名の有無によらず点数の高さが固定され、
-           各テキストの重心もそろう */
-        align-items: center;
+        /* 縦位置は文字の底（ベースライン）でそろえる（Issue #43 QA）。
+           ①符・翻と③得点は底がそろうが、②役名の明朝体は字形の
+           下端がベースラインより下へ出るため、②だけ固定量上げて
+           見た目の底を合わせる（下の .hand-name 参照）。
+           ベースライン揃えのままでは、②の有無で③まで上下する
+           余地があるため、見えない基準文字（::before / ::after）を
+           常に置き、②が無くても同じベースライン位置を保つ。
+           行全体は少し下げて、ディスプレイ下部に寄せる */
+        align-items: baseline;
+        position: relative;
+        top: 4px;
         gap: 14px;
         min-width: 0;
         /* 高さは点数のフォントサイズ×行高で固定する（Issue #31）：
@@ -1179,6 +1182,33 @@
            高さそのものを固定値にし、フォントの都合で骨格が動かない
            ようにする */
         height: calc(2.55rem * 1.15);
+      }
+      /* 見えない基準文字：②役名用と③得点用のフォントで常駐させ、
+         ②の有無によらずベースライン位置を固定する（Issue #43 QA）。
+         幅0＋負のマージンで、見た目の並びと間隔には影響しない */
+      .result .result-bottom::before {
+        content: "満";
+        font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+        font-size: 2.55rem;
+        font-weight: 800;
+        line-height: 1.15;
+        visibility: hidden;
+        width: 0;
+        overflow: hidden;
+        flex: 0 0 0;
+        margin-right: -14px;
+      }
+      .result .result-bottom::after {
+        content: "8";
+        font-family: "Share Tech Mono", "Noto Sans JP", monospace;
+        font-size: 2.55rem;
+        font-weight: 900;
+        line-height: 1.15;
+        visibility: hidden;
+        width: 0;
+        overflow: hidden;
+        flex: 0 0 0;
+        margin-left: -14px;
       }
       .result .fu-han-result {
         font-size: 1.275rem;
@@ -1196,10 +1226,10 @@
         color: #f2c94c;
         text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 22px rgba(242, 201, 76, 0.35);
         white-space: nowrap;
-        /* 中央基準でも役名の字形は少し上に寄って見えるため、
-           固定量だけ下げて重心を合わせる（Issue #43 QA）。
-           固定量なので、役名の有無で点数の位置は動かない */
-        transform: translateY(0.04em);
+        /* ②役名の明朝体は字形の下端がベースラインより下へ出るため、
+           固定量だけ上げて①③と見た目の底を合わせる（Issue #43 QA。
+           モックE2で確定）。固定量なので、②の有無で③の位置は動かない */
+        transform: translateY(-0.08em);
       }
       /* 数え役満だけ文字間隔を詰める（Issue #42・2.14）：4文字で
          一番長く、結果行の横縮小（fitResultRow）が一番強く効いて
@@ -1217,14 +1247,14 @@
         font-size: 1.15rem;
         font-weight: 700;
         margin-left: 4px;
-        /* 小さい「点」は数字より重心が下に寄って見えるため、
-           固定量だけ上げてそろえる（Issue #43 QA） */
-        display: inline-block;
-        transform: translateY(-0.15em);
       }
       @media (max-width: 760px) {
         /* 狭い画面では結果行まわりを少し小さくする（比率はPCと同じ） */
         .result .result-bottom { gap: 9px; height: calc(2.3rem * 1.15); }
+        .result .result-bottom::before,
+        .result .result-bottom::after { font-size: 2.3rem; }
+        .result .result-bottom::before { margin-right: -9px; }
+        .result .result-bottom::after { margin-left: -9px; }
         .result .score-main { font-size: 2.3rem; }
         .result .hand-name { font-size: 2.3rem; }
         .result .fu-han-result { font-size: 1.15rem; }
