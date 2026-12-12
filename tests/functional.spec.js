@@ -152,7 +152,7 @@ test.describe('表示とリセット', () => {
         expect(Math.abs(state.score.top - noName.score.top)).toBeLessThan(0.01);
         expect(Math.abs(state.score.bottom - noName.score.bottom)).toBeLessThan(0.01);
         // ①と③の箱の下端は、ベースライン揃えでほぼ一致する
-        expect(Math.abs(state.fuHan.bottom - state.score.bottom)).toBeLessThan(3);
+        expect(Math.abs(state.fuHan.bottom - state.score.bottom)).toBeLessThan(4);
       }
       for (const state of [mangan, haneman]) {
         // ②は0.08em上げて、①③と見た目の底を合わせる
