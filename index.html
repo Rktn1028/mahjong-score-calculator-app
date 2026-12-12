@@ -1162,12 +1162,14 @@
         margin-top: auto;
         display: flex;
         justify-content: flex-end;
-        /* 縦位置はベースラインではなく下端でそろえる（Issue #43 QA）：
+        /* 縦位置はベースラインではなく中央でそろえる（Issue #43 QA）：
            ベースライン揃えだと、役名（明朝体）の字形の上下幅が
            端末やフォントの読み込み状態で変わったときに、点数まで
-           一緒に上下してしまう。下端基準なら、役名の有無によらず
-           点数の高さは固定される */
-        align-items: flex-end;
+           一緒に上下してしまう。下端基準では点数は固定されるが、
+           小さい符・翻や役名と重心がずれて点数だけ浮いて見えた。
+           中央基準なら、役名の有無によらず点数の高さが固定され、
+           各テキストの重心もそろう */
+        align-items: center;
         gap: 14px;
         min-width: 0;
         /* 高さは点数のフォントサイズ×行高で固定する（Issue #31）：
@@ -1194,10 +1196,10 @@
         color: #f2c94c;
         text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 22px rgba(242, 201, 76, 0.35);
         white-space: nowrap;
-        /* 下端基準にすると役名だけ点数より少し浮いて見えるため、
-           字形の見え方に合わせて固定量だけ下げる（Issue #43 QA）。
+        /* 中央基準でも役名の字形は少し上に寄って見えるため、
+           固定量だけ下げて重心を合わせる（Issue #43 QA）。
            固定量なので、役名の有無で点数の位置は動かない */
-        transform: translateY(0.1em);
+        transform: translateY(0.04em);
       }
       /* 数え役満だけ文字間隔を詰める（Issue #42・2.14）：4文字で
          一番長く、結果行の横縮小（fitResultRow）が一番強く効いて
@@ -1211,7 +1213,15 @@
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
-      .result .score-main .unit { font-size: 1.15rem; font-weight: 700; margin-left: 4px; }
+      .result .score-main .unit {
+        font-size: 1.15rem;
+        font-weight: 700;
+        margin-left: 4px;
+        /* 小さい「点」は数字より重心が下に寄って見えるため、
+           固定量だけ上げてそろえる（Issue #43 QA） */
+        display: inline-block;
+        transform: translateY(-0.15em);
+      }
       @media (max-width: 760px) {
         /* 狭い画面では結果行まわりを少し小さくする（比率はPCと同じ） */
         .result .result-bottom { gap: 9px; height: calc(2.3rem * 1.15); }
