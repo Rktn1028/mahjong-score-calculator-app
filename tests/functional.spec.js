@@ -100,24 +100,28 @@ test.describe('表示とリセット', () => {
     await expect(page.locator('#hand-name')).toHaveText('満貫');
   });
 
-  test('役名の有無で点数の表示高さが変わらない（#43 QA）', async ({ page }) => {
+  test('役名の有無で点数の表示高さが変わらず、重心がそろう（#43 QA）', async ({ page }) => {
     // ベースライン揃えだと、役名フォントの字形の上下幅が端末で
-    // 違うときに点数まで上下してしまう。結果行は下端基準で固定し、
-    // 役名だけ固定量（0.1em）下げて見た目を合わせる仕様を守る。
+    // 違うときに点数まで上下してしまう。下端基準では点数だけ
+    // 浮いて見えたため、結果行は中央基準で固定する。役名は
+    // 0.04em下げ、「点」は0.15em上げて重心を合わせる仕様を守る。
     const measure = () => page.evaluate(() => {
       const rect = (selector) => {
         const r = document.querySelector(selector).getBoundingClientRect();
-        return { top: r.top, bottom: r.bottom };
+        return { top: r.top, bottom: r.bottom, center: (r.top + r.bottom) / 2 };
       };
       const row = document.querySelector('.result-bottom');
       return {
         alignItems: getComputedStyle(row).alignItems,
         handText: document.querySelector('#hand-name').textContent,
         handFontSize: parseFloat(getComputedStyle(document.querySelector('#hand-name')).fontSize),
+        unitFontSize: parseFloat(getComputedStyle(document.querySelector('#score-main .unit')).fontSize),
+        unitTransform: getComputedStyle(document.querySelector('#score-main .unit')).transform,
         row: rect('.result-bottom'),
         fuHan: rect('#fu-han'),
         hand: rect('#hand-name'),
         score: rect('#score-main'),
+        unit: rect('#score-main .unit'),
       };
     });
 
@@ -136,15 +140,18 @@ test.describe('表示とリセット', () => {
       expect(mangan.handText).toBe('満貫');
       expect(haneman.handText).toBe('跳満');
       for (const state of [noName, mangan, haneman]) {
-        expect(['flex-end', 'flow-end']).toContain(state.alignItems);
+        expect(state.alignItems).toBe('center');
         expect(Math.abs(state.score.top - noName.score.top)).toBeLessThan(0.01);
         expect(Math.abs(state.score.bottom - noName.score.bottom)).toBeLessThan(0.01);
-        expect(Math.abs(state.score.bottom - state.row.bottom)).toBeLessThan(0.01);
-        expect(Math.abs(state.fuHan.bottom - state.row.bottom)).toBeLessThan(0.01);
+        expect(Math.abs(state.score.center - state.row.center)).toBeLessThan(0.01);
+        expect(Math.abs(state.fuHan.center - state.row.center)).toBeLessThan(0.01);
+        // 「点」は0.15em上げて、数字と重心を合わせる
+        const unitTy = Number(state.unitTransform.match(/matrix\([^,]+,[^,]+,[^,]+,[^,]+,[^,]+,\s*([-\d.]+)\)/)[1]);
+        expect(Math.abs(unitTy + state.unitFontSize * 0.15)).toBeLessThan(0.1);
       }
       for (const state of [mangan, haneman]) {
-        const expectedHandBottom = state.row.bottom + state.handFontSize * 0.1;
-        expect(Math.abs(state.hand.bottom - expectedHandBottom)).toBeLessThan(0.6);
+        const expectedHandCenter = state.row.center + state.handFontSize * 0.04;
+        expect(Math.abs(state.hand.center - expectedHandCenter)).toBeLessThan(0.6);
       }
     }
   });
