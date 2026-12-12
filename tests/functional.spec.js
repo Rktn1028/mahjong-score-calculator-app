@@ -3296,7 +3296,7 @@ test.describe('表レギュレーション（#49）', () => {
   });
 });
 
-test.describe('おみくじ（#58）', () => {
+test.describe('おみくじ（#58／#60）', () => {
   // タイプライター表示が終わるまで待つ（本文の長さが安定したら完了）
   async function waitTyped(page) {
     let prev = -1;
@@ -3367,7 +3367,7 @@ test.describe('おみくじ（#58）', () => {
 
   test('運勢の配分は重み付き抽選（境界値で大吉／末吉／大凶になる）', async ({ page }) => {
     // Math.random を固定列にして、運勢の抽選だけを狙った値に差し替える。
-    // 1回目はベース文型の選択、2回目が運勢の抽選に使われる
+    // 1回目が運勢の抽選、2回目は文型の選択に使われる
     const cases = [
       { r: 0.0, want: '大吉' },
       { r: 0.5, want: '末吉' },
@@ -3377,7 +3377,7 @@ test.describe('おみくじ（#58）', () => {
       await page.addInitScript((r) => {
         let n = 0;
         const orig = Math.random;
-        Math.random = () => (n++ === 1 ? r : orig());
+        Math.random = () => (n++ === 0 ? r : orig());
       }, c.r);
       await page.goto(APP_URL);
       for (let i = 0; i < 5; i++) await page.locator('#btn-clear').click();
@@ -3390,6 +3390,31 @@ test.describe('おみくじ（#58）', () => {
         const np = await page.context().newPage();
         page = np;
       }
+    }
+  });
+
+
+  test('運勢ごとに選べる文型が分かれる（大吉は高気圧、大凶は低気圧）', async ({ page }) => {
+    // random列：運勢 → 文型候補の位置 → 以降は各スロット先頭
+    const cases = [
+      { seq: [0.0, 0.99], want: ['大吉', 'ドラ乗り高気圧', 'ラッキー牌は發'] },
+      { seq: [0.2, 0.6], want: ['中吉', 'ドラ乗り高気圧', 'ラッキー牌は發'] },
+      { seq: [0.4, 0.99], want: ['小吉', 'フリテン低気圧', '今日の危険牌は生牌の發'] },
+      { seq: [0.99, 0.99], want: ['大凶', 'フリテン低気圧', '今日の危険牌は生牌の發'] },
+    ];
+    for (const c of cases) {
+      await page.addInitScript((seq) => {
+        let n = 0;
+        Math.random = () => (n < seq.length ? seq[n++] : 0);
+      }, c.seq);
+      await page.goto(APP_URL);
+      for (let i = 0; i < 5; i++) await page.locator('#btn-clear').click();
+      await waitTyped(page);
+      const text = await page.evaluate(() => document.getElementById('egg-overlay').textContent);
+      for (const want of c.want) expect(text).toContain(want);
+      expect(text).not.toContain('警報が発令中です');
+      await page.close();
+      if (c !== cases[cases.length - 1]) page = await page.context().newPage();
     }
   });
 
