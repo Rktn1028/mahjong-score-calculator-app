@@ -3323,7 +3323,7 @@ test.describe('おみくじ（#58／#60）', () => {
     expect(info.text.startsWith('\u3010\u4eca\u65e5\u306e\u904b\u52e2\uff1a')).toBe(true);
     expect(info.text).toContain('となるでしょう');
     expect(info.vars).toBe(5);
-    expect(info.text).toMatch(/ラッキー牌は|危険牌は|正念場は/);
+    expect(info.text).toMatch(/ラッキー牌は|危険牌は|正念場は|お出かけの際は/);
   });
 
   test('表示中は入力がロックされ、Clrで閉じると入力が戻る', async ({ page }) => {
