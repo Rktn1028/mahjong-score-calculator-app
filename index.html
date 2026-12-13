@@ -5031,7 +5031,7 @@ function (fortune) { return [].concat(header(fortune), [V(pick(kiatsuHigh)), F('
 function (fortune) { return [].concat(header(fortune), [V(pick(keihou)), F('が発令中です。'), V(pick(osore)), F('の恐れがあります。今日の危険牌は'), V(pick(kiken)), F('、扱いには十分注意してください。対局は'), V(pick(tenkai)), F('となるでしょう。')]);},
 function (fortune) { return [].concat(header(fortune), [V(pick(taifu)), F('が接近中です。進路にあたる'), V(pick(taisho)), F('は厳重な警戒が必要です。正念場は'), V(pick(shonenba)), F('となるでしょう。勢力が最も強まるのは'), V(pick(keika)), F('頃と見られています。')]);},
 function (fortune) { return [].concat(header(fortune), [V(pick(odayaka)), F('に恵まれますが、'), V(pick(genin)), F('の影響で'), V(pick(kekka)), F('となるでしょう。なお、今日の危険牌は'), V(pick(kiken)), F('です。')]);},
-function (fortune) { return [].concat(header(fortune), [V(pick(taigun)), F('が大挙して押し寄せ、'), V(pick(kurushimi)), F('に苦しむ一日となるでしょう。'), V(pick(gochui)), F('にご注意ください。今日のラッキー牌は'), V(pick(lucky)), F('です。')]);},
+function (fortune) { var danger = fortune === '凶' || fortune === '大凶'; return [].concat(header(fortune), [V(pick(taigun)), F('が大挙して押し寄せ、'), V(pick(kurushimi)), F('に苦しむ一日となるでしょう。'), V(pick(gochui)), F(danger ? 'にご注意ください。今日の危険牌は' : 'にご注意ください。今日のラッキー牌は'), V(pick(danger ? kiken : lucky)), F('です。')]);},
 function (fortune) { return [].concat(header(fortune), [V(pick(kiatsuLow)), F('の影響を受けて、'), V(pick(nagare)), F('となるでしょう。ただし後半からは'), V(pick(yohouLow)), F('の影響で荒れ場となる見込みです。今日の危険牌は'), V(pick(kiken)), F('です。')]);}
 ];
 // 運勢ごとに選べる文型を分ける（Issue #60）。添字は unsei と対応
