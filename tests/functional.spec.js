@@ -3296,7 +3296,7 @@ test.describe('表レギュレーション（#49）', () => {
   });
 });
 
-test.describe('おみくじ（#58／#60）', () => {
+test.describe('おみくじ（#58／#60／#84）', () => {
   // タイプライター表示が終わるまで待つ（本文の長さが安定したら完了）
   async function waitTyped(page) {
     let prev = -1;
@@ -3416,6 +3416,23 @@ test.describe('おみくじ（#58／#60）', () => {
       await page.close();
       if (c !== cases[cases.length - 1]) page = await page.context().newPage();
     }
+  });
+
+
+  test('結果はタブを閉じるまで固定され、再読み込み後も同じ（#84）', async ({ page }) => {
+    await page.goto(APP_URL);
+    for (let i = 0; i < 5; i++) await page.locator('#btn-clear').click();
+    await waitTyped(page);
+    const first = await page.evaluate(() => document.getElementById('egg-overlay').textContent);
+    await page.locator('#btn-clear').click();
+    for (let i = 0; i < 5; i++) await page.locator('#btn-clear').click();
+    await waitTyped(page);
+    expect(await page.evaluate(() => document.getElementById('egg-overlay').textContent)).toBe(first);
+    await page.reload();
+    for (let i = 0; i < 5; i++) await page.locator('#btn-clear').click();
+    await waitTyped(page);
+    expect(await page.evaluate(() => document.getElementById('egg-overlay').textContent)).toBe(first);
+    expect(await page.evaluate(() => sessionStorage.getItem('msc.omikuji'))).toBeTruthy();
   });
 
   test('ゆっくり5回押しても出ない（3秒の窓）', async ({ page }) => {
