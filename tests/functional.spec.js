@@ -3296,7 +3296,7 @@ test.describe('表レギュレーション（#49）', () => {
   });
 });
 
-test.describe('おみくじ（#58／#60／#84）', () => {
+test.describe('おみくじ（#58／#60／#84／#86）', () => {
   // タイプライター表示が終わるまで待つ（本文の長さが安定したら完了）
   async function waitTyped(page) {
     let prev = -1;
@@ -3418,6 +3418,29 @@ test.describe('おみくじ（#58／#60／#84）', () => {
     }
   });
 
+
+
+  test('凶・大凶の珍事型ではラッキー牌ではなく危険牌を予報する（#86）', async ({ page }) => {
+    const cases = [
+      { seq: [0.4, 0.7], want: ['小吉', '今日のラッキー牌は發'] },
+      { seq: [0.8, 0.7], want: ['凶', '今日の危険牌は生牌の發'] },
+      { seq: [0.99, 0.6], want: ['大凶', '今日の危険牌は生牌の發'] },
+    ];
+    for (const c of cases) {
+      await page.addInitScript((seq) => {
+        let n = 0;
+        Math.random = () => (n < seq.length ? seq[n++] : 0);
+      }, c.seq);
+      await page.goto(APP_URL);
+      for (let i = 0; i < 5; i++) await page.locator('#btn-clear').click();
+      await waitTyped(page);
+      const text = await page.evaluate(() => document.getElementById('egg-overlay').textContent);
+      for (const want of c.want) expect(text).toContain(want);
+      if (c.want[0] !== '小吉') expect(text).not.toContain('ラッキー牌');
+      await page.close();
+      if (c !== cases[cases.length - 1]) page = await page.context().newPage();
+    }
+  });
 
   test('結果はタブを閉じるまで固定され、再読み込み後も同じ（#84）', async ({ page }) => {
     await page.goto(APP_URL);
