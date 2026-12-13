@@ -4976,7 +4976,7 @@
     </script>
   <script>
 // ============================================================
-// おみくじ（Issue #58／語彙・文型は #60 で確定）
+// おみくじ（Issue #58／語彙・文型は #60、結果固定は #84）
 // 発動条件：Clrを3秒以内に5回押す。
 // 表示：ディスプレイ全面オーバーレイ。先頭に運勢ヘッダー、
 // 本文は1文字ずつタイプライター表示（37ms/文字）。変数は
@@ -5059,10 +5059,25 @@ document.querySelector('.display').appendChild(el);
 return el;
 }
 
+var cachedSegs = null;
+function drawSegs() {
+if (cachedSegs) return cachedSegs;
+try {
+var saved = JSON.parse(sessionStorage.getItem('msc.omikuji') || 'null');
+if (Array.isArray(saved) && saved.length && saved.every(function (seg) { return seg && typeof seg.t === 'string' && typeof seg.v === 'boolean'; })) {
+cachedSegs = saved;
+return cachedSegs;
+}
+} catch (e) {}
+var fortuneIndex = pickUnsei();
+cachedSegs = bases[pick(basePools[fortuneIndex])](unsei[fortuneIndex]);
+try { sessionStorage.setItem('msc.omikuji', JSON.stringify(cachedSegs)); } catch (e) {}
+return cachedSegs;
+}
+
 function show() {
 var el = overlay();
-var fortuneIndex = pickUnsei();
-var segs = bases[pick(basePools[fortuneIndex])](unsei[fortuneIndex]);
+var segs = drawSegs();
 el.innerHTML = '';
 var spans = segs.map(function (seg) {
 var s = document.createElement('span');
