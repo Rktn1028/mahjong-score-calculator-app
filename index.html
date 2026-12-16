@@ -549,7 +549,7 @@
         width: 100%;
         align-items: center;
         justify-content: space-between;
-        gap: .5rem;
+        gap: .4rem;
         min-height: 42px;
         padding: .55rem .65rem;
         border: 1.5px solid var(--chip-border);
@@ -563,13 +563,14 @@
       .low-accordion-bar > span:first-child {
         flex: 0 0 auto;
         white-space: nowrap;
+        font-size: .88rem;
       }
       .low-accordion-bar .low-accordion-summary {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: clamp(.78rem, 3.4vw, .95rem);
+        font-size: clamp(.72rem, 3.2vw, .95rem); /* 最長20文字（親・ロン・110符・2翻・10,600点）が保証幅360pxでも収まる大きさ */
         font-weight: 700;
         opacity: .85;
       }
