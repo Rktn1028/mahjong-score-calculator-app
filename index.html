@@ -864,8 +864,8 @@
            自動で導かれる。Issue #49） */
         .score-sheet-table {
           --sheet-h-names: calc(2.25rem + 1px);
-          --sheet-h-total: 1.8rem;
-          --sheet-h-rank: 1.8rem;
+          --sheet-h-total: 1.6rem;
+          --sheet-h-rank: 1.6rem;
         }
         .score-row-del { width: 0.95rem; height: 0.95rem; font-size: 0.58rem; }
       }
@@ -1963,6 +1963,23 @@
             .layout-main[data-mode="table"] .low-accordion-bar--display { order: 0; flex: 1 1 100%; }
             .layout-main[data-mode="table"] .mode-strip { flex: 1 1 auto; }
           }
+          /* 低背のメモ帳でも上部を細くし、シートの行を圧縮する（Issue #92 QA） */
+          .layout-main[data-mode="score"] .calculator-card { padding: 6px; margin-bottom: 8px; }
+          .layout-main[data-mode="score"] .panel-a { margin: 0; }
+          .layout-main[data-mode="score"] #btn-breakdown,
+          .layout-main[data-mode="score"] .color-switch,
+          .layout-main[data-mode="score"] .clear-btn { display: none; }
+          .layout-main[data-mode="score"] .mode-seg { min-height: 38px; padding: 7px 4px; font-size: .88rem; letter-spacing: 0; }
+          .layout-main[data-mode="score"] .score-toolbar { padding-bottom: 4px; }
+          .layout-main[data-mode="score"] .score-tool-btn { min-height: 1.85rem; padding: 4px 10px; }
+          .layout-main[data-mode="score"] .score-sheet-table {
+            --sheet-band: calc(1.85rem + 4px);
+            --sheet-h-names: calc(2rem + 1px);
+            --sheet-h-total: 1.6rem;
+            --sheet-h-rank: 1.6rem;
+          }
+          .layout-main[data-mode="score"] .score-sheet-table tbody td { padding-top: 2px; padding-bottom: 2px; }
+          .layout-main[data-mode="score"] .score-sheet-table tbody input { min-height: 1.55rem; padding-top: 2px; padding-bottom: 2px; }
           /* 低背の早見表では表の各行を少し圧縮する（見出しは固定位置の
              基準なので変えない） */
           .layout-main[data-mode="table"] .full-table tbody td {
