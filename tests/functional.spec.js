@@ -3497,7 +3497,7 @@ test.describe('低背時アコーディオン（#92）', () => {
         .map((r) => [r.top, r.height]);
       return { areaTop: a.top, before, after };
     });
-    expect(head.after[0][0] - head.areaTop).toBeGreaterThanOrEqual(8);
+    expect(head.after[0][0] - head.areaTop).toBeGreaterThanOrEqual(10);
     expect(head.after[0][0] - head.areaTop).toBeLessThanOrEqual(12);
     for (let i = 0; i < 3; i++) {
       expect(Math.abs(head.after[i][1] - head.before[i][1])).toBeLessThanOrEqual(1);
