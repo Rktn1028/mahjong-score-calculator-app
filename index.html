@@ -569,6 +569,8 @@
         opacity: .85;
       }
       .low-accordion-bar .low-accordion-chevron { flex: 0 0 auto; }
+      /* 上向きは下向きと同じ文字を回転させ、色も大きさも完全にそろえる */
+      .low-accordion-bar .low-accordion-chevron--up { transform: rotate(180deg); }
 
       /* ===== ディスプレイ（雀卓グリーン・電卓式レイアウト） =====
          高さは 12rem 固定。内訳の ON/OFF や未入力→入力済みの変化で、
@@ -1889,31 +1891,26 @@
              畳まれたバーは手動でも開ける。保証範囲内・他モード・PCは
              従来表示のまま */
           .layout-main[data-mode="input"][data-low-view="input"] .result,
-          .layout-main[data-mode="table"][data-low-view="input"] .result,
-          .layout-main[data-mode="input"][data-low-view="result"] .panel-input,
-          .layout-main[data-mode="table"][data-low-view="result"] .tables-area {
+          .layout-main[data-mode="table"] .result,
+          .layout-main[data-mode="input"][data-low-view="result"] .panel-input {
             display: none;
           }
           .layout-main[data-mode="input"][data-low-view="input"] .low-accordion-bar--display,
-          .layout-main[data-mode="table"][data-low-view="input"] .low-accordion-bar--display,
-          .layout-main[data-mode="input"][data-low-view="result"] .low-accordion-bar--panel,
-          .layout-main[data-mode="table"][data-low-view="result"] .low-accordion-bar--table {
+          .layout-main[data-mode="table"] .low-accordion-bar--display,
+          .layout-main[data-mode="input"][data-low-view="result"] .low-accordion-bar--panel {
             display: flex;
           }
-          .layout-main[data-mode="input"][data-low-view="result"] .result,
-          .layout-main[data-mode="table"][data-low-view="result"] .result {
+          .layout-main[data-mode="input"][data-low-view="result"] .result {
             flex: 1 1 auto;
             min-height: 0;
           }
           /* 低背時の内訳（Issue #92 QA）：ディスプレイ中央に置き、
              収まらない場合は内訳エリアだけスクロールできるようにする */
-          .layout-main[data-mode="input"][data-low-view="result"] .display-middle,
-          .layout-main[data-mode="table"][data-low-view="result"] .display-middle {
+          .layout-main[data-mode="input"][data-low-view="result"] .display-middle {
             align-items: stretch;
             overflow: hidden;
           }
-          .layout-main[data-mode="input"][data-low-view="result"] .display-breakdown,
-          .layout-main[data-mode="table"][data-low-view="result"] .display-breakdown {
+          .layout-main[data-mode="input"][data-low-view="result"] .display-breakdown {
             position: relative;
             top: auto;
             left: auto;
@@ -1925,12 +1922,13 @@
             overflow-y: auto;
             overscroll-behavior: contain;
           }
+          /* 早見表モードではディスプレイは結果要約バー固定で、表は常時表示。
+             バーを押すと入力モードの結果表示へ移るため、開閉の矢印は出さない */
+          .layout-main[data-mode="table"] .low-accordion-bar--display .low-accordion-chevron { visibility: hidden; }
           /* おみくじ表示中は、畳まれていてもディスプレイを展開する */
-          body.egg-on .layout-main[data-mode="input"] .result,
-          body.egg-on .layout-main[data-mode="table"] .result { display: flex; }
+          body.egg-on .layout-main[data-mode="input"] .result { display: flex; }
           body.egg-on .layout-main[data-mode="input"] .panel-input,
-          body.egg-on .layout-main[data-mode="table"] .tables-area,
-          body.egg-on .layout-main .low-accordion-bar { display: none; }
+          body.egg-on .layout-main[data-mode="input"] .low-accordion-bar { display: none; }
         }
         .tables-area {
           flex: 1 1 auto;
@@ -2646,10 +2644,7 @@
         </div>
 
         <button type="button" class="low-accordion-bar low-accordion-bar--panel" id="low-panel-bar" aria-expanded="false">
-          <span>計算パネル</span><span class="low-accordion-summary" id="low-panel-summary"></span><span class="low-accordion-chevron" aria-hidden="true">△</span>
-        </button>
-        <button type="button" class="low-accordion-bar low-accordion-bar--table" id="low-table-bar" aria-expanded="false">
-          <span>早見表</span><span class="low-accordion-summary" id="low-table-summary"></span><span class="low-accordion-chevron" aria-hidden="true">△</span>
+          <span>計算パネル</span><span class="low-accordion-summary" id="low-panel-summary"></span><span class="low-accordion-chevron low-accordion-chevron--up" aria-hidden="true">▼</span>
         </button>
         <!-- 入力エリア -->
         <div class="panel-input">
@@ -3183,9 +3178,7 @@
         lowDisplayBar: document.getElementById("low-display-bar"),
         lowPanelBar: document.getElementById("low-panel-bar"),
         lowDisplaySummary: document.getElementById("low-display-summary"),
-        lowPanelSummary: document.getElementById("low-panel-summary"),
-        lowTableBar: document.getElementById("low-table-bar"),
-        lowTableSummary: document.getElementById("low-table-summary")
+        lowPanelSummary: document.getElementById("low-panel-summary")
       };
 
       // ===== 選択不可TIPS（Issue #11）=====
@@ -3208,31 +3201,31 @@
         if (el.layoutMain) el.layoutMain.setAttribute("data-low-view", lowView);
         if (el.lowDisplayBar) el.lowDisplayBar.setAttribute("aria-expanded", String(lowView === "result"));
         if (el.lowPanelBar) el.lowPanelBar.setAttribute("aria-expanded", String(lowView === "input"));
-        if (el.lowTableBar) el.lowTableBar.setAttribute("aria-expanded", String(lowView === "input"));
         var parts = [];
         if (state.dealer !== null) parts.push(state.dealer ? "親" : "子");
         if (state.tsumo !== null) parts.push(state.tsumo ? "ツモ" : "ロン");
         if (state.fu !== null) parts.push(state.fu + "符");
         if (state.han !== null) parts.push(state.han >= 13 ? "13翻以上" : state.han + "翻");
+        if (isComplete && el.scoreMain && el.scoreMain.textContent && el.scoreMain.textContent !== "―") {
+          parts.push(el.scoreMain.textContent);
+        }
         var summary = parts.join("・");
         if (el.lowDisplaySummary) el.lowDisplaySummary.textContent = summary;
         if (el.lowPanelSummary) el.lowPanelSummary.textContent = summary;
-        if (el.lowTableSummary) el.lowTableSummary.textContent = summary;
       }
       if (el.lowDisplayBar) {
         el.lowDisplayBar.addEventListener("click", function () {
+          if (state.mode === "table") {
+            state.mode = "input"; lowManual = false;
+            renderMode(); render();
+            return;
+          }
           lowView = "result"; lowManual = true;
           renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
         });
       }
       if (el.lowPanelBar) {
         el.lowPanelBar.addEventListener("click", function () {
-          lowView = "input"; lowManual = true;
-          renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
-        });
-      }
-      if (el.lowTableBar) {
-        el.lowTableBar.addEventListener("click", function () {
           lowView = "input"; lowManual = true;
           renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
         });
@@ -5074,6 +5067,7 @@
           // 対象がないときは、早見表をすべて表示に戻す
           updateTableVisibility(null);
           fitResultRow();
+          renderLowAccordion(isComplete);
           scrollHighlightIntoView();
           return;
         }
@@ -5124,6 +5118,7 @@
         // 結果行がディスプレイ幅に収まっているかを確認し、
         // 超える組み合わせだけ右端固定で縮小する
         fitResultRow();
+        renderLowAccordion(isComplete);
 
         // 早見表モード表示中なら、ハイライト行をファーストビューへ
         scrollHighlightIntoView();

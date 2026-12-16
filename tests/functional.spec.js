@@ -3396,14 +3396,20 @@ test.describe('低背時アコーディオン（#92）', () => {
   });
 
 
-  test('低背時の早見表もアコーディオンで切り替わる', async ({ page }) => {
+  test('低背時の早見表は表を常時表示しディスプレイは要約バー固定', async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 375 });
     await page.goto(APP_URL);
     await page.click('#btn-dealer');
     await page.click('#btn-ron');
     await page.click('#fu-chips button[data-fu="30"]');
     await page.click('#han-chips button[data-han="4"]');
-    await expect(page.locator('#low-panel-bar .low-accordion-chevron')).toHaveText('△');
+    // 上向き矢印は下向きと同じ文字の回転（色・大きさが完全に同じ）
+    const chevron = await page.locator('#low-panel-bar .low-accordion-chevron').evaluate((e) => ({
+      text: e.textContent,
+      transform: getComputedStyle(e).transform,
+    }));
+    expect(chevron.text).toBe('▼');
+    expect(chevron.transform).toBe('matrix(-1, 0, 0, -1, 0, 0)');
     const border = await page.evaluate(() => getComputedStyle(document.querySelector('.mode-strip')).borderTopColor);
     expect(border).toBe('rgb(168, 154, 120)');
 
@@ -3411,16 +3417,12 @@ test.describe('低背時アコーディオン（#92）', () => {
     await expect(page.locator('.tables-area')).toBeVisible();
     await expect(page.locator('.result')).toBeHidden();
     await expect(page.locator('#low-display-bar')).toBeVisible();
+    await expect(page.locator('#low-display-summary')).toContainText('12,000点');
 
+    // 要約バーを押すと入力モードの結果表示へ移る（表が消える状態は作らない）
     await page.click('#low-display-bar');
+    await expect(page.locator('.layout-main')).toHaveAttribute('data-mode', 'input');
     await expect(page.locator('.result')).toBeVisible();
-    await expect(page.locator('.tables-area')).toBeHidden();
-    await expect(page.locator('#low-table-bar')).toBeVisible();
-    await expect(page.locator('#low-table-bar .low-accordion-chevron')).toHaveText('△');
-
-    await page.click('#low-table-bar');
-    await expect(page.locator('.tables-area')).toBeVisible();
-    await expect(page.locator('.result')).toBeHidden();
   });
 
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {
