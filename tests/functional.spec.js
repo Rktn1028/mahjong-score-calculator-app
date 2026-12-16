@@ -3296,6 +3296,40 @@ test.describe('表レギュレーション（#49）', () => {
   });
 });
 
+
+test.describe('画面サイズの逃げ道（#89）', () => {
+  test('保証範囲の代表サイズでは全入力ボタンが画面内にある', async ({ page }) => {
+    for (const [width, height] of [[360, 640], [375, 667], [390, 844], [768, 1024], [1024, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(APP_URL);
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.panel-input button')]
+        .filter((e) => e.offsetParent !== null)
+        .filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.top < -1 || r.left < -1; })
+        .map((e) => e.textContent.trim()));
+      expect(bad, `${width}x${height}`).toEqual([]);
+    }
+  });
+
+  test('高さ640px未満では入力パネル内スクロールで全ボタンへ到達できる', async ({ page }) => {
+    for (const [width, height] of [[667, 375], [360, 500]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(APP_URL);
+      const m = await page.evaluate(() => {
+        const p = document.querySelector('.panel-input');
+        const before = p.scrollHeight > p.clientHeight && getComputedStyle(p).overflowY === 'auto';
+        p.scrollTop = p.scrollHeight;
+        const bad = [...document.querySelectorAll('.panel-input button')]
+          .filter((e) => e.offsetParent !== null)
+          .filter((e) => e.getBoundingClientRect().bottom > innerHeight + 1)
+          .map((e) => e.textContent.trim());
+        return { before, bad };
+      });
+      expect(m.before, `${width}x${height} scrollable`).toBe(true);
+      expect(m.bad, `${width}x${height} reachable`).toEqual([]);
+    }
+  });
+});
+
 test.describe('おみくじ（#58／#60／#84／#86）', () => {
   // タイプライター表示が終わるまで待つ（本文の長さが安定したら完了）
   async function waitTyped(page) {
