@@ -1592,7 +1592,7 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     // スクロール量を確保している）
     const row10 = await measure(9);
     expect(row10.ratio).toBeLessThanOrEqual(0.68);
-    expect(Math.abs(row5.ratio - row10.ratio)).toBeLessThanOrEqual(0.1);
+    expect(Math.abs(row5.ratio - row10.ratio)).toBeLessThanOrEqual(0.15); // 低背統合（#92）で浅い行はより上に収まる
   });
 
   test('入力中でも表下の余白は必要量だけ（固定の大きな余白は残らない）', async ({ page }) => {
@@ -3456,7 +3456,7 @@ test.describe('低背時アコーディオン（#92）', () => {
     expect(m.rbRight).toBeLessThanOrEqual(m.dRight + 1);
   });
 
-  test('低背時のメモ帳は上部を細くしシート行を圧縮する', async ({ page }) => {
+  test('低背時のメモ帳は操作ボタンを上部へ統合しシート行を圧縮する', async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 375 });
     await page.goto(APP_URL);
     await page.click('.mode-seg[data-mode="score"]');
@@ -3465,6 +3465,14 @@ test.describe('低背時アコーディオン（#92）', () => {
     await expect(page.locator('#btn-score-add-row')).toBeVisible();
     const calcH = await page.evaluate(() => document.querySelector('.calculator-card').getBoundingClientRect().height);
     expect(calcH).toBeLessThan(65);
+    // 操作ボタンがモード切替と同じ上部パネルへ移っている
+    const parent = await page.evaluate(() => document.querySelector('.score-toolbar').parentNode.className);
+    expect(parent).toContain('panel-a');
+    // 保証範囲へ戻すとシート内へ戻る
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    const parent2 = await page.evaluate(() => document.querySelector('.score-toolbar').parentNode.className);
+    expect(parent2).toContain('score-area');
   });
 
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {

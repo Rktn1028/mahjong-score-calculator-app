@@ -1965,15 +1965,27 @@
           }
           /* 低背のメモ帳でも上部を細くし、シートの行を圧縮する（Issue #92 QA） */
           .layout-main[data-mode="score"] .calculator-card { padding: 6px; margin-bottom: 8px; }
-          .layout-main[data-mode="score"] .panel-a { margin: 0; }
+          .layout-main[data-mode="score"] .panel-a { margin: 0; flex-wrap: wrap; }
+          .layout-main[data-mode="score"] .mode-strip { flex: 0 0 15rem; }
+          .layout-main[data-mode="score"] .score-toolbar {
+            position: static;
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            align-items: stretch;
+          }
+          .layout-main[data-mode="score"] .score-area { padding-top: 10px; }
+          @media (max-width: 559px) {
+            .layout-main[data-mode="score"] .mode-strip { flex: 1 1 100%; }
+          }
           .layout-main[data-mode="score"] #btn-breakdown,
           .layout-main[data-mode="score"] .color-switch,
           .layout-main[data-mode="score"] .clear-btn { display: none; }
           .layout-main[data-mode="score"] .mode-seg { min-height: 38px; padding: 7px 4px; font-size: .88rem; letter-spacing: 0; }
           .layout-main[data-mode="score"] .score-toolbar { padding-bottom: 4px; }
-          .layout-main[data-mode="score"] .score-tool-btn { min-height: 1.85rem; padding: 4px 10px; }
+          .layout-main[data-mode="score"] .score-tool-btn { min-height: 38px; padding: 4px 10px; }
           .layout-main[data-mode="score"] .score-sheet-table {
-            --sheet-band: calc(1.85rem + 4px);
+            --sheet-band: 0px;
             --sheet-h-names: calc(2rem + 1px);
             --sheet-h-total: 1.6rem;
             --sheet-h-rank: 1.6rem;
@@ -3419,12 +3431,29 @@
         var isPc = window.matchMedia("(min-width: 1024px)").matches;
         el.clear.disabled = !isPc && state.mode === "score";
       }
+      // 低背のメモ帳では、シート操作ボタンを上部ツールバーへ移して
+      // モード切替と同じ段に統合する（Issue #92 QA、モック通り）。
+      // それ以外ではシート内の元の位置へ戻す
+      var scoreToolbar = document.querySelector(".score-toolbar");
+      var scoreArea = document.getElementById("panel-score");
+      var panelA = document.querySelector(".panel-a");
+      function placeScoreToolbar() {
+        if (!scoreToolbar || !scoreArea || !panelA) return;
+        var low = window.matchMedia("(max-width: 1023px) and (max-height: 639px)").matches;
+        if (low && state.mode === "score") {
+          if (scoreToolbar.parentNode !== panelA) panelA.appendChild(scoreToolbar);
+        } else if (scoreToolbar.parentNode !== scoreArea) {
+          scoreArea.insertBefore(scoreToolbar, scoreArea.firstChild);
+        }
+      }
+      window.addEventListener("resize", placeScoreToolbar);
       function renderMode() {
         modeSegs.forEach(function (seg) {
           seg.setAttribute("aria-pressed", String(seg.getAttribute("data-mode") === state.mode));
         });
         if (el.layoutMain) el.layoutMain.setAttribute("data-mode", state.mode);
         updateClrDisabled();
+        placeScoreToolbar();
       }
       modeSegs.forEach(function (seg) {
         seg.addEventListener("click", function () {
