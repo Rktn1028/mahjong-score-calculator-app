@@ -3484,15 +3484,26 @@ test.describe('低背時アコーディオン（#92）', () => {
     // 操作ボタンがモード切替と同じ上部パネルへ移っている
     const parent = await page.evaluate(() => document.querySelector('.score-toolbar').parentNode.className);
     expect(parent).toContain('panel-a');
-    // スクロールしても見出しがカード上端に張り付き、上に行がのぞかない
-    const headDiff = await page.evaluate(() => {
+    // 早見表と同じく上部に余白帯があり、スクロールしても
+    // 見出し3行が帯の下に張り付いて動かず、重なって縮まない
+    const head = await page.evaluate(() => {
       const area = document.querySelector('.score-area');
+      const cell = (q) => document.querySelector(q).getBoundingClientRect();
+      const before = [cell('.score-head-names th'), cell('.score-head-total td'), cell('.score-head-rank td')]
+        .map((r) => [r.top, r.height]);
       area.scrollTop = 120;
       const a = area.getBoundingClientRect();
-      const h = document.querySelector('.score-head-names th').getBoundingClientRect();
-      return h.top - a.top;
+      const after = [cell('.score-head-names th'), cell('.score-head-total td'), cell('.score-head-rank td')]
+        .map((r) => [r.top, r.height]);
+      return { areaTop: a.top, before, after };
     });
-    expect(Math.abs(headDiff)).toBeLessThanOrEqual(1);
+    expect(head.after[0][0] - head.areaTop).toBeGreaterThanOrEqual(8);
+    expect(head.after[0][0] - head.areaTop).toBeLessThanOrEqual(12);
+    for (let i = 0; i < 3; i++) {
+      expect(Math.abs(head.after[i][1] - head.before[i][1])).toBeLessThanOrEqual(1);
+    }
+    expect(Math.abs(head.after[1][0] - (head.after[0][0] + head.after[0][1]))).toBeLessThanOrEqual(1);
+    expect(Math.abs(head.after[2][0] - (head.after[1][0] + head.after[1][1]))).toBeLessThanOrEqual(1);
     // 保証範囲へ戻すとシート内へ戻る
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => page.evaluate(() => document.querySelector('.score-toolbar').parentNode.className)).toContain('score-area');
