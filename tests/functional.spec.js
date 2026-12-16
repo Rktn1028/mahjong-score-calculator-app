@@ -3330,6 +3330,58 @@ test.describe('画面サイズの逃げ道（#89）', () => {
   });
 });
 
+
+test.describe('低背時アコーディオン（#92）', () => {
+  test('高さ640px未満では入力中と結果表示で展開側が切り替わる', async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.goto(APP_URL);
+    await expect(page.locator('#low-display-bar')).toBeVisible();
+    await expect(page.locator('.result')).toBeHidden();
+    await expect(page.locator('.panel-input')).toBeVisible();
+    await expect(page.locator('#low-panel-bar')).toBeHidden();
+
+    await page.click('#btn-dealer');
+    await page.click('#btn-ron');
+    await page.click('#fu-chips button[data-fu="30"]');
+    await page.click('#han-chips button[data-han="4"]');
+    await expect(page.locator('.result')).toBeVisible();
+    await expect(page.locator('#score-main')).toContainText('12,000');
+    await expect(page.locator('.panel-input')).toBeHidden();
+    await expect(page.locator('#low-panel-bar')).toBeVisible();
+    const resultBox = await page.locator('.result').boundingBox();
+    expect(resultBox.y + resultBox.height).toBeLessThanOrEqual(375);
+
+    // 畳まれたバーの手動開閉
+    await page.click('#low-panel-bar');
+    await expect(page.locator('.panel-input')).toBeVisible();
+    await expect(page.locator('.result')).toBeHidden();
+    await page.click('#low-display-bar');
+    await expect(page.locator('.result')).toBeVisible();
+    await expect(page.locator('.panel-input')).toBeHidden();
+
+    // Clrで入力中の状態へ戻る
+    await page.click('#btn-clear');
+    await expect(page.locator('#low-display-bar')).toBeVisible();
+    await expect(page.locator('.result')).toBeHidden();
+    await expect(page.locator('.panel-input')).toBeVisible();
+  });
+
+  test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(APP_URL);
+    await expect(page.locator('#low-display-bar')).toBeHidden();
+    await expect(page.locator('#low-panel-bar')).toBeHidden();
+    await expect(page.locator('.result')).toBeVisible();
+    await expect(page.locator('.panel-input')).toBeVisible();
+    await page.click('#btn-dealer');
+    await page.click('#btn-ron');
+    await page.click('#fu-chips button[data-fu="30"]');
+    await page.click('#han-chips button[data-han="4"]');
+    await expect(page.locator('.result')).toBeVisible();
+    await expect(page.locator('.panel-input')).toBeVisible();
+  });
+});
+
 test.describe('おみくじ（#58／#60／#84／#86）', () => {
   // タイプライター表示が終わるまで待つ（本文の長さが安定したら完了）
   async function waitTyped(page) {
