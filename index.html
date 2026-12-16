@@ -230,10 +230,11 @@
 
       /* ===== カード ===== */
       .card {
+        --card-pad-x: 16px;
         background: var(--surface);
         border: 1px solid var(--line);
         border-radius: 14px;
-        padding: 18px 16px;
+        padding: 18px var(--card-pad-x);
         margin-bottom: 16px;
       }
       .card h2 {
@@ -1895,11 +1896,10 @@
           .layout-main[data-mode="input"] .panel-b { flex: 0 0 auto; }
           .layout-main[data-mode="input"] .pad-row { flex: 0 0 auto; }
           .layout-main[data-mode="input"] .panel-input .chips button { min-height: 2.2rem; }
-          /* 高さ不足時のアコーディオン（Issue #92）：入力モードだけ、
-             ディスプレイと計算パネルのどちらか一方をバーに畳む。
-             入力中は計算パネル、結果表示中はディスプレイを展開する。
-             畳まれたバーは手動でも開ける。保証範囲内・他モード・PCは
-             従来表示のまま */
+          /* 高さ不足時の低背表示（Issue #92）：入力モードはディスプレイと
+             計算パネルのどちらか一方をバーに畳み、早見表は表を常時表示して
+             上部を統合ツールバーにし、メモ帳は操作ボタンを上部へ統合する。
+             保証範囲内・PCは従来表示のまま */
           .layout-main[data-mode="input"][data-low-view="input"] .result,
           .layout-main[data-mode="table"] .result,
           .layout-main[data-mode="input"][data-low-view="result"] .panel-input {
@@ -1945,7 +1945,7 @@
           }
           .layout-main[data-mode="table"] .panel-a { display: contents; }
           .layout-main[data-mode="table"] .mode-strip { order: 1; flex: 0 0 15rem; }
-          .layout-main[data-mode="table"] .mode-seg { min-height: 38px; padding: 7px 4px; font-size: .88rem; letter-spacing: 0; }
+          .layout-main[data-mode="table"] .mode-seg,
           .layout-main[data-mode="table"] .low-accordion-bar--display:disabled {
             opacity: 1;
             color: var(--chip-ink);
@@ -1979,7 +1979,7 @@
           .layout-main[data-mode="score"] .score-toolbar {
             position: static;
             margin: 0;
-            padding: 0;
+            padding: 0 0 4px;
             background: transparent;
             align-items: stretch;
           }
@@ -1991,7 +1991,6 @@
           .layout-main[data-mode="score"] .color-switch,
           .layout-main[data-mode="score"] .clear-btn { display: none; }
           .layout-main[data-mode="score"] .mode-seg { min-height: 38px; padding: 7px 4px; font-size: .88rem; letter-spacing: 0; }
-          .layout-main[data-mode="score"] .score-toolbar { padding-bottom: 4px; }
           .layout-main[data-mode="score"] .score-tool-btn { min-height: 38px; padding: 4px 10px; }
           /* 早見表と同じく、カード上端に余白の帯を固定し、その下に
              見出し3行を張り付ける（Issue #92 QA）。帯が地色で覆う
@@ -2002,8 +2001,8 @@
             position: sticky;
             top: 0;
             height: 10px;
-            margin: 0 -18px;
-            background: var(--surface);
+            margin: 0 calc(-1 * var(--card-pad-x));
+            background: linear-gradient(174deg, #fdfaf0 0%, #f7f1dd 100%);
             z-index: 8;
           }
           .layout-main[data-mode="score"] .score-sheet-table {
@@ -5219,7 +5218,6 @@
           // 対象がないときは、早見表をすべて表示に戻す
           updateTableVisibility(null);
           fitResultRow();
-          renderLowAccordion(isComplete);
           scrollHighlightIntoView();
           return;
         }
