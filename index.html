@@ -1974,7 +1974,7 @@
             background: transparent;
             align-items: stretch;
           }
-          .layout-main[data-mode="score"] .score-area { padding-top: 10px; }
+          .layout-main[data-mode="score"] .score-area { padding-top: 0; }
           @media (max-width: 559px) {
             .layout-main[data-mode="score"] .mode-strip { flex: 1 1 100%; }
           }
@@ -1985,7 +1985,7 @@
           .layout-main[data-mode="score"] .score-toolbar { padding-bottom: 4px; }
           .layout-main[data-mode="score"] .score-tool-btn { min-height: 38px; padding: 4px 10px; }
           .layout-main[data-mode="score"] .score-sheet-table {
-            --sheet-band: 0px;
+            --sheet-band: -1px; /* カード枠1pxぶん。0だと見出し上にスクロール中の行がのぞく */
             --sheet-h-names: calc(2rem + 1px);
             --sheet-h-total: 1.6rem;
             --sheet-h-rank: 1.6rem;

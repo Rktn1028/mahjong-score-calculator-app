@@ -3468,6 +3468,15 @@ test.describe('低背時アコーディオン（#92）', () => {
     // 操作ボタンがモード切替と同じ上部パネルへ移っている
     const parent = await page.evaluate(() => document.querySelector('.score-toolbar').parentNode.className);
     expect(parent).toContain('panel-a');
+    // スクロールしても見出しがカード上端に張り付き、上に行がのぞかない
+    const headDiff = await page.evaluate(() => {
+      const area = document.querySelector('.score-area');
+      area.scrollTop = 120;
+      const a = area.getBoundingClientRect();
+      const h = document.querySelector('.score-head-names th').getBoundingClientRect();
+      return h.top - a.top;
+    });
+    expect(Math.abs(headDiff)).toBeLessThanOrEqual(1);
     // 保証範囲へ戻すとシート内へ戻る
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
