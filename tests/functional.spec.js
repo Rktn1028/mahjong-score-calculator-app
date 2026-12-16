@@ -1568,7 +1568,7 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     // （アプリ側は visualViewport が 150px 以上縮むとキーボード
     // 表示中と判定する）
     await page.setViewportSize({ width: 390, height: 500 });
-    await page.waitForTimeout(200);
+    await expect.poll(() => page.evaluate(() => window.visualViewport.height)).toBe(500);
     const measure = async (row) => {
       await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
       await page.locator(`.score-cell[data-row="${row}"][data-player="0"]`).click();
@@ -1592,13 +1592,13 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     // スクロール量を確保している）
     const row10 = await measure(9);
     expect(row10.ratio).toBeLessThanOrEqual(0.68);
-    expect(Math.abs(row5.ratio - row10.ratio)).toBeLessThanOrEqual(0.15); // 低背統合（#92）で浅い行はより上に収まる
+    expect(Math.abs(row5.ratio - row10.ratio)).toBeLessThanOrEqual(0.14); // 低背統合（#92）で浅い行はより上に収まる
   });
 
   test('入力中でも表下の余白は必要量だけ（固定の大きな余白は残らない）', async ({ page }) => {
     // キーボード表示中を再現（同上の仕組み）
     await page.setViewportSize({ width: 390, height: 500 });
-    await page.waitForTimeout(200);
+    await expect.poll(() => page.evaluate(() => window.visualViewport.height)).toBe(500);
     await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
     // 最終行のセルにフォーカスして持ち上げを発動させる
     await page.locator('.score-cell[data-row="9"][data-player="0"]').click();
@@ -3523,6 +3523,41 @@ test.describe('低背時アコーディオン（#92）', () => {
     // 保証範囲へ戻すとシート内へ戻る
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => page.evaluate(() => document.querySelector('.score-toolbar').parentNode.className)).toContain('score-area');
+  });
+
+  test('画素：低背シートの見出し上辺の罫線がスクロール中も残る', async ({ page }) => {
+    await page.setViewportSize({ width: 915, height: 412 });
+    await page.goto(APP_URL);
+    await page.click('.mode-seg[data-mode="score"]');
+    const geo = await page.evaluate(() => {
+      const area = document.querySelector('.score-area');
+      area.scrollTop = 200;
+      const h = document.querySelector('.score-head-names th').getBoundingClientRect();
+      return { x: h.left + 4, y: h.top - 2, w: Math.min(60, h.width - 8), h: 5 };
+    });
+    const shot = await page.screenshot({
+      clip: { x: Math.floor(geo.x), y: Math.floor(geo.y), width: Math.floor(geo.w), height: geo.h },
+    });
+    const darkRows = await page.evaluate(async (b64) => {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      let rows = 0;
+      for (let y = 0; y < cv.height; y++) {
+        let dark = 0;
+        for (let x = 0; x < cv.width; x++) {
+          const i = (y * cv.width + x) * 4;
+          if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < 100) dark++;
+        }
+        if (dark / cv.width > 0.8) rows++;
+      }
+      return rows;
+    }, shot.toString('base64'));
+    expect(darkRows).toBeGreaterThanOrEqual(1);
   });
 
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {
