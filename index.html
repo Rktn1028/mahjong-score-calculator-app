@@ -1828,14 +1828,14 @@
       }
 
       /* ===== スマホの画面フィット（Issue #25・2.7、1024px未満） =====
-         ページ自体はスクロールさせず、.wrap を 100dvh の枠にして
+         ページ自体はスクロールさせず、.wrap を 100svh の枠にして
          中身をその中に収める。入力モードでは電卓カードが枠いっぱいに
          広がり、その下端が固定フッターの真上に来る。早見表モードでは
          表エリアが残りの高さをすべて使い（下に空き地を作らない）、
          スクロールは表エリアの内側だけで起きる。スコアシートモードは
          エリア内部のスクロールで従来通り */
       @media (max-width: 1023px) {
-        body { height: 100dvh; }
+        body { height: 100dvh; height: 100svh; }
         /* 引っ張って更新を止める（Issue #42・2.3）：入力中の状態は
            保存されないため、誤って再読み込みされると入力もスコア
            シートも消えてしまう。画面の端まで引っ張っても更新に
@@ -1849,6 +1849,10 @@
         .score-sheet-table input { font-size: 16px; line-height: 1.15; }
         .wrap {
           height: 100dvh;
+          /* アドレスバーの出入りで骨格が伸縮しないよう svh で固定する
+             （Issue #92 QA監査：100dvh は表示領域の変化に追従して
+             スクロール時に全体がガクッとずれた） */
+          height: 100svh;
           display: flex;
           flex-direction: column;
           overflow: hidden;
@@ -1941,6 +1945,10 @@
           .layout-main[data-mode="table"] .panel-a { display: contents; }
           .layout-main[data-mode="table"] .mode-strip { order: 1; flex: 0 0 15rem; }
           .layout-main[data-mode="table"] .mode-seg { min-height: 38px; padding: 7px 4px; font-size: .88rem; letter-spacing: 0; }
+          .layout-main[data-mode="table"] .low-accordion-bar--display:disabled {
+            opacity: 1;
+            color: var(--chip-ink);
+          }
           .layout-main[data-mode="table"] .low-accordion-bar--display {
             order: 2;
             flex: 1 1 12rem;
@@ -2614,7 +2622,7 @@
       }
       body.real-look .tri-switch {
         background: linear-gradient(180deg, #ddd6bf, #c9c1a4);
-        border: 1px solid #a89a78;
+        border: 1px solid var(--chip-border);
         box-shadow: inset 0 2px 5px rgba(60, 50, 20, 0.35);
         gap: 0;
         border-radius: 10px;
@@ -2633,7 +2641,7 @@
         flex: 1 1 0;
         text-align: center;
       }
-      body.real-look .tri-switch .ts-side + .ts-side { border-left: 1px solid #a89a78; }
+      body.real-look .tri-switch .ts-side + .ts-side { border-left: 1px solid var(--chip-border); }
       body.real-look .tri-switch .ts-side[aria-pressed="true"] {
         background: linear-gradient(180deg, #0e6b41 0%, #0b5231 100%);
         color: #ffffff;
@@ -2651,9 +2659,9 @@
       }
       /* 計器パネル（パネルA）の境界線も親/子・ロン/ツモと同じ色に
          （Issue #92 QA）。筐体カラーとClrは色自体が意味を持つため除く */
-      body.real-look .mode-strip { border-color: #a89a78; }
-      body.real-look .mode-seg + .mode-seg { border-left: 1px solid #a89a78; }
-      body.real-look .panel-a .kiriage-switch { border-color: #a89a78; }
+      body.real-look .mode-strip { border-color: var(--chip-border); }
+      body.real-look .mode-seg + .mode-seg { border-left: 1px solid var(--chip-border); }
+      body.real-look .panel-a .kiriage-switch { border-color: var(--chip-border); }
     </style>
   </head>
   <body class="real-look t-white">
@@ -3273,7 +3281,7 @@
       function renderLowAccordion(isComplete) {
         if (!lowManual) lowView = isComplete ? "result" : "input";
         if (el.layoutMain) el.layoutMain.setAttribute("data-low-view", lowView);
-        if (el.lowDisplayBar) el.lowDisplayBar.setAttribute("aria-expanded", String(lowView === "result"));
+        if (el.lowDisplayBar && !el.lowDisplayBar.disabled) el.lowDisplayBar.setAttribute("aria-expanded", String(lowView === "result"));
         if (el.lowPanelBar) el.lowPanelBar.setAttribute("aria-expanded", String(lowView === "input"));
         var parts = [];
         if (state.dealer !== null) parts.push(state.dealer ? "親" : "子");
@@ -3454,6 +3462,13 @@
         if (el.layoutMain) el.layoutMain.setAttribute("data-mode", state.mode);
         updateClrDisabled();
         placeScoreToolbar();
+        // 早見表の要約バーは押しても遷移しない表示専用。ボタンとして
+        // 振る舞わせず（無効化＋aria-expanded除去）、フォーカス順からも外す
+        if (el.lowDisplayBar) {
+          var summaryOnly = state.mode === "table";
+          el.lowDisplayBar.disabled = summaryOnly;
+          if (summaryOnly) el.lowDisplayBar.removeAttribute("aria-expanded");
+        }
       }
       modeSegs.forEach(function (seg) {
         seg.addEventListener("click", function () {
@@ -4323,7 +4338,16 @@
           return !!(node && node.classList && (node.classList.contains("score-cell") || node.classList.contains("score-name")));
         };
         var keyboardOpen = false;
-        var baseViewportHeight = window.visualViewport ? window.visualViewport.height : 0;
+        // 基準の高さは向きごとに覚える。共通の最大値だと、縦→横で
+        // 高さ自体が150px以上縮み、キーボードを閉じても表示中と
+        // 誤判定してフッターが戻らなかった（Issue #92 QA監査）
+        var baseViewportHeights = { portrait: 0, landscape: 0 };
+        var viewportOrientation = function () {
+          return window.innerWidth > window.innerHeight ? "landscape" : "portrait";
+        };
+        if (window.visualViewport) {
+          baseViewportHeights[viewportOrientation()] = window.visualViewport.height;
+        }
         // ---- 入力中の末尾余白（動的に必要量だけ） ----
         // フォーカスセルの持ち上げに必要なスクロール量が足りないとき
         // だけ、その不足分をシート末尾の余白として足す。固定値の余白
@@ -4383,7 +4407,8 @@
           // 出ていたら、その分だけスクロールを戻して必ず見える
           // 位置に収める
           var nameTh = scoreAreaEl.querySelector(".score-head-names th");
-          var toolbar = scoreAreaEl.querySelector(".score-toolbar");
+          var toolbar = document.querySelector(".score-toolbar");
+          if (toolbar && !scoreAreaEl.contains(toolbar)) toolbar = null; // 低背では上部へ移っている
           var headBottom = 0;
           if (nameTh) headBottom = Math.max(headBottom, nameTh.getBoundingClientRect().bottom);
           if (toolbar) headBottom = Math.max(headBottom, toolbar.getBoundingClientRect().bottom);
@@ -4401,11 +4426,12 @@
         if (window.visualViewport) {
           window.visualViewport.addEventListener("resize", function () {
             var h = window.visualViewport.height;
-            // キーボードが閉じた状態の高さを最大値として覚え直す
-            if (h > baseViewportHeight) baseViewportHeight = h;
+            var orient = viewportOrientation();
+            // キーボードが閉じた状態の高さを、その向きの最大値として覚え直す
+            if (h > baseViewportHeights[orient]) baseViewportHeights[orient] = h;
             // ビューポートが 150px 以上縮んでいたらキーボード表示中とみなす
             var wasKeyboardOpen = keyboardOpen;
-            keyboardOpen = baseViewportHeight - h > 150;
+            keyboardOpen = baseViewportHeights[orient] - h > 150;
             // キーボードが閉じたら入力モードも終える（Issue #42・2.6）：
             // 端末によってはキーボードを閉じてもフォーカスが欄に残り、
             // 入力中扱いが終わらないため、閉じた瞬間にフォーカスを外す
