@@ -3429,6 +3429,32 @@ test.describe('低背時アコーディオン（#92）', () => {
     await expect(page.locator('.tables-area')).toBeVisible();
   });
 
+  test('低背・狭幅ではバーのラベルが折れず要約に点数まで収まる', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 600 });
+    await page.goto(APP_URL);
+    await page.click('#btn-dealer');
+    await page.click('#btn-ron');
+    await page.click('#fu-chips button[data-fu="30"]');
+    await page.click('#han-chips button[data-han="13"]');
+    // 手動で開き直しても結果行がディスプレイからはみ出さない
+    await page.click('#low-panel-bar');
+    await page.click('#low-display-bar');
+    const m = await page.evaluate(() => {
+      const rb = document.querySelector('.result-bottom').getBoundingClientRect();
+      const d = document.querySelector('.result').getBoundingClientRect();
+      const sum = document.querySelector('#low-panel-summary');
+      const label = document.querySelector('#low-panel-bar > span');
+      return { rbLeft: rb.left, rbRight: rb.right, dLeft: d.left, dRight: d.right,
+        summary: sum.textContent, sw: sum.scrollWidth, cw: sum.clientWidth,
+        labelH: label.getBoundingClientRect().height };
+    });
+    expect(m.summary).toContain('48,000点');
+    expect(m.sw).toBeLessThanOrEqual(m.cw + 1);
+    expect(m.labelH).toBeLessThan(30);
+    expect(m.rbLeft).toBeGreaterThanOrEqual(m.dLeft - 1);
+    expect(m.rbRight).toBeLessThanOrEqual(m.dRight + 1);
+  });
+
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(APP_URL);
