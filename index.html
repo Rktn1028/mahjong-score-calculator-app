@@ -542,6 +542,34 @@
         outline: 3px solid var(--gold);
         outline-offset: 2px;
       }
+      /* 低背時アコーディオンのバー（Issue #92）。通常は出さず、
+         高さ640px未満の入力モードで畳まれた側だけに現れる */
+      .low-accordion-bar {
+        display: none;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: .75rem;
+        min-height: 42px;
+        padding: .55rem .8rem;
+        border: 1.5px solid var(--chip-border);
+        border-radius: 10px;
+        background: var(--chip-bg);
+        color: var(--chip-ink);
+        font-size: .95rem;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .low-accordion-bar .low-accordion-summary {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 700;
+        opacity: .85;
+      }
+      .low-accordion-bar .low-accordion-chevron { flex: 0 0 auto; }
+
       /* ===== ディスプレイ（雀卓グリーン・電卓式レイアウト） =====
          高さは 12rem 固定。内訳の ON/OFF や未入力→入力済みの変化で、
          ディスプレイの高さも下の要素の位置も動かさない。
@@ -1855,6 +1883,27 @@
           .layout-main[data-mode="input"] .panel-b { flex: 0 0 auto; }
           .layout-main[data-mode="input"] .pad-row { flex: 0 0 auto; }
           .layout-main[data-mode="input"] .panel-input .chips button { min-height: 2.2rem; }
+          /* 高さ不足時のアコーディオン（Issue #92）：入力モードだけ、
+             ディスプレイと計算パネルのどちらか一方をバーに畳む。
+             入力中は計算パネル、結果表示中はディスプレイを展開する。
+             畳まれたバーは手動でも開ける。保証範囲内・他モード・PCは
+             従来表示のまま */
+          .layout-main[data-mode="input"][data-low-view="input"] .result,
+          .layout-main[data-mode="input"][data-low-view="result"] .panel-input {
+            display: none;
+          }
+          .layout-main[data-mode="input"][data-low-view="input"] .low-accordion-bar--display,
+          .layout-main[data-mode="input"][data-low-view="result"] .low-accordion-bar--panel {
+            display: flex;
+          }
+          .layout-main[data-mode="input"][data-low-view="result"] .result {
+            flex: 1 1 auto;
+            min-height: 0;
+          }
+          /* おみくじ表示中は、畳まれていてもディスプレイを展開する */
+          body.egg-on .layout-main[data-mode="input"] .result { display: flex; }
+          body.egg-on .layout-main[data-mode="input"] .panel-input,
+          body.egg-on .layout-main[data-mode="input"] .low-accordion-bar { display: none; }
         }
         .tables-area {
           flex: 1 1 auto;
@@ -2510,6 +2559,9 @@
       <div class="layout-main" data-mode="input">
       <!-- ============ 電卓カード：ディスプレイ＋便利パネルA＋入力 ============ -->
       <section class="card calculator-card" aria-label="点数計算">
+        <button type="button" class="low-accordion-bar low-accordion-bar--display" id="low-display-bar" aria-expanded="false">
+          <span>ディスプレイ</span><span class="low-accordion-summary" id="low-display-summary"></span><span class="low-accordion-chevron" aria-hidden="true">▼</span>
+        </button>
         <!-- ディスプレイ（高さ固定12rem） -->
         <div class="result display" aria-live="polite" aria-label="計算結果">
           <div class="display-top">
@@ -2561,6 +2613,9 @@
           <button type="button" class="clear-btn" id="btn-clear">Clr</button>
         </div>
 
+        <button type="button" class="low-accordion-bar low-accordion-bar--panel" id="low-panel-bar" aria-expanded="false">
+          <span>計算パネル</span><span class="low-accordion-summary" id="low-panel-summary"></span><span class="low-accordion-chevron" aria-hidden="true">▼</span>
+        </button>
         <!-- 入力エリア -->
         <div class="panel-input">
         <!-- 計算パネルB：親/子トグル・ロン/ツモトグル・満貫切上げスイッチ -->
@@ -2981,6 +3036,11 @@
         breakdownOn: storeGet("msc.breakdown") !== "0", // 内訳スイッチ（初期状態はON。Issue #27・2.6／前回状態を復元 Issue #59）
         mode: "input" // 表示モード（初期値は画面幅で決める：スマホ=input、PC=table）
       };
+      // 低背時アコーディオン（Issue #92）：input=計算パネル展開、
+      // result=ディスプレイ展開。手動で開いた間は自動切替を止め、
+      // 入力がそろった瞬間と Clr で自動へ戻す
+      var lowView = "input";
+      var lowManual = false;
 
       // ---- 満貫切上げの対象判定 ----
       // 対象は 30符4翻 と 60符3翻 のみ（親/子・ロン/ツモは問わない＝8パターン）
@@ -3084,7 +3144,11 @@
         colorNext: document.getElementById("btn-color-next"),
         colorName: document.getElementById("color-name"),
         colorDotPrev: document.getElementById("cs-dot-prev"),
-        colorDotNext: document.getElementById("cs-dot-next")
+        colorDotNext: document.getElementById("cs-dot-next"),
+        lowDisplayBar: document.getElementById("low-display-bar"),
+        lowPanelBar: document.getElementById("low-panel-bar"),
+        lowDisplaySummary: document.getElementById("low-display-summary"),
+        lowPanelSummary: document.getElementById("low-panel-summary")
       };
 
       // ===== 選択不可TIPS（Issue #11）=====
@@ -3098,6 +3162,36 @@
       var fu20TipWrap = null;
       var han1TipWrap = null;
       var han1TipBubble = null;
+
+      // 低背時アコーディオンの状態を DOM へ反映する（Issue #92）。
+      // 表示の出し分け自体は CSS（高さ640px未満・入力モードだけ）が担い、
+      // 保証範囲内では data-low-view があっても何も変わらない
+      function renderLowAccordion(isComplete) {
+        if (!lowManual) lowView = isComplete ? "result" : "input";
+        if (el.layoutMain) el.layoutMain.setAttribute("data-low-view", lowView);
+        if (el.lowDisplayBar) el.lowDisplayBar.setAttribute("aria-expanded", String(lowView === "result"));
+        if (el.lowPanelBar) el.lowPanelBar.setAttribute("aria-expanded", String(lowView === "input"));
+        var parts = [];
+        if (state.dealer !== null) parts.push(state.dealer ? "親" : "子");
+        if (state.tsumo !== null) parts.push(state.tsumo ? "ツモ" : "ロン");
+        if (state.fu !== null) parts.push(state.fu + "符");
+        if (state.han !== null) parts.push(state.han >= 13 ? "13翻以上" : state.han + "翻");
+        var summary = parts.join("・");
+        if (el.lowDisplaySummary) el.lowDisplaySummary.textContent = summary;
+        if (el.lowPanelSummary) el.lowPanelSummary.textContent = summary;
+      }
+      if (el.lowDisplayBar) {
+        el.lowDisplayBar.addEventListener("click", function () {
+          lowView = "result"; lowManual = true;
+          renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
+        });
+      }
+      if (el.lowPanelBar) {
+        el.lowPanelBar.addEventListener("click", function () {
+          lowView = "input"; lowManual = true;
+          renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
+        });
+      }
 
       // 翻チップを生成
       // 1翻チップにはバブルを付ける（20符・25符のときに1翻が押せない理由。
@@ -3329,6 +3423,8 @@
           state.tsumo = null;
           state.han = null;
           state.fu = null;
+          lowManual = false;
+          lowView = "input";
           render();
           // スマホでは入力モードに戻す（Issue #27・2.5）。Clear は
           // 「入力し直す」操作なので、押した直後にそのまま入力を
@@ -4799,6 +4895,7 @@
       }
 
       // ---- 状態をもとに画面全体を描き直す ----
+      var wasComplete = false;
       function render() {
         // ロジック制御: 20符・25符・110符は最低2翻のため、1翻との組み合わせを作らせない
         // （110符は、届く構成が必ず2つ目の役を伴うため1翻では成立しない。Issue #40）
@@ -4888,6 +4985,10 @@
         var isComplete =
           state.dealer !== null && state.tsumo !== null &&
           state.han !== null && state.fu !== null;
+        // 入力がそろった瞬間は手動状態を解き、結果表示へ自動で切り替える
+        if (isComplete && !wasComplete) lowManual = false;
+        wasComplete = isComplete;
+        renderLowAccordion(isComplete);
         if (!isComplete) {
           // ディスプレイ上部には、選ばれている条件だけを途中経過として出す
           var whoParts = [];
