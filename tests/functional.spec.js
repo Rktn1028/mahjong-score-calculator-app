@@ -3469,6 +3469,22 @@ test.describe('低背時アコーディオン（#92）', () => {
     expect(m2.summary).toContain('12,000点');
     expect(m2.summary).not.toContain('50符');
     expect(m2.sw).toBeLessThanOrEqual(m2.cw + 1);
+    // 最長の要約（親・ロン・110符・2翻・10,600点、20文字）も
+    // 保証幅360pxで省略されない
+    await page.setViewportSize({ width: 360, height: 600 });
+    await page.evaluate(() => localStorage.setItem('msc.kiriage', '0'));
+    await page.reload();
+    await page.click('#btn-dealer');
+    await page.click('#btn-ron');
+    await page.click('#fu-chips button[data-fu="110"]');
+    await page.click('#han-chips button[data-han="2"]');
+    await page.click('#low-panel-bar');
+    const m3 = await page.evaluate(() => {
+      const sum = document.querySelector('#low-display-summary');
+      return { summary: sum.textContent, sw: sum.scrollWidth, cw: sum.clientWidth };
+    });
+    expect(m3.summary).toBe('親・ロン・110符・2翻・10,600点');
+    expect(m3.sw).toBeLessThanOrEqual(m3.cw + 1);
     expect(m.rbRight).toBeLessThanOrEqual(m.dRight + 1);
   });
 
