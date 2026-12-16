@@ -3458,6 +3458,17 @@ test.describe('低背時アコーディオン（#92）', () => {
     expect(m.sw).toBeLessThanOrEqual(m.cw + 1);
     expect(m.labelH).toBeLessThan(30);
     expect(m.rbLeft).toBeGreaterThanOrEqual(m.dLeft - 1);
+    // 50符4翻（満貫）でも要約から符を省き、点数まで収まる
+    await page.click('#low-panel-bar');
+    await page.click('#fu-chips button[data-fu="50"]');
+    await page.click('#han-chips button[data-han="4"]');
+    const m2 = await page.evaluate(() => {
+      const sum = document.querySelector('#low-display-summary');
+      return { summary: sum.textContent, sw: sum.scrollWidth, cw: sum.clientWidth };
+    });
+    expect(m2.summary).toContain('12,000点');
+    expect(m2.summary).not.toContain('50符');
+    expect(m2.sw).toBeLessThanOrEqual(m2.cw + 1);
     expect(m.rbRight).toBeLessThanOrEqual(m.dRight + 1);
   });
 
