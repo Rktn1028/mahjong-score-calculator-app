@@ -1992,11 +1992,41 @@
           .layout-main[data-mode="score"] .mode-seg { min-height: 38px; padding: 7px 4px; font-size: .88rem; letter-spacing: 0; }
           .layout-main[data-mode="score"] .score-toolbar { padding-bottom: 4px; }
           .layout-main[data-mode="score"] .score-tool-btn { min-height: 38px; padding: 4px 10px; }
+          /* 早見表と同じく、カード上端に余白の帯を固定し、その下に
+             見出し3行を張り付ける（Issue #92 QA）。帯が地色で覆う
+             ため、余白にスクロール中の行がのぞくこともない */
+          .layout-main[data-mode="score"] .score-area::before {
+            content: "";
+            display: block;
+            position: sticky;
+            top: 0;
+            height: 10px;
+            margin: 0 -18px;
+            background: var(--surface);
+            z-index: 8;
+          }
           .layout-main[data-mode="score"] .score-sheet-table {
-            --sheet-band: -1px; /* カード枠1pxぶん。0だと見出し上にスクロール中の行がのぞく */
+            --sheet-band: 9px; /* 余白帯10px−カード枠1px */
             --sheet-h-names: calc(2rem + 1px);
-            --sheet-h-total: 1.6rem;
-            --sheet-h-rank: 1.6rem;
+            --sheet-h-total: 1.675rem;
+            --sheet-h-rank: 1.675rem;
+          }
+          /* 見出し行の実高を宣言値に一致させる。実高が宣言より
+             大きいと、固定時に合計・順位が前の行へ重なって
+             縮んで見える（Issue #92 QA） */
+          .layout-main[data-mode="score"] .score-sheet-table thead th,
+          .layout-main[data-mode="score"] .score-sheet-table thead td {
+            padding-top: 2px;
+            padding-bottom: 2px;
+          }
+          .layout-main[data-mode="score"] .score-sheet-table thead input {
+            min-height: 1.55rem;
+            padding-top: 2px;
+            padding-bottom: 2px;
+          }
+          .layout-main[data-mode="score"] .score-sheet-table thead .score-total,
+          .layout-main[data-mode="score"] .score-sheet-table thead .score-rank {
+            line-height: 1.25;
           }
           .layout-main[data-mode="score"] .score-sheet-table tbody td { padding-top: 2px; padding-bottom: 2px; }
           .layout-main[data-mode="score"] .score-sheet-table tbody input { min-height: 1.55rem; padding-top: 2px; padding-bottom: 2px; }
