@@ -549,9 +549,9 @@
         width: 100%;
         align-items: center;
         justify-content: space-between;
-        gap: .75rem;
+        gap: .5rem;
         min-height: 42px;
-        padding: .55rem .8rem;
+        padding: .55rem .65rem;
         border: 1.5px solid var(--chip-border);
         border-radius: 10px;
         background: var(--chip-bg);
@@ -560,11 +560,16 @@
         font-weight: 800;
         cursor: pointer;
       }
+      .low-accordion-bar > span:first-child {
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
       .low-accordion-bar .low-accordion-summary {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        font-size: clamp(.78rem, 3.4vw, .95rem);
         font-weight: 700;
         opacity: .85;
       }
@@ -3244,7 +3249,7 @@
         var parts = [];
         if (state.dealer !== null) parts.push(state.dealer ? "親" : "子");
         if (state.tsumo !== null) parts.push(state.tsumo ? "ツモ" : "ロン");
-        if (state.fu !== null) parts.push(state.fu + "符");
+        if (state.fu !== null && (state.han === null || state.han < 5)) parts.push(state.fu + "符"); // 満貫以上は符が点数に効かないので要約から省く
         if (state.han !== null) parts.push(state.han >= 13 ? "13翻以上" : state.han + "翻");
         if (isComplete && el.scoreMain && el.scoreMain.textContent && el.scoreMain.textContent !== "―") {
           parts.push(el.scoreMain.textContent);
@@ -3258,6 +3263,7 @@
           if (state.mode === "table") return; // 要約バーは遷移しない
           lowView = "result"; lowManual = true;
           renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
+          fitResultRow();
         });
       }
       if (el.lowPanelBar) {
