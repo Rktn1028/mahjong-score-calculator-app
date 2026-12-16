@@ -1889,24 +1889,31 @@
              畳まれたバーは手動でも開ける。保証範囲内・他モード・PCは
              従来表示のまま */
           .layout-main[data-mode="input"][data-low-view="input"] .result,
-          .layout-main[data-mode="input"][data-low-view="result"] .panel-input {
+          .layout-main[data-mode="table"][data-low-view="input"] .result,
+          .layout-main[data-mode="input"][data-low-view="result"] .panel-input,
+          .layout-main[data-mode="table"][data-low-view="result"] .tables-area {
             display: none;
           }
           .layout-main[data-mode="input"][data-low-view="input"] .low-accordion-bar--display,
-          .layout-main[data-mode="input"][data-low-view="result"] .low-accordion-bar--panel {
+          .layout-main[data-mode="table"][data-low-view="input"] .low-accordion-bar--display,
+          .layout-main[data-mode="input"][data-low-view="result"] .low-accordion-bar--panel,
+          .layout-main[data-mode="table"][data-low-view="result"] .low-accordion-bar--table {
             display: flex;
           }
-          .layout-main[data-mode="input"][data-low-view="result"] .result {
+          .layout-main[data-mode="input"][data-low-view="result"] .result,
+          .layout-main[data-mode="table"][data-low-view="result"] .result {
             flex: 1 1 auto;
             min-height: 0;
           }
           /* 低背時の内訳（Issue #92 QA）：ディスプレイ中央に置き、
              収まらない場合は内訳エリアだけスクロールできるようにする */
-          .layout-main[data-mode="input"][data-low-view="result"] .display-middle {
+          .layout-main[data-mode="input"][data-low-view="result"] .display-middle,
+          .layout-main[data-mode="table"][data-low-view="result"] .display-middle {
             align-items: stretch;
             overflow: hidden;
           }
-          .layout-main[data-mode="input"][data-low-view="result"] .display-breakdown {
+          .layout-main[data-mode="input"][data-low-view="result"] .display-breakdown,
+          .layout-main[data-mode="table"][data-low-view="result"] .display-breakdown {
             position: relative;
             top: auto;
             left: auto;
@@ -1919,9 +1926,11 @@
             overscroll-behavior: contain;
           }
           /* おみくじ表示中は、畳まれていてもディスプレイを展開する */
-          body.egg-on .layout-main[data-mode="input"] .result { display: flex; }
+          body.egg-on .layout-main[data-mode="input"] .result,
+          body.egg-on .layout-main[data-mode="table"] .result { display: flex; }
           body.egg-on .layout-main[data-mode="input"] .panel-input,
-          body.egg-on .layout-main[data-mode="input"] .low-accordion-bar { display: none; }
+          body.egg-on .layout-main[data-mode="table"] .tables-area,
+          body.egg-on .layout-main .low-accordion-bar { display: none; }
         }
         .tables-area {
           flex: 1 1 auto;
@@ -2568,6 +2577,11 @@
       body.real-look .tri-switch .ts-side[aria-pressed="true"]:active {
         box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.4);
       }
+      /* 計器パネル（パネルA）の境界線も親/子・ロン/ツモと同じ色に
+         （Issue #92 QA）。筐体カラーとClrは色自体が意味を持つため除く */
+      body.real-look .mode-strip { border-color: #a89a78; }
+      body.real-look .mode-seg + .mode-seg { border-left: 1px solid #a89a78; }
+      body.real-look .panel-a .kiriage-switch { border-color: #a89a78; }
     </style>
   </head>
   <body class="real-look t-white">
@@ -2632,7 +2646,10 @@
         </div>
 
         <button type="button" class="low-accordion-bar low-accordion-bar--panel" id="low-panel-bar" aria-expanded="false">
-          <span>計算パネル</span><span class="low-accordion-summary" id="low-panel-summary"></span><span class="low-accordion-chevron" aria-hidden="true">▼</span>
+          <span>計算パネル</span><span class="low-accordion-summary" id="low-panel-summary"></span><span class="low-accordion-chevron" aria-hidden="true">△</span>
+        </button>
+        <button type="button" class="low-accordion-bar low-accordion-bar--table" id="low-table-bar" aria-expanded="false">
+          <span>早見表</span><span class="low-accordion-summary" id="low-table-summary"></span><span class="low-accordion-chevron" aria-hidden="true">△</span>
         </button>
         <!-- 入力エリア -->
         <div class="panel-input">
@@ -3166,7 +3183,9 @@
         lowDisplayBar: document.getElementById("low-display-bar"),
         lowPanelBar: document.getElementById("low-panel-bar"),
         lowDisplaySummary: document.getElementById("low-display-summary"),
-        lowPanelSummary: document.getElementById("low-panel-summary")
+        lowPanelSummary: document.getElementById("low-panel-summary"),
+        lowTableBar: document.getElementById("low-table-bar"),
+        lowTableSummary: document.getElementById("low-table-summary")
       };
 
       // ===== 選択不可TIPS（Issue #11）=====
@@ -3189,6 +3208,7 @@
         if (el.layoutMain) el.layoutMain.setAttribute("data-low-view", lowView);
         if (el.lowDisplayBar) el.lowDisplayBar.setAttribute("aria-expanded", String(lowView === "result"));
         if (el.lowPanelBar) el.lowPanelBar.setAttribute("aria-expanded", String(lowView === "input"));
+        if (el.lowTableBar) el.lowTableBar.setAttribute("aria-expanded", String(lowView === "input"));
         var parts = [];
         if (state.dealer !== null) parts.push(state.dealer ? "親" : "子");
         if (state.tsumo !== null) parts.push(state.tsumo ? "ツモ" : "ロン");
@@ -3197,6 +3217,7 @@
         var summary = parts.join("・");
         if (el.lowDisplaySummary) el.lowDisplaySummary.textContent = summary;
         if (el.lowPanelSummary) el.lowPanelSummary.textContent = summary;
+        if (el.lowTableSummary) el.lowTableSummary.textContent = summary;
       }
       if (el.lowDisplayBar) {
         el.lowDisplayBar.addEventListener("click", function () {
@@ -3206,6 +3227,12 @@
       }
       if (el.lowPanelBar) {
         el.lowPanelBar.addEventListener("click", function () {
+          lowView = "input"; lowManual = true;
+          renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
+        });
+      }
+      if (el.lowTableBar) {
+        el.lowTableBar.addEventListener("click", function () {
           lowView = "input"; lowManual = true;
           renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
         });
@@ -3350,7 +3377,12 @@
       modeSegs.forEach(function (seg) {
         seg.addEventListener("click", function () {
           state.mode = seg.getAttribute("data-mode");
+          // 低背アコーディオン（Issue #92）：早見表は表を展開した状態で開き、
+          // 入力へ戻ったら入力完了かどうかで自動切替する
+          if (state.mode === "table") { lowView = "input"; lowManual = true; }
+          if (state.mode === "input") { lowManual = false; }
           renderMode();
+          render();
           // 早見表を開いたら、ハイライト行をファーストビューへ（スマホ）
           scrollHighlightIntoView();
         });

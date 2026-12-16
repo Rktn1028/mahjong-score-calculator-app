@@ -3395,6 +3395,34 @@ test.describe('低背時アコーディオン（#92）', () => {
     expect(scroll.rowVisible).toBe(true);
   });
 
+
+  test('低背時の早見表もアコーディオンで切り替わる', async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.goto(APP_URL);
+    await page.click('#btn-dealer');
+    await page.click('#btn-ron');
+    await page.click('#fu-chips button[data-fu="30"]');
+    await page.click('#han-chips button[data-han="4"]');
+    await expect(page.locator('#low-panel-bar .low-accordion-chevron')).toHaveText('△');
+    const border = await page.evaluate(() => getComputedStyle(document.querySelector('.mode-strip')).borderTopColor);
+    expect(border).toBe('rgb(168, 154, 120)');
+
+    await page.click('.mode-seg[data-mode="table"]');
+    await expect(page.locator('.tables-area')).toBeVisible();
+    await expect(page.locator('.result')).toBeHidden();
+    await expect(page.locator('#low-display-bar')).toBeVisible();
+
+    await page.click('#low-display-bar');
+    await expect(page.locator('.result')).toBeVisible();
+    await expect(page.locator('.tables-area')).toBeHidden();
+    await expect(page.locator('#low-table-bar')).toBeVisible();
+    await expect(page.locator('#low-table-bar .low-accordion-chevron')).toHaveText('△');
+
+    await page.click('#low-table-bar');
+    await expect(page.locator('.tables-area')).toBeVisible();
+    await expect(page.locator('.result')).toBeHidden();
+  });
+
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(APP_URL);
