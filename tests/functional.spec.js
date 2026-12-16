@@ -1585,7 +1585,8 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     // 5行目（index 4）：以前はスクロールされず、セル中心が
     // ビューポートの72%あたりまで沈んでキーボードに近かった
     const row5 = await measure(4);
-    expect(row5.scrollTop).toBeGreaterThan(0);
+    // 低背圧縮（#92）でスクロールなしでも離れた位置に収まる場合があるため、
+    // スクロール量ではなく最終位置だけを見る
     expect(row5.ratio).toBeLessThanOrEqual(0.68);
     // 最終行（index 9）も同じくらいまで持ち上がる（末尾の余白で
     // スクロール量を確保している）
