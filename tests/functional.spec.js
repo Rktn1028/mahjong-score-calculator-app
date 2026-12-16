@@ -1585,7 +1585,8 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     // 5行目（index 4）：以前はスクロールされず、セル中心が
     // ビューポートの72%あたりまで沈んでキーボードに近かった
     const row5 = await measure(4);
-    expect(row5.scrollTop).toBeGreaterThan(0);
+    // 低背圧縮（#92）でスクロールなしでも離れた位置に収まる場合があるため、
+    // スクロール量ではなく最終位置だけを見る
     expect(row5.ratio).toBeLessThanOrEqual(0.68);
     // 最終行（index 9）も同じくらいまで持ち上がる（末尾の余白で
     // スクロール量を確保している）
@@ -3453,6 +3454,17 @@ test.describe('低背時アコーディオン（#92）', () => {
     expect(m.labelH).toBeLessThan(30);
     expect(m.rbLeft).toBeGreaterThanOrEqual(m.dLeft - 1);
     expect(m.rbRight).toBeLessThanOrEqual(m.dRight + 1);
+  });
+
+  test('低背時のメモ帳は上部を細くしシート行を圧縮する', async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.goto(APP_URL);
+    await page.click('.mode-seg[data-mode="score"]');
+    await expect(page.locator('#btn-breakdown')).toBeHidden();
+    await expect(page.locator('.color-switch')).toBeHidden();
+    await expect(page.locator('#btn-score-add-row')).toBeVisible();
+    const calcH = await page.evaluate(() => document.querySelector('.calculator-card').getBoundingClientRect().height);
+    expect(calcH).toBeLessThan(65);
   });
 
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {
