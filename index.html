@@ -3306,7 +3306,7 @@
       var han1TipBubble = null;
 
       // 低背時アコーディオンの状態を DOM へ反映する（Issue #92）。
-      // 表示の出し分け自体は CSS（高さ640px未満・入力モードだけ）が担い、
+      // 表示の出し分け自体は CSS（高さ640px未満の各モード）が担い、
       // 保証範囲内では data-low-view があっても何も変わらない
       function renderLowAccordion(isComplete) {
         if (!lowManual) lowView = isComplete ? "result" : "input";
