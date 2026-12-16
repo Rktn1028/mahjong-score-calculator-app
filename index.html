@@ -3286,7 +3286,14 @@
         var parts = [];
         if (state.dealer !== null) parts.push(state.dealer ? "親" : "子");
         if (state.tsumo !== null) parts.push(state.tsumo ? "ツモ" : "ロン");
-        if (state.fu !== null && (state.han === null || state.han < 5)) parts.push(state.fu + "符"); // 満貫以上は符が点数に効かないので要約から省く
+        // 満貫になる組み合わせでは符が点数に効かないので要約から省く
+        // （5翻以上、40符4翻・60符3翻などの基本点2000以上、切上げ満貫）
+        var manganSummary = state.han !== null && state.fu !== null && (
+          state.han >= 5 ||
+          state.fu * Math.pow(2, state.han + 2) >= 2000 ||
+          (state.manganKiriage && ((state.fu === 30 && state.han === 4) || (state.fu === 60 && state.han === 3)))
+        );
+        if (state.fu !== null && !manganSummary) parts.push(state.fu + "符");
         if (state.han !== null) parts.push(state.han >= 13 ? "13翻以上" : state.han + "翻");
         if (isComplete && el.scoreMain && el.scoreMain.textContent && el.scoreMain.textContent !== "―") {
           parts.push(el.scoreMain.textContent);
