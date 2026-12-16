@@ -1844,6 +1844,18 @@
         /* 枠に収めるため、必要なときだけチップの最小高さを外し、
            行の高さ（1fr）で圧縮できるようにする */
         .layout-main[data-mode="input"] .panel-input .chips button { min-height: 0; }
+        /* 保証範囲外の逃げ道（Issue #89）：高さ640px未満で収まらない
+           場合だけ、入力パネル内をスクロールできるようにする。
+           保証範囲内（高さ640px以上）の見た目・挙動は変えない */
+        @media (max-height: 639px) {
+          .layout-main[data-mode="input"] .panel-input {
+            overflow-y: auto;
+            overscroll-behavior: contain;
+          }
+          .layout-main[data-mode="input"] .panel-b { flex: 0 0 auto; }
+          .layout-main[data-mode="input"] .pad-row { flex: 0 0 auto; }
+          .layout-main[data-mode="input"] .panel-input .chips button { min-height: 2.2rem; }
+        }
         .tables-area {
           flex: 1 1 auto;
           min-height: 0;
