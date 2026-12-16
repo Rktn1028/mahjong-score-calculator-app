@@ -3411,8 +3411,11 @@ test.describe('低背時アコーディオン（#92）', () => {
     }));
     expect(chevron.text).toBe('▼');
     expect(chevron.transform).toBe('matrix(-1, 0, 0, -1, 0, 0)');
-    const border = await page.evaluate(() => getComputedStyle(document.querySelector('.mode-strip')).borderTopColor);
-    expect(border).toBe('rgb(168, 154, 120)');
+    const borders = await page.evaluate(() => ({
+      mode: getComputedStyle(document.querySelector('.mode-strip')).borderTopColor,
+      tri: getComputedStyle(document.querySelector('.tri-switch')).borderTopColor,
+    }));
+    expect(borders.mode).toBe(borders.tri);
 
     await page.click('.mode-seg[data-mode="table"]');
     await expect(page.locator('.tables-area')).toBeVisible();
@@ -3425,7 +3428,9 @@ test.describe('低背時アコーディオン（#92）', () => {
     await expect(page.locator('.color-switch')).toBeHidden();
     const rowPad = await page.evaluate(() => getComputedStyle(document.querySelector('.full-table tbody td')).paddingTop);
     expect(rowPad).toBe('4px');
-    await page.click('#low-display-bar');
+    // 要約バーは表示専用：無効化され、aria-expandedも持たない
+    await expect(page.locator('#low-display-bar')).toBeDisabled();
+    await expect(page.locator('#low-display-bar')).not.toHaveAttribute('aria-expanded', /.*/);
     await expect(page.locator('.layout-main')).toHaveAttribute('data-mode', 'table');
     await expect(page.locator('.tables-area')).toBeVisible();
   });
@@ -3479,9 +3484,7 @@ test.describe('低背時アコーディオン（#92）', () => {
     expect(Math.abs(headDiff)).toBeLessThanOrEqual(1);
     // 保証範囲へ戻すとシート内へ戻る
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(200);
-    const parent2 = await page.evaluate(() => document.querySelector('.score-toolbar').parentNode.className);
-    expect(parent2).toContain('score-area');
+    await expect.poll(async () => page.evaluate(() => document.querySelector('.score-toolbar').parentNode.className)).toContain('score-area');
   });
 
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {
