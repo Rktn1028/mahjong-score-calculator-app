@@ -3366,6 +3366,35 @@ test.describe('低背時アコーディオン（#92）', () => {
     await expect(page.locator('.panel-input')).toBeVisible();
   });
 
+
+  test('低背時の内訳は中央に置かれ、収まらなければ内訳だけスクロールできる', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.goto(APP_URL);
+    await page.click('#btn-dealer');
+    await page.click('#btn-ron');
+    await page.click('#fu-chips button[data-fu="30"]');
+    await page.click('#han-chips button[data-han="4"]');
+    const centerDiff = await page.evaluate(() => {
+      const bd = document.querySelector('#display-breakdown').getBoundingClientRect();
+      const mid = document.querySelector('.display-middle').getBoundingClientRect();
+      return Math.abs((bd.top + bd.height / 2) - (mid.top + mid.height / 2));
+    });
+    expect(centerDiff).toBeLessThan(2);
+
+    await page.setViewportSize({ width: 667, height: 300 });
+    const scroll = await page.evaluate(() => {
+      const bd = document.querySelector('#display-breakdown');
+      const before = bd.scrollHeight > bd.clientHeight && getComputedStyle(bd).overflowY === 'auto';
+      const rowEl = document.querySelector('#bd-rows tr:last-child');
+      bd.scrollTop += rowEl.getBoundingClientRect().top - bd.getBoundingClientRect().top;
+      const row = rowEl.getBoundingClientRect();
+      const box = bd.getBoundingClientRect();
+      return { before, rowVisible: row.bottom <= box.bottom + 1 && row.top >= box.top - 1 };
+    });
+    expect(scroll.before).toBe(true);
+    expect(scroll.rowVisible).toBe(true);
+  });
+
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(APP_URL);

@@ -1900,6 +1900,24 @@
             flex: 1 1 auto;
             min-height: 0;
           }
+          /* 低背時の内訳（Issue #92 QA）：ディスプレイ中央に置き、
+             収まらない場合は内訳エリアだけスクロールできるようにする */
+          .layout-main[data-mode="input"][data-low-view="result"] .display-middle {
+            align-items: stretch;
+            overflow: hidden;
+          }
+          .layout-main[data-mode="input"][data-low-view="result"] .display-breakdown {
+            position: relative;
+            top: auto;
+            left: auto;
+            right: auto;
+            align-self: center;
+            flex: 1 1 auto;
+            min-width: 0;
+            max-height: 100%;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+          }
           /* おみくじ表示中は、畳まれていてもディスプレイを展開する */
           body.egg-on .layout-main[data-mode="input"] .result { display: flex; }
           body.egg-on .layout-main[data-mode="input"] .panel-input,
