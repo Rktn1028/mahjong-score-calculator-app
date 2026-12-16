@@ -3396,7 +3396,7 @@ test.describe('低背時アコーディオン（#92）', () => {
   });
 
 
-  test('低背時の早見表は表を常時表示しディスプレイは要約バー固定', async ({ page }) => {
+  test('低背時の早見表は表を常時表示し上部を統合ツールバーにする', async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 375 });
     await page.goto(APP_URL);
     await page.click('#btn-dealer');
@@ -3419,10 +3419,14 @@ test.describe('低背時アコーディオン（#92）', () => {
     await expect(page.locator('#low-display-bar')).toBeVisible();
     await expect(page.locator('#low-display-summary')).toContainText('12,000点');
 
-    // 要約バーを押すと入力モードの結果表示へ移る（表が消える状態は作らない）
+    // 要約バーはあくまで要約で、押しても遷移しない。内訳・筐体カラーは畳む
+    await expect(page.locator('#btn-breakdown')).toBeHidden();
+    await expect(page.locator('.color-switch')).toBeHidden();
+    const rowPad = await page.evaluate(() => getComputedStyle(document.querySelector('.full-table tbody td')).paddingTop);
+    expect(rowPad).toBe('4px');
     await page.click('#low-display-bar');
-    await expect(page.locator('.layout-main')).toHaveAttribute('data-mode', 'input');
-    await expect(page.locator('.result')).toBeVisible();
+    await expect(page.locator('.layout-main')).toHaveAttribute('data-mode', 'table');
+    await expect(page.locator('.tables-area')).toBeVisible();
   });
 
   test('保証範囲内ではバーが出ず従来表示のまま', async ({ page }) => {

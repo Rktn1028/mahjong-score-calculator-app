@@ -1922,9 +1922,49 @@
             overflow-y: auto;
             overscroll-behavior: contain;
           }
-          /* 早見表モードではディスプレイは結果要約バー固定で、表は常時表示。
-             バーを押すと入力モードの結果表示へ移るため、開閉の矢印は出さない */
-          .layout-main[data-mode="table"] .low-accordion-bar--display .low-accordion-chevron { visibility: hidden; }
+          /* 早見表モードでは表を常時表示し、上部は要約と計器パネルを
+             細いツールバーに統合する（Issue #92 QA）。要約はあくまで要約で
+             役名は入れず、押しても遷移しない。内訳・筐体カラーは畳む */
+          .layout-main[data-mode="table"] .calculator-card {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: stretch;
+            gap: 6px;
+            padding: 6px;
+            margin-bottom: 8px;
+          }
+          .layout-main[data-mode="table"] .panel-a { display: contents; }
+          .layout-main[data-mode="table"] .mode-strip { order: 1; flex: 0 0 15rem; }
+          .layout-main[data-mode="table"] .mode-seg { min-height: 38px; padding: 7px 4px; font-size: .88rem; letter-spacing: 0; }
+          .layout-main[data-mode="table"] .low-accordion-bar--display {
+            order: 2;
+            flex: 1 1 12rem;
+            width: auto;
+            min-height: 38px;
+            padding: .35rem .6rem;
+            cursor: default;
+          }
+          .layout-main[data-mode="table"] .low-accordion-bar--display > span:first-child,
+          .layout-main[data-mode="table"] .low-accordion-bar--display .low-accordion-chevron { display: none; }
+          .layout-main[data-mode="table"] .low-accordion-summary {
+            flex: 1;
+            text-align: center;
+            font-size: clamp(.82rem, 3.6vw, .95rem);
+          }
+          .layout-main[data-mode="table"] #btn-breakdown,
+          .layout-main[data-mode="table"] .color-switch { display: none; }
+          .layout-main[data-mode="table"] .clear-btn { order: 3; }
+          @media (max-width: 559px) {
+            .layout-main[data-mode="table"] .low-accordion-bar--display { order: 0; flex: 1 1 100%; }
+            .layout-main[data-mode="table"] .mode-strip { flex: 1 1 auto; }
+          }
+          /* 低背の早見表では表の各行を少し圧縮する（見出しは固定位置の
+             基準なので変えない） */
+          .layout-main[data-mode="table"] .full-table tbody td {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            line-height: 1.25;
+          }
           /* おみくじ表示中は、畳まれていてもディスプレイを展開する */
           body.egg-on .layout-main[data-mode="input"] .result { display: flex; }
           body.egg-on .layout-main[data-mode="input"] .panel-input,
@@ -3215,11 +3255,7 @@
       }
       if (el.lowDisplayBar) {
         el.lowDisplayBar.addEventListener("click", function () {
-          if (state.mode === "table") {
-            state.mode = "input"; lowManual = false;
-            renderMode(); render();
-            return;
-          }
+          if (state.mode === "table") return; // 要約バーは遷移しない
           lowView = "result"; lowManual = true;
           renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
         });
