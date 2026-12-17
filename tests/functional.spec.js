@@ -3905,3 +3905,167 @@ test.describe('実物寄せルック（#57）', () => {
   });
 
 });
+
+test.describe('早見表の全セル照合（#110）', () => {
+  // 期待値は groups.json の536パターン（切上げOFF）から導く。
+  // アプリの計算ロジックは使わない。論理的にあり得ない組み合わせ
+  // （20符ロン、20/25/110符×1翻）は「—」が正しい表記。
+  const groups = JSON.parse(fs.readFileSync(new URL('./groups.json', import.meta.url), 'utf8'));
+  const cases = Object.values(groups).flat();
+  const find = (dealer, tsumo, fu, han) =>
+    cases.find((c) => c.dealer === dealer && c.tsumo === tsumo && c.fu === fu && c.han === han);
+
+  function expectedCell(dealer, fu, han) {
+    if (han === 1 && [20, 25, 110].includes(fu)) return { ron: '—', tsumo: null };
+    const ronCase = find(dealer, false, fu, han);
+    const tsumoCase = find(dealer, true, fu, han);
+    // 20符は平和ツモのみ。ロンでは30符になるためロン側は「—」
+    const ron = fu === 20 ? '—' : (ronCase.name === '満貫' ? '満貫' : fmt(ronCase.total));
+    const tsumo = dealer
+      ? `(${fmt(tsumoCase.each)})`
+      : `(${fmt(tsumoCase.fromChild)}/${fmt(tsumoCase.fromDealer)})`;
+    return { ron, tsumo };
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      try { localStorage.setItem('msc.kiriage', '0'); } catch (e) { /* noop */ }
+    });
+    await page.goto(APP_URL);
+  });
+
+  test('早見表4の全セル（広い表・分割表）が期待値と一致する', async ({ page }) => {
+    const actual = await page.evaluate(() => {
+      const cell = (td) => ({
+        ron: td.querySelector('.ron')?.textContent.trim() ?? td.querySelector('.none')?.textContent.trim() ?? null,
+        tsumo: td.querySelector('.tsumo')?.textContent.trim() ?? null,
+      });
+      const wide = [...document.querySelectorAll('#panel-table4 .score-wide tbody tr')].map((tr) => ({
+        fu: parseInt(tr.querySelector('.fu-cell').textContent, 10),
+        dealer: [3, 2, 1, 0].map((i) => cell(tr.children[i])), // 列は4翻→1翻
+        child: [5, 6, 7, 8].map((i) => cell(tr.children[i])),
+      }));
+      const split = [...document.querySelectorAll('#panel-table4 .score-split .full-table')].map((table) => ({
+        side: table.querySelector('.band-head').textContent.trim(),
+        rows: [...table.querySelectorAll('tbody tr')].map((tr) => ({
+          fu: parseInt(tr.querySelector('.fu-cell').textContent, 10),
+          cells: [1, 2, 3, 4].map((i) => cell(tr.children[i])),
+        })),
+      }));
+      return { wide, split };
+    });
+
+    const mismatches = [];
+    const check = (where, dealer, fu, han, got) => {
+      const want = expectedCell(dealer, fu, han);
+      if (got.ron !== want.ron || got.tsumo !== want.tsumo) {
+        mismatches.push(`${where} ${dealer ? '親' : '子'} ${fu}符${han}翻: 表示=${JSON.stringify(got)} 期待=${JSON.stringify(want)}`);
+      }
+    };
+    for (const row of actual.wide) {
+      row.dealer.forEach((got, i) => check('広い表', true, row.fu, i + 1, got));
+      row.child.forEach((got, i) => check('広い表', false, row.fu, i + 1, got));
+    }
+    for (const table of actual.split) {
+      const dealer = table.side === '親';
+      for (const row of table.rows) {
+        row.cells.forEach((got, i) => check('分割表', dealer, row.fu, i + 1, got));
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  test('早見表5の全セル（広い表・分割表）が期待値と一致する', async ({ page }) => {
+    const actual = await page.evaluate(() => {
+      const cell = (td) => ({
+        ron: td.querySelector('.ron')?.textContent.trim() ?? null,
+        tsumo: td.querySelector('.tsumo')?.textContent.trim() ?? null,
+      });
+      const wide = [...document.querySelectorAll('#panel-table5 .score-wide tbody tr')].map((tr) => ({
+        name: tr.querySelector('.fu-cell').textContent.trim(),
+        dealer: cell(tr.children[0]),
+        child: cell(tr.children[2]),
+      }));
+      const split = [...document.querySelectorAll('#panel-table5 .score-split .full-table')].map((table) => ({
+        side: table.querySelector('.band-head').textContent.trim(),
+        rows: [...table.querySelectorAll('tbody tr')].map((tr) => ({
+          name: tr.querySelector('.fu-cell').textContent.trim(),
+          ron: tr.children[1].textContent.trim(),
+          tsumo: tr.children[2].textContent.trim(),
+        })),
+      }));
+      return { wide, split };
+    });
+
+    // 役名ごとの代表翻（満貫5・跳満6・倍満8・三倍満11・数え役満13）で
+    // groups.json から期待値を引く。符は30符で代表させる。
+    const hanOf = { '満貫': 5, '跳満': 6, '倍満': 8, '三倍満': 11, '数え役満': 13 };
+    const mismatches = [];
+    for (const row of actual.wide) {
+      const han = hanOf[row.name];
+      const dRon = find(true, false, 30, han);
+      const dTsumo = find(true, true, 30, han);
+      const cRon = find(false, false, 30, han);
+      const cTsumo = find(false, true, 30, han);
+      const wantDealer = { ron: fmt(dRon.total), tsumo: `(${fmt(dTsumo.each)})` };
+      const wantChild = { ron: fmt(cRon.total), tsumo: `(${fmt(cTsumo.fromChild)}/${fmt(cTsumo.fromDealer)})` };
+      if (JSON.stringify(row.dealer) !== JSON.stringify(wantDealer)) {
+        mismatches.push(`広い表 親 ${row.name}: 表示=${JSON.stringify(row.dealer)} 期待=${JSON.stringify(wantDealer)}`);
+      }
+      if (JSON.stringify(row.child) !== JSON.stringify(wantChild)) {
+        mismatches.push(`広い表 子 ${row.name}: 表示=${JSON.stringify(row.child)} 期待=${JSON.stringify(wantChild)}`);
+      }
+    }
+    for (const table of actual.split) {
+      const dealer = table.side === '親';
+      for (const row of table.rows) {
+        const han = hanOf[row.name];
+        const ronCase = find(dealer, false, 30, han);
+        const tsumoCase = find(dealer, true, 30, han);
+        const wantRon = fmt(ronCase.total);
+        const wantTsumo = dealer
+          ? `${fmt(tsumoCase.each)}オール`
+          : `${fmt(tsumoCase.fromChild)}/${fmt(tsumoCase.fromDealer)}`;
+        if (row.ron !== wantRon || row.tsumo !== wantTsumo) {
+          mismatches.push(`分割表 ${table.side} ${row.name}: 表示=${row.ron}/${row.tsumo} 期待=${wantRon}/${wantTsumo}`);
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+});
+
+test.describe('内訳の矢印タグ表示条件（#110）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(APP_URL);
+  });
+
+  test('満貫頭打ち（40符4翻）では矢印と「上限」タグが出る', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 40, han: 4 });
+    await expect(page.locator('#bd-common')).toContainText('2,560 → 2,000');
+    await expect(page.locator('#bd-common .bd-tag')).toHaveText('上限');
+  });
+
+  test('切上げ満貫（30符4翻・切上げON）では矢印と「満貫切上げ」タグが出る', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 4 });
+    await expect(page.locator('#mangan-btn-text')).toHaveText('ON');
+    await expect(page.locator('#bd-common')).toContainText('1,920 → 2,000');
+    await expect(page.locator('#bd-common .bd-tag')).toHaveText('満貫切上げ');
+  });
+
+  test('通常の点数（30符3翻）では矢印もタグも出ない', async ({ page }) => {
+    await select(page, { dealer: false, tsumo: false, fu: 30, han: 3 });
+    await expect(page.locator('#bd-common')).toContainText('基本点: 30 × 2(3+2) = 960');
+    await expect(page.locator('#bd-common')).not.toContainText('→');
+    await expect(page.locator('#bd-common .bd-tag')).toHaveCount(0);
+  });
+});
+
+test.describe('メモ帳の初期状態（#110）', () => {
+  test('初期状態の順位は全員「―」である', async ({ page }) => {
+    await page.goto(APP_URL);
+    for (let p = 0; p < 4; p++) {
+      await expect(page.locator(`#score-rank-${p}`)).toHaveText('―');
+    }
+  });
+});
