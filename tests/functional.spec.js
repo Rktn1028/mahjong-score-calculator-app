@@ -4297,3 +4297,16 @@ test.describe('ファビコン（Dev/Prod切替）', () => {
     await expect(page.locator('#apple-touch-icon')).toHaveAttribute('href', 'https://github.com/Rktn1028.png');
   });
 });
+
+test.describe('OGP（リンクプレビュー）', () => {
+  test('OGPメタタグが揃っている', async ({ page }) => {
+    await page.goto(APP_URL);
+    const meta = async (sel) => page.locator(sel).getAttribute('content');
+    expect(await meta('meta[property="og:title"]')).toBe('麻雀の点数計算アプリ');
+    expect(await meta('meta[property="og:description"]')).toBe('麻雀の点数を符と翻数から計算するアプリ');
+    expect(await meta('meta[property="og:type"]')).toBe('website');
+    expect(await meta('meta[property="og:url"]')).toBe('https://rktn1028.github.io/mahjong-score-calculator/');
+    expect(await meta('meta[property="og:image"]')).toBe('https://rktn1028.github.io/mahjong-score-calculator/ogp.png');
+    expect(await meta('meta[name="twitter:card"]')).toBe('summary_large_image');
+  });
+});
