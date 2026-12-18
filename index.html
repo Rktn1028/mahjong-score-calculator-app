@@ -352,7 +352,8 @@
         box-shadow: none;
       }
       .tri-switch.is-locked .ts-label { color: var(--chip-locked-ink); }
-      .tri-switch .ts-side:disabled { cursor: not-allowed; }
+      .tri-switch .ts-side:disabled { cursor: not-allowed; opacity: 0.45; filter: grayscale(0.7); }
+      .tri-switch .ts-side:disabled[aria-pressed="true"] { opacity: 1; filter: none; }
       .tri-switch .ts-side:disabled .ts-label { color: var(--chip-locked-ink); }
       /* 満貫切上げスイッチ：2段組み（上＝ラベル、下＝トラック＋ON/OFF）
          でコンパクトな幅に収める。ONでトラックと状態文字が緑になる。
@@ -435,6 +436,8 @@
       .chips .chip-tip button { flex: 1 1 auto; width: 100%; }
       .chips button small { font-size: 0.72rem; font-weight: 500; }
       .chips button[aria-pressed="true"] {
+        opacity: 1;
+        filter: none;
         background: var(--selected-bg);
         border-color: var(--selected-bg);
         color: var(--selected-ink);
@@ -446,6 +449,10 @@
          影なしで、平たく「沈んで」見えるようにする。
          ダークモードではロック側をカードより暗く落として同じ差を作る */
       .chips button:disabled {
+        /* おみくじ表示中と同じグレーアウトで、もっと押せなさそうに
+           見せる（Issue #117・2-1） */
+        opacity: 0.45;
+        filter: grayscale(0.7);
         background: var(--chip-locked-bg);
         color: var(--chip-locked-ink);
         border-color: var(--chip-locked-border);
@@ -869,7 +876,7 @@
       }
       .score-sheet-table .score-name { font-weight: 700; }
       .score-comfort-spacer { height: 0; }
-      .score-sheet-table .score-cell { font-variant-numeric: tabular-nums; }
+      .score-sheet-table .score-cell { font-variant-numeric: tabular-nums; font-size: 1rem; }
       @media (max-width: 760px) {
         .score-sheet-table th, .score-sheet-table td { padding: 3px 1px; }
         .score-sheet-table input { min-height: 1.8rem; padding: 3px 1px; font-size: 0.78rem; }
@@ -879,6 +886,7 @@
            収まる文字サイズにする（はみ出すと sticky の継ぎ目がずれる） */
         .score-sheet-table thead .score-total,
         .score-sheet-table thead .score-rank { font-size: 0.8rem; }
+        /* スコア欄はiOS自動拡大防止のため16pxを維持する（合計・順位とは字面をそろえる） */
         /* 固定見出しの高さもスマホの密度に合わせて詰める
            （高さの変数を差し替えるだけ。固定位置は変数から
            自動で導かれる。Issue #49） */
@@ -941,6 +949,11 @@
         white-space: nowrap;
       }
       .score-tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      /* 押したら凹んで離すと戻る（Issue #117・A-5） */
+      .score-tool-btn:active:not(:disabled), .score-row-del:active:not(:disabled) {
+        transform: translateY(2px);
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
+      }
       .score-tool-clear {
         background: var(--clear-bg);
         color: var(--clear-ink);
@@ -1088,6 +1101,25 @@
         body.printing-sheet .score-sheet-table thead th,
         body.printing-sheet .score-sheet-table thead td {
           position: static !important;
+        }
+        /* PDFの罫線を実機表示に寄せる（Issue #117・5-3）：
+           外枠は枠色、内側は薄線、見出し下は枠色で引く */
+        body.printing-sheet .score-sheet-table {
+          border-left: 1.5px solid var(--frame);
+          border-right: 1.5px solid var(--frame);
+          border-bottom: 1.5px solid var(--frame);
+        }
+        body.printing-sheet .score-sheet-table th,
+        body.printing-sheet .score-sheet-table td {
+          border-right: 1px solid var(--line);
+          border-bottom: 1px solid var(--line);
+        }
+        body.printing-sheet .score-sheet-table thead .score-head-names th {
+          border-top: 1.5px solid var(--frame);
+        }
+        body.printing-sheet .score-sheet-table thead .score-head-rank th,
+        body.printing-sheet .score-sheet-table thead .score-head-rank td {
+          border-bottom: 1.5px solid var(--frame);
         }
       }
       /* ===== モード切替による表示の出し分け（Issue #15） =====
@@ -1555,6 +1587,7 @@
       }
       .full-table .ron {
         display: block;
+        white-space: nowrap;
         font-weight: 700;
         font-size: 1.08rem;
         color: var(--table-num);
@@ -1822,6 +1855,9 @@
            ツモだけ少し小さくし、セルの左右の余白も詰めて1行に収める */
         .full-table th, .full-table td { padding-left: 2px; padding-right: 2px; }
         .full-table .tsumo { font-size: 0.56rem; }
+        /* 狭幅で親の数え役満ツモ「16,000オール」が2段にならないよう
+           表5の数字を詰める（Issue #117・3-2） */
+        #panel-table5 .full-table .ron { font-size: 0.92rem; letter-spacing: -0.03em; }
       }
 
       /* ===== スマホ専用（幅760px以下）：案A＝カード1を詰めてカード1＋2をファーストビューに収める =====
@@ -2367,8 +2403,19 @@
          既定名「プレイヤー1」の数字がスマホ幅で見切れるため小さくする
          （0.82emでは数pxはみ出したので 0.7em で収める） */
       body.real-look .score-sheet-table input.score-name {
-        font-size: 0.7em;
-        letter-spacing: 0;
+        font-size: 1rem;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        padding-left: 0;
+        padding-right: 0;
+      }
+      @media (max-width: 760px) {
+        /* 狭幅スマホで既定名「プレイヤー1」の最後の数字が
+           見切れない大きさ（Issue #117・A-4） */
+        body.real-look .score-sheet-table input.score-name {
+          font-size: 0.68rem;
+          letter-spacing: -0.08em;
+        }
       }
       /* Clear が無効なとき（スマホでスコアシート表示中など）は、
          オレンジを消してグレーアウトして見せる
@@ -3386,6 +3433,10 @@
         el.lowPanelBar.addEventListener("click", function () {
           lowView = "input"; lowManual = true;
           renderLowAccordion(state.dealer !== null && state.tsumo !== null && state.han !== null && state.fu !== null);
+          // 再度開いたときは計算パネルの最上部から見せる
+          // （Issue #117・A-1）
+          var panelInput = document.querySelector(".panel-input");
+          if (panelInput) panelInput.scrollTop = 0;
         });
       }
 
@@ -3789,7 +3840,21 @@
           if (!del) return;
           var tr = del.closest("tr");
           if (!tr) return;
-          removeScoreRow(Array.prototype.indexOf.call(scoreRowsEl.children, tr));
+          var index = Array.prototype.indexOf.call(scoreRowsEl.children, tr);
+          // スコアが入っている行は確認してから消す（Issue #117・A-5）
+          var hasScore = scoreCellInputs[index] && scoreCellInputs[index].some(function (input) {
+            return /[0-9]/.test(input.value);
+          });
+          if (!hasScore) { removeScoreRow(index); return; }
+          openSheetDialog({
+            title: (index + 1) + "局目を削除しますか？",
+            text: "この行にはスコアが入っています。削除すると元に戻せません。",
+            options: [{
+              label: "削除する",
+              danger: true,
+              onSelect: function () { removeScoreRow(index); closeSheetDialog(); }
+            }]
+          }, del);
         });
       }
 
@@ -3909,7 +3974,9 @@
           var max = Math.max.apply(null, vals);
           rowInputs.forEach(function (input, p) {
             var td = input.parentElement;
-            if (td) td.classList.toggle("score-first", rowHas && vals[p] === max);
+            // 最大値が0の行（最初に0を入力した等）は誰も光らせない
+            // （Issue #117・A-5。空欄も0として数えるため全員光っていた）
+            if (td) td.classList.toggle("score-first", rowHas && max !== 0 && vals[p] === max);
           });
         });
       }
@@ -3989,6 +4056,55 @@
           }
         });
         updateScoreSheet();
+        // スコア入力中に別のセルを押したら、入力モードへ移らず
+        // まずフォーカスアウトだけする（Issue #117・A-3。スマホでは
+        // キーボードが閉じる）。もう一度押せばそのセルに入力できる
+        var sheetTableEl = scoreRowsEl.closest("table");
+        if (sheetTableEl) {
+          sheetTableEl.addEventListener("pointerdown", function (e) {
+            var target = e.target;
+            var isField = target && target.classList &&
+              (target.classList.contains("score-cell") || target.classList.contains("score-name"));
+            var active = document.activeElement;
+            var activeIsField = active && active.classList &&
+              (active.classList.contains("score-cell") || active.classList.contains("score-name"));
+            if (isField && activeIsField && target !== active) {
+              e.preventDefault();
+              active.blur();
+            }
+          }, true);
+          // プレイヤー名のキー操作をスコア入力と合わせる
+          // （Issue #117・A-2）：Enter/Escで終了、矢印で移動
+          sheetTableEl.addEventListener("keydown", function (e) {
+            var input = e.target;
+            if (!input.classList || !input.classList.contains("score-name")) return;
+            if (e.key === "Enter" || e.key === "Escape") {
+              e.preventDefault();
+              input.blur();
+              return;
+            }
+            var p = parseInt(input.getAttribute("data-player"), 10);
+            var next = null;
+            if (e.key === "ArrowLeft" && p > 0) next = document.getElementById("score-name-" + (p - 1));
+            if (e.key === "ArrowRight" && p < SCORE_PLAYERS - 1) next = document.getElementById("score-name-" + (p + 1));
+            if (e.key === "ArrowDown" && scoreCellInputs[0]) next = scoreCellInputs[0][p];
+            if (next) {
+              e.preventDefault();
+              next.focus();
+              if (next.select) next.select();
+            }
+          });
+        }
+        // Tabでフォーカスできるボタン類もEscでフォーカスアウト
+        // できるようにする（Issue #117・A-2）
+        document.addEventListener("keydown", function (e) {
+          if (e.key !== "Escape") return;
+          var active = document.activeElement;
+          if (active && active.tagName === "BUTTON" &&
+              active.closest && (active.closest(".score-area") || active.closest(".score-toolbar"))) {
+            active.blur();
+          }
+        });
       }
 
       // ============================================================
@@ -4365,11 +4481,11 @@
           drawRow(row, rowH * (1 + headRows.length + r), {
             bg: function (c) {
               if (c === 0) return headDeep;
-              return rowHas && vals[c - 1] === max ? highlightSoft : "#ffffff";
+              return rowHas && max !== 0 && vals[c - 1] === max ? highlightSoft : "#ffffff";
             },
             fg: function () { return "#1c2a21"; },
             font: function (c) {
-              var isFirst = c > 0 && rowHas && vals[c - 1] === max;
+              var isFirst = c > 0 && rowHas && max !== 0 && vals[c - 1] === max;
               return (isFirst ? "900 " : "") + "13px sans-serif";
             }
           });
