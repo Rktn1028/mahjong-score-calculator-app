@@ -80,6 +80,11 @@
         line-height: 1.6;
       }
       button { font-family: inherit; cursor: pointer; }
+      /* iOS Safari のダブルタップズーム抑止（Issue #116）：ボタン類だけ
+         manipulation にし、連打（Clr連打のおみくじ、筐体カラー切替）で
+         画面拡大にならないようにする。ページ全体の拡大禁止
+         （user-scalable=no）はアクセシビリティのため使わない */
+      button { touch-action: manipulation; }
 
       .wrap {
         max-width: 1040px;
@@ -519,22 +524,29 @@
          QA・1件目）。下側に出し、横はボタンの中央にそろえる
          （右端そろえだと、Export／Clear が右に並ぶ分だけ吹き出しが
          画面左端からはみ出すため） */
+      /* 中央そろえだと、低背時にツールバーが上部左へ移った際
+         吹き出し左端が画面外へ出た（Issue #116）。ボタンの左端に
+         そろえて右へ広げれば、低背・狭幅・PCのいずれでも画面内に
+         収まる。重なり順も固定見出し（z-index 7）より上にする */
+      .chip-tip.tip-below { z-index: 40; }
+      /* 低背メモ帳ではツールバーが電卓カード側へ移るため、吹き出しが
+         下のシートカードに食われないようカード自体の重なりを上げる */
+      .layout-main[data-mode="score"] .calculator-card { position: relative; z-index: 40; }
       .chip-tip.tip-below .tip-bubble {
         bottom: auto;
         top: calc(100% + 9px);
-        left: 50%;
-        transform: translate(-50%, -4px);
+        left: 0;
+        transform: translateY(-4px);
       }
       .chip-tip.tip-below .tip-bubble::after {
         top: auto;
         bottom: 100%;
-        left: 50%;
-        margin-left: -6px;
+        left: 22px;
         border-top: none;
         border-bottom: 6px solid var(--ink);
       }
       .chip-tip.tip-below.tip-active:hover .tip-bubble {
-        transform: translate(-50%, 0);
+        transform: translateY(0);
       }
       @media (prefers-reduced-motion: reduce) {
         .tip-bubble { transition: none; }
@@ -683,6 +695,11 @@
            余白を詰め、セグメントの文言が欠けないようにする */
         .panel-a { gap: .25rem; }
         .mode-seg { min-height: 2.1rem; padding: 4px 2px; font-size: 0.66rem; letter-spacing: -0.02em; }
+      }
+      @media (max-width: 400px) {
+        /* 狭幅では計器ボタンの3文字が欠けた（Issue #116）。
+           保証幅360pxで「早見表」「メモ帳」が収まる大きさまで詰める */
+        .mode-seg { padding: 4px 0; font-size: 0.55rem; letter-spacing: -0.04em; }
       }
       /* スコアシート用エリア（Issue #15でモード切替の枠を用意し、
          中身は Issue #17 で実装） */
@@ -1042,6 +1059,20 @@
         body.printing-sheet .score-toolbar,
         body.printing-sheet .score-row-del { display: none !important; }
         body.printing-sheet .score-area { display: block !important; }
+        /* 行が増えて内部スクロールしていても、シート全体を印刷する
+           （Issue #116）：PC配置の absolute＋overflow-y:auto が
+           印刷時にも効いて、スクロール位置の分だけしか出なかった。
+           印刷では配置とスクロールを解除して全量を流す */
+        body.printing-sheet .layout-main { display: block !important; }
+        body.printing-sheet .wrap { max-width: none; height: auto; overflow: visible; }
+        body.printing-sheet .score-area {
+          position: static !important;
+          overflow: visible !important;
+          max-height: none !important;
+          height: auto !important;
+          width: auto !important;
+        }
+        body.printing-sheet .score-sheet-table tr { break-inside: avoid; }
         /* PDFでも画面どおりの色を出す（Issue #42・2.10）：背景色は
            印刷の既定で落ちるため、シートの色をそのまま出すよう指定する */
         body.printing-sheet .score-area,
@@ -3146,6 +3177,11 @@
       // 100点単位に切り上げる。
       // ============================================================
 
+      // iOS Safari では touchstart のリスナーが無いと :active が
+      // 効かず、ボタンの凹みが出ない（Issue #116）。何もしない
+      // passive リスナーを置いて :active を有効化する
+      document.addEventListener("touchstart", function () {}, { passive: true });
+
       // ---- 選択肢の定義 ----
       var HAN_LIST = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
       var FU_LIST = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
@@ -4170,15 +4206,17 @@
         var totals = scoreTotals();
         var lines = [];
         lines.push([""].concat(names).map(csvEscape).join(","));
+        // 合計・順位は画面（見出し3行）と同じくプレイヤー名の
+        // すぐ下に置く（Issue #116：以前は最下部にあった）
+        lines.push(["合計"].concat(totals.map(formatScoreTenths)).map(csvEscape).join(","));
+        var hasAny = scoreHasAnyValue();
+        var ranks = totals.map(function (_, p) { return scoreRankLabel(totals, p, hasAny); });
+        lines.push(["順位"].concat(ranks).map(csvEscape).join(","));
         scoreCellInputs.forEach(function (rowInputs, r) {
           var row = [(r + 1) + "局目"];
           rowInputs.forEach(function (input) { row.push(input.value); });
           lines.push(row.map(csvEscape).join(","));
         });
-        lines.push(["合計"].concat(totals.map(formatScoreTenths)).map(csvEscape).join(","));
-        var hasAny = scoreHasAnyValue();
-        var ranks = totals.map(function (_, p) { return scoreRankLabel(totals, p, hasAny); });
-        lines.push(["順位"].concat(ranks).map(csvEscape).join(","));
         return "\uFEFF" + lines.join("\r\n");
       }
       function exportScoreCsv() {
@@ -4452,13 +4490,32 @@
           var cellRect = el.getBoundingClientRect();
           if (headBottom && cellRect.top < headBottom + 2) {
             scoreAreaEl.scrollTop -= headBottom + 2 - cellRect.top;
+            cellRect = el.getBoundingClientRect();
+          }
+          // 最終行などでセルの下端がキーボードの裏に残っていたら、
+          // 見える位置まで追加で持ち上げる（Issue #116：iOSでは
+          // キーボード表示のタイミングで選択行が見切れた）。
+          // 末尾余白が足りなければ先に足してからスクロールする
+          var vvBottom = vv.offsetTop + vv.height;
+          if (cellRect.bottom > vvBottom - 8) {
+            var extra = cellRect.bottom - (vvBottom - 8);
+            if (comfortPad !== null) {
+              comfortPad += extra;
+              scoreAreaEl.style.paddingBottom = comfortPad + "px";
+            }
+            scoreAreaEl.scrollTop += extra;
           }
         };
         var scheduleScoreComfortScroll = function () {
           var token = ++comfortScrollToken;
-          setTimeout(function () {
-            if (token === comfortScrollToken) adjustScoreCellComfort();
-          }, 450);
+          // キーボードのアニメーション完了時期は端末で違うため、
+          // 1回だけでなく数回に分けて合わせ直す（Issue #116）。
+          // 途中で別のセルへ移ったら古い予約は捨てる
+          [120, 300, 550, 900].forEach(function (ms) {
+            setTimeout(function () {
+              if (token === comfortScrollToken) adjustScoreCellComfort();
+            }, ms);
+          });
         };
         if (window.visualViewport) {
           window.visualViewport.addEventListener("resize", function () {
