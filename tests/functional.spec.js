@@ -4256,3 +4256,17 @@ test.describe('v1.0.0判定テスト要望対応（#117）', () => {
     expect(highlighted).toBe(0);
   });
 });
+
+test.describe('ファビコン（Dev/Prod切替）', () => {
+  test('パスでDevは和葉、ProdはKTNのGitHubアイコンになる', async ({ page }) => {
+    const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    await page.route('https://example.test/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: html }));
+    await page.goto('https://example.test/mahjong-score-calculator-app/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#favicon')).toHaveAttribute('href', 'https://github.com/alwayskazuhamuse-boop.png');
+    await expect(page.locator('#apple-touch-icon')).toHaveAttribute('href', 'https://github.com/alwayskazuhamuse-boop.png');
+    await page.goto('https://example.test/mahjong-score-calculator/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#favicon')).toHaveAttribute('href', 'https://github.com/Rktn1028.png');
+    await expect(page.locator('#apple-touch-icon')).toHaveAttribute('href', 'https://github.com/Rktn1028.png');
+  });
+});

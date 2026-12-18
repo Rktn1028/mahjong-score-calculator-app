@@ -4,7 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" id="favicon" href="data:," />
+    <link rel="apple-touch-icon" id="apple-touch-icon" href="data:," />
+    <script>
+      // ファビコン: Dev（-app付きパス）は和葉、ProdはKTNのGitHubアイコン。
+      // ProdはDevのindex.htmlコピー運用のため、1ファイルのままパスで切り替える。
+      (function () {
+        var isDev = location.pathname.indexOf('mahjong-score-calculator-app') !== -1;
+        var icon = isDev
+          ? 'https://github.com/alwayskazuhamuse-boop.png'
+          : 'https://github.com/Rktn1028.png';
+        document.getElementById('favicon').href = icon;
+        document.getElementById('apple-touch-icon').href = icon;
+      })();
+    </script>
     <title>麻雀の点数計算アプリ</title>
     <meta name="application-name" content="麻雀の点数計算アプリ" />
     <meta name="apple-mobile-web-app-title" content="麻雀の点数計算アプリ" />
