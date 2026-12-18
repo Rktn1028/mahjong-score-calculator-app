@@ -1363,6 +1363,9 @@ test.describe('スコアシート（#17 追加メモ）', () => {
     await expect(page.locator('#score-total-0')).toHaveText('+60.0');
     // 2局目（真ん中）を削除する
     await page.locator('#score-rows tr').nth(1).locator('.score-row-del').click();
+    // スコアが入っている行は確認ダイアログが出る（Issue #117・A-5）
+    await expect(page.locator('#sheet-dialog-title')).toHaveText('2局目を削除しますか？');
+    await option(page, '削除する').click();
     await expect(page.locator('#score-rows tr')).toHaveCount(9);
     await expect(page.locator('#score-rows tr').nth(1).locator('.score-row-label')).toHaveText('2局目');
     // 表示は小数第1位の形にそろう（Issue #42・2.8）
@@ -1572,6 +1575,9 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     await expect.poll(() => page.evaluate(() => window.visualViewport.height)).toBe(420);
     const measure = async (row) => {
       await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
+      // 入力中に別セルを押すとフォーカスアウトだけになる（#117・A-3）ため、
+      // 先にフォーカスを外してから対象セルを押す
+      await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
       await page.locator(`.score-cell[data-row="${row}"][data-player="0"]`).click();
       await page.waitForTimeout(900);
       return page.evaluate((r) => {
@@ -4153,5 +4159,100 @@ test.describe('v1.0.0判定テスト不具合修正（#116）', () => {
     await expect.poll(() => page.evaluate(() =>
       document.getElementById('score-comfort-spacer').offsetHeight),
       { timeout: 3000 }).toBeGreaterThan(0);
+  });
+});
+
+test.describe('v1.0.0判定テスト要望対応（#117）', () => {
+  const cell = (page, row, player) =>
+    page.locator(`.score-cell[data-row="${row}"][data-player="${player}"]`);
+
+  test('押せないボタンはおみくじ中と同じグレーアウトになる', async ({ page }) => {
+    await page.goto(APP_URL);
+    await page.click('#btn-child');
+    await page.click('#btn-ron');
+    const style = await page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector('#fu-chips button[data-fu="20"]'));
+      return { opacity: cs.opacity, filter: cs.filter };
+    });
+    expect(style.opacity).toBe('0.45');
+    expect(style.filter).toContain('grayscale');
+  });
+
+  test('狭幅でも親の数え役満ツモが1行に収まる', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="table"]').click();
+    const m = await page.evaluate(() => {
+      const els = [...document.querySelectorAll('#panel-table5 .ron')]
+        .filter((e) => e.textContent.includes('16,000オール'));
+      return els.map((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, h: e.getBoundingClientRect().height }));
+    });
+    expect(m.length).toBeGreaterThan(0);
+    for (const x of m) expect(x.sw).toBeLessThanOrEqual(x.cw + 1);
+  });
+
+  test('低背で計算パネルを開き直すと最上部が表示される', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 400 });
+    await page.goto(APP_URL);
+    await select(page, { dealer: true, tsumo: false, fu: 30, han: 3 });
+    await page.evaluate(() => { document.querySelector('.panel-input').scrollTop = 200; });
+    await page.locator('#low-panel-bar').click();
+    const top = await page.evaluate(() => document.querySelector('.panel-input').scrollTop);
+    expect(top).toBe(0);
+  });
+
+  test('プレイヤー名のEnter/Esc/矢印と、ボタンのEscフォーカスアウト', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await page.locator('#score-name-0').click();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#score-name-1')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(cell(page, 0, 1)).toBeFocused();
+    await page.locator('#score-name-0').click();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#score-name-0')).not.toBeFocused();
+    await page.locator('#btn-score-add-row').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#btn-score-add-row')).not.toBeFocused();
+  });
+
+  test('スコア入力中に別セルを押すとフォーカスアウトだけになる', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).click();
+    await expect(cell(page, 0, 0)).toBeFocused();
+    await cell(page, 0, 1).click();
+    await expect(cell(page, 0, 1)).not.toBeFocused();
+    await cell(page, 0, 1).click();
+    await expect(cell(page, 0, 1)).toBeFocused();
+  });
+
+  test('狭幅で既定のプレイヤー名が見切れず、スコア欄は16pxを維持する', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    const m = await page.evaluate(() => {
+      const name = document.getElementById('score-name-0');
+      return {
+        sw: name.scrollWidth, cw: name.clientWidth,
+        cellFs: getComputedStyle(document.querySelector('.score-cell')).fontSize,
+        totalFs: getComputedStyle(document.getElementById('score-total-0')).fontSize,
+      };
+    });
+    expect(m.sw).toBeLessThanOrEqual(m.cw + 1);
+    expect(m.cellFs).toBe('16px'); // iOS自動拡大防止のためスマホでは16px維持
+  });
+
+  test('最初に0を入力した行は誰もハイライトされない', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await cell(page, 0, 0).fill('0');
+    const highlighted = await page.evaluate(() =>
+      document.querySelectorAll('#score-rows tr:first-child td.score-first').length);
+    expect(highlighted).toBe(0);
   });
 });
