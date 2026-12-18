@@ -4310,3 +4310,11 @@ test.describe('OGP（リンクプレビュー）', () => {
     expect(await meta('meta[name="twitter:card"]')).toBe('summary_large_image');
   });
 });
+
+test.describe('フッターのバージョン表記', () => {
+  test('フッターにバージョンが表示される', async ({ page }) => {
+    await page.goto(APP_URL);
+    await expect(page.locator('.page-foot')).toHaveText('© 2026 R.KTN — Built with Muse / v1.0.0');
+    await expect(page.locator('#app-version')).toHaveText(/^v\d+\.\d+\.\d+$/);
+  });
+});
