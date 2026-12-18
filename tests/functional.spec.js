@@ -1255,9 +1255,10 @@ test.describe('スコアシート（#17 ブラッシュアップ）', () => {
     const text = fs.readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
     const lines = text.split('\r\n');
     expect(lines[0]).toBe(',KTN,プレイヤー2,プレイヤー3,プレイヤー4');
-    expect(lines[1]).toBe('1局目,+63.5,-39.8,,');
-    expect(lines[lines.length - 2]).toBe('合計,+63.5,-39.8,+0.0,+0.0');
-    expect(lines[lines.length - 1]).toBe('順位,1位,4位,2位,2位');
+    // 合計・順位は画面と同じくプレイヤー名のすぐ下（Issue #116）
+    expect(lines[1]).toBe('合計,+63.5,-39.8,+0.0,+0.0');
+    expect(lines[2]).toBe('順位,1位,4位,2位,2位');
+    expect(lines[3]).toBe('1局目,+63.5,-39.8,,');
   });
 
   test('CSVは共有できない環境では、スマホではダイアログが出て、選んだ場合だけダウンロードされる', async ({ page }) => {
@@ -4067,5 +4068,84 @@ test.describe('メモ帳の初期状態（#110）', () => {
     for (let p = 0; p < 4; p++) {
       await expect(page.locator(`#score-rank-${p}`)).toHaveText('―');
     }
+  });
+});
+
+test.describe('v1.0.0判定テスト不具合修正（#116）', () => {
+  test('ボタン類は touch-action: manipulation で連打拡大を抑止する', async ({ page }) => {
+    await page.goto(APP_URL);
+    const actions = await page.evaluate(() =>
+      ['#btn-clear', '#fu-chips button', '.mode-seg', '#btn-color-next'].map((sel) =>
+        getComputedStyle(document.querySelector(sel)).touchAction));
+    expect(actions).toEqual(['manipulation', 'manipulation', 'manipulation', 'manipulation']);
+  });
+
+  test('PDF印刷では行が増えて内部スクロールしていてもシート全体が出る', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 25; i++) btn.click();
+      document.querySelector('.score-area').scrollTop = 600;
+    });
+    await page.emulateMedia({ media: 'print' });
+    const m = await page.evaluate(() => {
+      document.body.classList.add('printing-sheet');
+      const area = document.querySelector('.score-area');
+      const rows = document.querySelectorAll('#score-rows tr');
+      const first = rows[0].getBoundingClientRect();
+      const last = rows[rows.length - 1].getBoundingClientRect();
+      return {
+        pos: getComputedStyle(area).position,
+        overflow: getComputedStyle(area).overflowY,
+        rowCount: rows.length,
+        span: last.bottom - first.top,
+        areaH: area.getBoundingClientRect().height,
+      };
+    });
+    expect(m.pos).toBe('static');
+    expect(m.overflow).toBe('visible');
+    expect(m.rowCount).toBe(35);
+    // 全行が印刷レイアウトの高さに収まっている（スクロール位置で切れない）
+    expect(m.span).toBeLessThanOrEqual(m.areaH);
+    expect(m.span).toBeGreaterThan(800);
+  });
+
+  test('低背・狭幅でも53行ツールチップが画面内に収まり、計器ボタンの文字が欠けない', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 500 });
+    await page.goto(APP_URL);
+    const segs = await page.evaluate(() =>
+      [...document.querySelectorAll('.mode-seg')].map((e) => e.scrollWidth - e.clientWidth));
+    expect(Math.max(...segs)).toBeLessThanOrEqual(0);
+    await page.locator('[data-mode="score"]').click();
+    await page.evaluate(() => {
+      const btn = document.getElementById('btn-score-add-row');
+      for (let i = 0; i < 60; i++) btn.click();
+    });
+    await page.locator('#score-add-wrap').hover();
+    await expect(page.locator('#tip-score-max-rows')).toBeVisible();
+    const m = await page.evaluate(() => {
+      const tip = document.getElementById('tip-score-max-rows').getBoundingClientRect();
+      return { left: tip.left, right: tip.right, top: tip.top, vw: window.innerWidth };
+    });
+    expect(m.left).toBeGreaterThanOrEqual(0);
+    expect(m.right).toBeLessThanOrEqual(m.vw);
+    expect(m.top).toBeGreaterThanOrEqual(0);
+  });
+
+  test('キーボード表示中、最終行のセル下端が見える位置まで持ち上がる', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    // キーボードでビューポートが縮んだ状態を再現する
+    await page.setViewportSize({ width: 390, height: 500 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport.height)).toBe(500);
+    await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
+    await page.locator('.score-cell[data-row="9"][data-player="0"]').click();
+    await expect.poll(async () => page.evaluate(() => {
+      const el = document.querySelector('.score-cell[data-row="9"][data-player="0"]');
+      return el.getBoundingClientRect().bottom;
+    }), { timeout: 3000 }).toBeLessThanOrEqual(500 - 8);
   });
 });
