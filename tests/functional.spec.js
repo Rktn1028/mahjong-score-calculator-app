@@ -1568,8 +1568,8 @@ test.describe('スコアシート（#17 ブラッシュアップ・スマホ）'
     // ビューポートの高さを縮めてキーボード表示中を再現する
     // （アプリ側は visualViewport が 150px 以上縮むとキーボード
     // 表示中と判定する）
-    await page.setViewportSize({ width: 390, height: 500 });
-    await expect.poll(() => page.evaluate(() => window.visualViewport.height)).toBe(500);
+    await page.setViewportSize({ width: 390, height: 420 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport.height)).toBe(420);
     const measure = async (row) => {
       await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
       await page.locator(`.score-cell[data-row="${row}"][data-player="0"]`).click();
@@ -4146,6 +4146,12 @@ test.describe('v1.0.0判定テスト不具合修正（#116）', () => {
     await expect.poll(async () => page.evaluate(() => {
       const el = document.querySelector('.score-cell[data-row="9"][data-player="0"]');
       return el.getBoundingClientRect().bottom;
-    }), { timeout: 3000 }).toBeLessThanOrEqual(500 - 8);
+    }), { timeout: 3000 }).toBeLessThanOrEqual(420 - 8);
+    // 持ち上げ用の余白は padding ではなく実要素（スペーサー）で確保する
+    // （iOS Safari はスクロール容器の padding-bottom をスクロール可能
+    // 範囲に含めないことがあるため。Issue #116 再修正）
+    await expect.poll(() => page.evaluate(() =>
+      document.getElementById('score-comfort-spacer').offsetHeight),
+      { timeout: 3000 }).toBeGreaterThan(0);
   });
 });

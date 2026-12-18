@@ -868,6 +868,7 @@
         outline-offset: -2px;
       }
       .score-sheet-table .score-name { font-weight: 700; }
+      .score-comfort-spacer { height: 0; }
       .score-sheet-table .score-cell { font-variant-numeric: tabular-nums; }
       @media (max-width: 760px) {
         .score-sheet-table th, .score-sheet-table td { padding: 3px 1px; }
@@ -3152,6 +3153,11 @@
           <!-- 入力行はスクリプトで生成する（初期10行、「行追加」で最大53行まで） -->
           <tbody id="score-rows"></tbody>
         </table>
+        <!-- キーボード表示中の持ち上げ用スペーサー（Issue #116 再修正）。
+             iOS Safari はスクロール容器の padding-bottom をスクロール
+             可能範囲に含めないことがあり、余白を足しても最終行まで
+             スクロールできなかった。実要素の高さで確保する -->
+        <div class="score-comfort-spacer" id="score-comfort-spacer" aria-hidden="true"></div>
       </section>
       </div>
 
@@ -4430,10 +4436,15 @@
         // 空白として残った（Issue #17 再確認・1件目）。
         // comfortPad は現在の実効 padding-bottom（px）、
         // comfortBasePad は通常時の padding-bottom（px）の覚え書き
+        var comfortSpacer = document.getElementById("score-comfort-spacer");
         var comfortPad = null;
         var comfortBasePad = 0;
+        var setComfortPad = function (px) {
+          comfortPad = px;
+          if (comfortSpacer) comfortSpacer.style.height = px + "px";
+        };
         var clearComfortPad = function () {
-          scoreAreaEl.style.paddingBottom = "";
+          if (comfortSpacer) comfortSpacer.style.height = "";
           comfortPad = null;
         };
         var syncSheetEditing = function () {
@@ -4465,15 +4476,12 @@
           // に合わせる（実コンテンツの高さは、現在の余白を除いて数える）。
           // 余分な余白を残さないため、浅い行へ移ったときは縮みもする
           if (comfortPad === null) {
-            comfortPad = parseFloat(window.getComputedStyle(scoreAreaEl).paddingBottom) || 0;
-            comfortBasePad = comfortPad;
+            comfortPad = comfortSpacer ? comfortSpacer.offsetHeight : 0;
+            comfortBasePad = 0;
           }
           var contentH = scoreAreaEl.scrollHeight - comfortPad;
           var needPad = Math.max(comfortBasePad, target + scoreAreaEl.clientHeight - contentH);
-          if (needPad !== comfortPad) {
-            scoreAreaEl.style.paddingBottom = needPad + "px";
-            comfortPad = needPad;
-          }
+          if (needPad !== comfortPad) setComfortPad(needPad);
           if (delta > 0) scoreAreaEl.scrollTop = target;
           // 持ち上げの上限（Issue #42・2.4）：上の方の行を選んだとき、
           // ブラウザ側の自動スクロールと重なって、選んだセルが固定
@@ -4499,10 +4507,7 @@
           var vvBottom = vv.offsetTop + vv.height;
           if (cellRect.bottom > vvBottom - 8) {
             var extra = cellRect.bottom - (vvBottom - 8);
-            if (comfortPad !== null) {
-              comfortPad += extra;
-              scoreAreaEl.style.paddingBottom = comfortPad + "px";
-            }
+            if (comfortPad !== null) setComfortPad(comfortPad + extra);
             scoreAreaEl.scrollTop += extra;
           }
         };
@@ -4511,7 +4516,7 @@
           // キーボードのアニメーション完了時期は端末で違うため、
           // 1回だけでなく数回に分けて合わせ直す（Issue #116）。
           // 途中で別のセルへ移ったら古い予約は捨てる
-          [120, 300, 550, 900].forEach(function (ms) {
+          [0, 120, 300, 550, 900, 1400].forEach(function (ms) {
             setTimeout(function () {
               if (token === comfortScrollToken) adjustScoreCellComfort();
             }, ms);
@@ -4534,6 +4539,11 @@
             }
             syncSheetEditing();
             // キーボードが開いたら、入力中セルの余裕も合わせ直す
+            if (keyboardOpen) scheduleScoreComfortScroll();
+          });
+          // iOS はキーボード表示時に visualViewport 自体をパンする
+          // ことがある。パンが落ち着いた後にも合わせ直す（#116 再修正）
+          window.visualViewport.addEventListener("scroll", function () {
             if (keyboardOpen) scheduleScoreComfortScroll();
           });
         } else {
