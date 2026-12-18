@@ -4160,6 +4160,33 @@ test.describe('v1.0.0判定テスト不具合修正（#116）', () => {
       document.getElementById('score-comfort-spacer').offsetHeight),
       { timeout: 3000 }).toBeGreaterThan(0);
   });
+
+  test('iOSのパン（offsetTopあり）でも最終行が可視域まで持ち上がる', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(APP_URL);
+    await page.locator('[data-mode="score"]').click();
+    await page.evaluate(() => { document.querySelector('.score-area').scrollTop = 0; });
+    // iOS Safari のキーボード表示を再現する：レイアウトビューポート
+    // （innerHeight）は変わらず、visualViewport だけ縮んでパンする。
+    // getBoundingClientRect はビジュアルビューポート基準なので、
+    // offsetTop を足して可視域を見積もると持ち上げが起きなかった
+    // （Issue #116 3回目）
+    await page.evaluate(() => {
+      Object.defineProperty(window, 'visualViewport', {
+        configurable: true,
+        value: { height: 420, offsetTop: 320, addEventListener: () => {} },
+      });
+    });
+    await page.locator('.score-cell[data-row="9"][data-player="0"]').click();
+    await expect.poll(async () => page.evaluate(() => {
+      const el = document.querySelector('.score-cell[data-row="9"][data-player="0"]');
+      return el.getBoundingClientRect().bottom;
+    }), { timeout: 3000 }).toBeLessThanOrEqual(420 - 8);
+    // キーボード検出も innerHeight との差で効き、入力中表示になる
+    await expect.poll(() => page.evaluate(() =>
+      document.body.classList.contains('sheet-editing')),
+      { timeout: 3000 }).toBe(true);
+  });
 });
 
 test.describe('v1.0.0判定テスト要望対応（#117）', () => {

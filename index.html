@@ -4576,8 +4576,20 @@
           if (comfortSpacer) comfortSpacer.style.height = "";
           comfortPad = null;
         };
+        // キーボード表示の判定は二重化する（Issue #116 3回目）：
+        // 基準高さとの差だけだと、向きを変えた直後など基準が未記録の
+        // 向きでは、キーボードで縮んだ高さ自体が基準になって検出
+        // できなかった。iOS Safari はレイアウトビューポート
+        // （innerHeight）が変わらず visualViewport だけ縮むため、
+        // その差でも判定する（Android は innerHeight も縮むので
+        // 基準高さとの差が効く）
+        var keyboardLikely = function () {
+          if (keyboardOpen) return true;
+          return !!(window.visualViewport &&
+            window.innerHeight - window.visualViewport.height > 120);
+        };
         var syncSheetEditing = function () {
-          var editing = isSheetField(document.activeElement) && keyboardOpen;
+          var editing = isSheetField(document.activeElement) && keyboardLikely();
           document.body.classList.toggle("sheet-editing", editing);
           if (!editing) clearComfortPad();
         };
@@ -4591,15 +4603,22 @@
         // する。レイアウト自体は変えず、スクロール位置だけを調整する
         var comfortScrollToken = 0;
         var adjustScoreCellComfort = function () {
-          if (!keyboardOpen || !window.visualViewport) return;
+          if (!window.visualViewport) return;
           if (window.innerWidth > 1023) return;
           var el = document.activeElement;
           if (!isSheetField(el)) return;
           var vv = window.visualViewport;
           var rect = el.getBoundingClientRect();
-          var center = rect.top + rect.height / 2 - vv.offsetTop;
+          // getBoundingClientRect はビジュアルビューポート基準の座標。
+          // vv.offsetTop（レイアウトビューポートとのずれ）を足し引き
+          // すると、iOS がページをパンした分だけ可視域を大きく
+          // 見積もってしまい、キーボード裏のセルを「見えている」と
+          // 誤判定していた（Issue #116 3回目）。可視域は
+          // 0 〜 vv.height で比べる
+          if (!keyboardLikely() && rect.bottom <= vv.height - 8) return;
+          var center = rect.top + rect.height / 2;
           var line = vv.height * 0.62;
-          var delta = Math.max(0, center - line);
+          var delta = keyboardLikely() ? Math.max(0, center - line) : 0;
           var target = scoreAreaEl.scrollTop + delta;
           // 末尾余白を「目標位置までスクロールするのに必要な量」ちょうど
           // に合わせる（実コンテンツの高さは、現在の余白を除いて数える）。
@@ -4633,7 +4652,7 @@
           // 見える位置まで追加で持ち上げる（Issue #116：iOSでは
           // キーボード表示のタイミングで選択行が見切れた）。
           // 末尾余白が足りなければ先に足してからスクロールする
-          var vvBottom = vv.offsetTop + vv.height;
+          var vvBottom = vv.height;
           if (cellRect.bottom > vvBottom - 8) {
             var extra = cellRect.bottom - (vvBottom - 8);
             if (comfortPad !== null) setComfortPad(comfortPad + extra);
@@ -4668,12 +4687,12 @@
             }
             syncSheetEditing();
             // キーボードが開いたら、入力中セルの余裕も合わせ直す
-            if (keyboardOpen) scheduleScoreComfortScroll();
+            if (keyboardLikely()) scheduleScoreComfortScroll();
           });
           // iOS はキーボード表示時に visualViewport 自体をパンする
           // ことがある。パンが落ち着いた後にも合わせ直す（#116 再修正）
           window.visualViewport.addEventListener("scroll", function () {
-            if (keyboardOpen) scheduleScoreComfortScroll();
+            if (keyboardLikely()) scheduleScoreComfortScroll();
           });
         } else {
           // visualViewport が無い環境ではフォーカスだけで判定する
@@ -4681,6 +4700,14 @@
         }
         scoreAreaEl.addEventListener("focusin", function (e) {
           if (!isSheetField(e.target)) return;
+          // キーボードが開く前の高さを基準として覚える（向きを変えた
+          // 直後など基準が未記録でも、開いた後の縮小を検出できる）
+          if (window.visualViewport) {
+            var orient0 = viewportOrientation();
+            if (window.visualViewport.height > baseViewportHeights[orient0]) {
+              baseViewportHeights[orient0] = window.visualViewport.height;
+            }
+          }
           // まずは入力中として隠す（キーボードが開く前提）。
           // その後キーボードが開かなかった場合（長押し等）は、
           // 少し待ってから実測の状態に合わせ直す
